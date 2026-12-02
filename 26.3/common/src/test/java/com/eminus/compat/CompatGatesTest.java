@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -22,14 +23,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.google.common.base.Splitter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 class CompatGatesTest {
-    private static final String REPO_ROOT_PROPERTY = "eminus.repoRoot";
-    private static final String RESOURCES = "common/src/main/resources";
+    private static final String RESOURCE_DIRS_PROPERTY = "eminus.resourceDirs";
     private static final String COMPAT_CONFIGS = "eminus.compat.*.mixins.json";
     private static final String PLUGIN_KEY = "plugin";
     private static final String PACKAGE_KEY = "package";
@@ -39,13 +40,21 @@ class CompatGatesTest {
     private static final String CLASS_SUFFIX = ".class";
 
     static List<Path> configs() throws IOException {
+        String resourceDirs = System.getProperty(RESOURCE_DIRS_PROPERTY);
+        assertNotNull(resourceDirs, "the " + RESOURCE_DIRS_PROPERTY + " system property names no resource folder");
         List<Path> configs = new ArrayList<>();
-        try (DirectoryStream<Path> found = Files.newDirectoryStream(
-                Path.of(System.getProperty(REPO_ROOT_PROPERTY)).resolve(RESOURCES), COMPAT_CONFIGS)) {
-            found.forEach(configs::add);
+        for (String resourceDir : Splitter.on(File.pathSeparatorChar).split(resourceDirs)) {
+            Path resources = Path.of(resourceDir);
+            if (!Files.isDirectory(resources)) {
+                continue;
+            }
+
+            try (DirectoryStream<Path> found = Files.newDirectoryStream(resources, COMPAT_CONFIGS)) {
+                found.forEach(configs::add);
+            }
         }
 
-        assertTrue(!configs.isEmpty(), "no compat config found under " + RESOURCES);
+        assertTrue(!configs.isEmpty(), "no compat config found under " + resourceDirs);
         return configs;
     }
 

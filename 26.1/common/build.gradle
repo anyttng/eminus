@@ -62,6 +62,8 @@ dependencies {
     implementation "io.airlift:aircompressor:${aircompressor_version}"
 }
 
+apply from: rootProject.file('../line-sources.gradle')
+
 // Plain JUnit on the NeoForm vanilla classpath: NeoForm mode has no FML, hence no junit run-type and no applied
 // mixins — a test that needs a mixin at runtime belongs to a loader module.
 neoForge.addModdingDependenciesTo(sourceSets.test)
@@ -88,7 +90,7 @@ dependencies {
 def compatIndexDir = layout.buildDirectory.dir('generated/compat-index')
 def compatIndex = tasks.register('compatIndex') {
     def classesDir = sourceSets.main.java.classesDirectory
-    def compatConfigs = fileTree('src/main/resources') { include 'eminus.compat.*.mixins.json' }
+    def compatConfigs = files(sourceSets.main.resources.srcDirs).asFileTree.matching { include 'eminus.compat.*.mixins.json' }
     def outputDir = compatIndexDir
     inputs.dir(classesDir)
     inputs.files(compatConfigs)
@@ -129,9 +131,8 @@ test {
     doFirst { workingDir.mkdirs() }
     // The working directory is not the module, so a test that writes a report is told where the module's reports go.
     systemProperty 'eminus.reports', layout.buildDirectory.dir('reports').get().asFile.absolutePath
-    // ApiSurfaceTest lists the api sources and CompatGatesTest the compat configs, read from the sources rather than
-    // the classpath, so both are given the repo root.
-    systemProperty 'eminus.repoRoot', rootDir.absolutePath
+    systemProperty 'eminus.sourceDirs', sourceSets.main.java.srcDirs.join(File.pathSeparator)
+    systemProperty 'eminus.resourceDirs', sourceSets.main.resources.srcDirs.join(File.pathSeparator)
     jacoco {
         enabled = project.hasProperty('coverage')
         includes = ['com.eminus.*']

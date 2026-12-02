@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -22,9 +23,10 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.common.base.Splitter;
+
 class ApiSurfaceTest {
-    private static final String REPO_ROOT_PROPERTY = "eminus.repoRoot";
-    private static final String SOURCE_ROOT = "common/src/main/java";
+    private static final String SOURCE_DIRS_PROPERTY = "eminus.sourceDirs";
     private static final String API_PACKAGE = "com.eminus.api";
     private static final String API_PREFIX = API_PACKAGE + ".";
     private static final String MOD_PREFIX = "com.eminus.";
@@ -116,11 +118,22 @@ class ApiSurfaceTest {
     }
 
     private static List<Class<?>> publicApiTypes() throws IOException {
-        String repositoryRoot = System.getProperty(REPO_ROOT_PROPERTY);
-        assertNotNull(repositoryRoot, "the " + REPO_ROOT_PROPERTY + " system property names no repository root");
+        String sourceDirs = System.getProperty(SOURCE_DIRS_PROPERTY);
+        assertNotNull(sourceDirs, "the " + SOURCE_DIRS_PROPERTY + " system property names no source folder");
 
-        Path root = Path.of(repositoryRoot, SOURCE_ROOT, API_PACKAGE.replace('.', '/'));
         List<Class<?>> types = new ArrayList<>();
+        for (String sourceDir : Splitter.on(File.pathSeparatorChar).split(sourceDirs)) {
+            Path root = Path.of(sourceDir, API_PACKAGE.replace('.', '/'));
+            if (Files.isDirectory(root)) {
+                addPublicTypes(root, types);
+            }
+        }
+
+        assertFalse(types.isEmpty(), "no public type found under " + sourceDirs);
+        return types;
+    }
+
+    private static void addPublicTypes(Path root, List<Class<?>> types) throws IOException {
         try (Stream<Path> files = Files.walk(root)) {
             for (Path file : files.toList()) {
                 String fileName = file.getFileName().toString();
@@ -134,9 +147,6 @@ class ApiSurfaceTest {
                 }
             }
         }
-
-        assertFalse(types.isEmpty(), "no public type found under " + root);
-        return types;
     }
 
     private static Class<?> load(Path root, Path file) {
