@@ -9,7 +9,7 @@ const vec2 EMINUS_RGSS_OFFSETS[EMINUS_RGSS_TAPS] = vec2[](
         vec2(0.375, -0.125),
         vec2(-0.375, 0.125));
 
-// The game's sampleNearest and sampleRGSS (texture_sampling.glsl), kept in step by hand.
+// The game's sampleNearest and sampleRGSS, kept in step by hand.
 vec2 eminus_nearest_uv(vec2 uv, vec2 texel, vec2 texelScreenSize) {
     vec2 coords = uv / texel;
     vec2 center = round(coords) - 0.5;
