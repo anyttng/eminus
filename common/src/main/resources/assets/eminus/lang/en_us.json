@@ -49,6 +49,7 @@
   "gui.eminus.settings.custom_lod.leaves.hint.note": "The game's See-Through Leaves option does not change LOD. The leaf faces inside a canopy show only where a voxel is 1 block.",
   "gui.eminus.settings.custom_lod.grass_and_flowers": "Grass and Flowers",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full": "grass, ferns, flowers, saplings, petals and leaf litter are drawn in LOD, each petal layer at its own height with upright stems.",
+  "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full_without_leaf_litter": "grass, ferns, flowers, saplings and petals are drawn in LOD, each petal layer at its own height with upright stems.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.simplified": "the same plants are drawn, but grass, flowers and saplings stand as one crossing plane instead of two, and petals lie flat at one height with their stems painted on the block's sides.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.off": "LOD leaves them out.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.simplified": "Simplified",

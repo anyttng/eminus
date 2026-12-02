@@ -48,6 +48,7 @@ public final class SettingsText {
     public static final String CORNER_OCCLUSION_KEY = "gui.eminus.settings.custom_lod.corner_occlusion";
 
     private static final String HINT_SUFFIX = ".hint";
+    private static final String FULL_WITHOUT_LEAF_LITTER = "full_without_leaf_litter";
     private static final String LIMITED_SUFFIX = ".limited";
     private static final String PARAGRAPH = "\n\n";
     private static final String VANILLA_CHUNKS_KEY = "options.chunks";
@@ -111,7 +112,8 @@ public final class SettingsText {
     public static Component grassAndFlowersHint() {
         List<ValueHint> values = new ArrayList<>();
         for (GrassAndFlowers value : GrassAndFlowers.values()) {
-            values.add(new ValueHint(grassAndFlowers(value), value.key()));
+            values.add(new ValueHint(grassAndFlowers(value),
+                    value == GrassAndFlowers.FULL ? FULL_WITHOUT_LEAF_LITTER : value.key()));
         }
 
         return valuesHint(GRASS_AND_FLOWERS_KEY, values);

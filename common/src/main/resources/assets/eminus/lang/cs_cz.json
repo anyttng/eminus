@@ -49,6 +49,7 @@
   "gui.eminus.settings.custom_lod.leaves.hint.note": "Herní volba Průhledné listí LOD nemění. Stěny listí uvnitř korun stromů jsou vidět jen tam, kde má voxel 1 blok.",
   "gui.eminus.settings.custom_lod.grass_and_flowers": "Tráva a květiny",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full": "tráva, kapradiny, květiny, sazenice, kvítí a spadané listí se v LOD kreslí, každá vrstva kvítí ve své výšce a se vzpřímenými stonky.",
+  "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full_without_leaf_litter": "tráva, kapradiny, květiny, sazenice a kvítí se v LOD kreslí, každá vrstva kvítí ve své výšce a se vzpřímenými stonky.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.simplified": "kreslí se tytéž rostliny, ale tráva, květiny a sazenice stojí jako jedna plocha místo dvou zkřížených a kvítí leží naplocho v jedné výšce se stonky namalovanými na stěnách bloku.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.off": "LOD je vynechá.",
   "gui.eminus.settings.custom_lod.grass_and_flowers.simplified": "Zjednodušené",

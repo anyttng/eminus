@@ -49,6 +49,7 @@
   "gui.eminus.settings.custom_lod.leaves.hint.note": "游戏的“可透视树叶”选项不影响 LOD。树冠内部的树叶面只在一个体素为 1 个方块的地方显示。",
   "gui.eminus.settings.custom_lod.grass_and_flowers": "草和花",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full": "在 LOD 中绘制草、蕨、花、树苗、花瓣和枯叶堆，每层花瓣在各自的高度，茎直立。",
+  "gui.eminus.settings.custom_lod.grass_and_flowers.hint.full_without_leaf_litter": "在 LOD 中绘制草、蕨、花、树苗和花瓣，每层花瓣在各自的高度，茎直立。",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.simplified": "绘制同样的植物，但草、花和树苗只用一个面而不是两个面，花瓣平铺在同一高度，茎画在方块的侧面。",
   "gui.eminus.settings.custom_lod.grass_and_flowers.hint.off": "LOD 不绘制它们。",
   "gui.eminus.settings.custom_lod.grass_and_flowers.simplified": "简化",
