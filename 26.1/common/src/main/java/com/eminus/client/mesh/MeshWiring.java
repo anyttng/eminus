@@ -1,0 +1,65 @@
+package com.eminus.client.mesh;
+
+import com.eminus.client.model.ClientBakery;
+import com.eminus.compat.sodium.SodiumMixinPlugin;
+import com.eminus.mesh.BakeryModels;
+import com.eminus.mesh.BakeryTints;
+import com.eminus.mesh.CornerRule;
+import com.eminus.mesh.MeshBlades;
+import com.eminus.mesh.MeshListener;
+import com.eminus.mesh.MeshModels;
+import com.eminus.mesh.MeshOcclusion;
+import com.eminus.mesh.MeshService;
+import com.eminus.mesh.QuadLight;
+import com.eminus.model.ModelIndex;
+import com.eminus.platform.Platforms;
+import com.eminus.session.DimensionRuntime;
+import com.eminus.session.EminusInstance;
+import com.eminus.settings.CornerOcclusion;
+import com.eminus.settings.GrassAndFlowers;
+import com.eminus.settings.SettingsService;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+
+public final class MeshWiring {
+    public static MeshService service(Minecraft client, DimensionRuntime runtime, EminusInstance instance,
+            ClientBakery baking, MeshListener listener) {
+        return new MeshService(instance.build(), runtime.cells(), runtime.coverage(), runtime.frame(),
+                models(runtime, baking), new BakeryTints(baking.colors(), runtime.biomes()),
+                client.options.biomeBlendRadius().get(), baking.opacity(runtime.states()),
+                occlusion(SettingsService.get().settings().lodQuality().cornerOcclusion()),
+                blades(baking.grassAndFlowers()), light(client), listener, EminusInstance.URGENT_BUILD_WEIGHT);
+    }
+
+    public static MeshBlades blades(GrassAndFlowers grassAndFlowers) {
+        return grassAndFlowers == GrassAndFlowers.SIMPLIFIED ? MeshBlades.ONE : MeshBlades.BOTH;
+    }
+
+    public static QuadLight light(Minecraft client) {
+        ClientLevel level = client.level;
+        return QuadLight.in(level == null || level.dimensionType().hasSkyLight());
+    }
+
+    public static MeshModels models(DimensionRuntime runtime, ClientBakery baking) {
+        return new BakeryModels(new ModelIndex(runtime.states(), baking.bakery()), baking.bakery());
+    }
+
+    public static MeshOcclusion occlusion(CornerOcclusion occlusion) {
+        MeshOcclusion levels = switch (occlusion) {
+            case EVERY_LEVEL -> MeshOcclusion.EVERY_LEVEL;
+            case FINEST_LEVEL -> MeshOcclusion.FINEST_LEVEL;
+            case OFF -> MeshOcclusion.NONE;
+        };
+        return levels.withRule(cornerRule()).withWater(SodiumMixinPlugin.sodiumPresent());
+    }
+
+    public static CornerRule cornerRule() {
+        return SodiumMixinPlugin.sodiumPresent() || Platforms.get().enhancedBlockLighting()
+                ? CornerRule.OWN_SIDE
+                : CornerRule.VANILLA;
+    }
+
+    private MeshWiring() {
+    }
+}
