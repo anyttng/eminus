@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.eminus.compat.sodium.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.eminus.compat.sodium.SodiumMixinPlugin",
+  "client": [
+    "RenderSectionManagerMixin",
+    "SectionCollectorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

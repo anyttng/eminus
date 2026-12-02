@@ -1,0 +1,281 @@
+// Aggregator: the mod is built by the loader subprojects — 'common' (vanilla-only code and resources),
+// 'neoforge' and 'fabric' (entrypoint, platform glue, loader jar) — and packed here into the one jar that ships.
+plugins {
+    id 'base'
+    id 'idea'
+    id 'net.ltgt.errorprone' apply false
+}
+
+// Static analysis on every compile task, tests included: a warning fails the build. Deprecation stays off because an
+// API deprecated on one game line is still the only one on another.
+subprojects {
+    pluginManager.withPlugin('java') {
+        pluginManager.apply('net.ltgt.errorprone')
+
+        dependencies {
+            errorprone "com.google.errorprone:error_prone_core:${errorprone_version}"
+            errorprone "com.uber.nullaway:nullaway:${nullaway_version}"
+        }
+
+        tasks.withType(JavaCompile).configureEach {
+            options.compilerArgs += ['-Xlint:all,-deprecation,-processing,-classfile,-serial', '-Werror']
+            // Shadowed fields and injected handlers read as unused or unreachable outside the mixin runtime.
+            options.errorprone.excludedPaths = '.*/mixin/.*'
+            // Format strings are constants by the workspace's own rule.
+            options.errorprone.disable('InlineFormatString')
+            if (name == 'compileJava') {
+                options.errorprone.error('NullAway')
+                options.errorprone.option('NullAway:AnnotatedPackages', 'com.eminus')
+            } else {
+                options.errorprone.disable('NullAway')
+            }
+        }
+    }
+}
+
+// The loader jars are this script's inputs, so their tasks have to exist before it names them.
+evaluationDependsOnChildren()
+
+def modId = 'eminus'
+def shellId = "${modId}_bundle"
+def modVersion = eminus_version
+def buildSuffix = findProperty("${modId}_build")
+def withBuildSuffix = { baseVersion -> buildSuffix ? "${baseVersion}-${buildSuffix}" : baseVersion }
+def shellVersion = withBuildSuffix(modVersion)
+def modLicense = mod_license
+
+def neoforgeJar = project(':neoforge').tasks.named('jar', Jar)
+def fabricJar = project(':fabric').tasks.named('remapJar', AbstractArchiveTask)
+def neoforgeJarName = neoforgeJar.get().archiveFileName.get()
+def fabricJarName = fabricJar.get().archiveFileName.get()
+def fabricFile = fabricJar.flatMap { it.archiveFile }
+
+def jarJarDir = 'META-INF/jarjar/'
+def fabricNestedDir = 'META-INF/jars/'
+def fabricMetadataPath = 'fabric.mod.json'
+
+// The cell store's fixed stack, carried once by the shell for both loaders: Loom's wrapped copies, which FML opens as
+// plain libraries. The open range is a floor, not a pin — where another mod carries a newer copy, it wins.
+def libraries = [
+        [group: 'org.xerial', artifact: 'sqlite-jdbc', version: sqlite_jdbc_version],
+        [group: 'io.airlift', artifact: 'aircompressor', version: aircompressor_version],
+].collect { it + [path: "${fabricNestedDir}${it.artifact}-${it.version}.jar".toString()] }
+
+def sqliteJdbcFileName = "sqlite-jdbc-${sqlite_jdbc_version}.jar"
+def sqliteJdbcEntry = fabricNestedDir + sqliteJdbcFileName
+def sqliteNativeRoot = 'org/sqlite/native/'
+def droppedSqliteNatives = ['Linux/x86', 'Linux-Musl/x86', 'FreeBSD/x86', 'Windows/x86', 'Windows/armv7'] as Set
+def keptSqliteNatives = ['Linux/x86_64', 'Linux/aarch64', 'Linux/arm', 'Linux/armv6', 'Linux/armv7', 'Linux/ppc64',
+        'Linux/riscv64', 'Linux-Musl/x86_64', 'Linux-Musl/aarch64', 'FreeBSD/x86_64', 'FreeBSD/aarch64', 'Mac/x86_64',
+        'Mac/aarch64', 'Windows/x86_64', 'Windows/aarch64'] as Set
+
+// The output keeps the nested jar's file name: both loaders find it by that path alone.
+def slimSqliteJdbc = tasks.register('slimSqliteJdbc') {
+    def target = layout.buildDirectory.file("slim-sqlite-jdbc/${sqliteJdbcFileName}")
+    inputs.file(fabricFile)
+    inputs.property('droppedSqliteNatives', droppedSqliteNatives)
+    inputs.property('keptSqliteNatives', keptSqliteNatives)
+    outputs.file(target)
+
+    doLast {
+        def nativeOf = { String name ->
+            def parts = name.substring(sqliteNativeRoot.length()).split('/')
+            parts.length >= 2 ? "${parts[0]}/${parts[1]}".toString() : null
+        }
+        def unknown = [] as Set
+        new java.util.zip.ZipFile(fabricFile.get().asFile).withCloseable { outer ->
+            def nested = outer.getEntry(sqliteJdbcEntry)
+            if (nested == null) {
+                throw new GradleException("The Fabric build nests no ${sqliteJdbcEntry}")
+            }
+            new java.util.zip.ZipInputStream(outer.getInputStream(nested)).withCloseable { input ->
+                new java.util.zip.ZipOutputStream(new FileOutputStream(target.get().asFile)).withCloseable { output ->
+                    for (def entry = input.nextEntry; entry != null; entry = input.nextEntry) {
+                        def nativeDir = entry.name.startsWith(sqliteNativeRoot) ? nativeOf(entry.name) : null
+                        if (nativeDir in droppedSqliteNatives) {
+                            continue
+                        }
+                        if (nativeDir != null && !(nativeDir in keptSqliteNatives)) {
+                            unknown << nativeDir
+                        }
+                        def copy = new java.util.zip.ZipEntry(entry.name)
+                        copy.time = entry.time
+                        output.putNextEntry(copy)
+                        output << input
+                        output.closeEntry()
+                    }
+                }
+            }
+        }
+        if (unknown) {
+            throw new GradleException("sqlite-jdbc ${sqlite_jdbc_version} carries natives neither kept nor dropped: ${unknown}")
+        }
+    }
+}
+
+def neoforgePath = "${jarJarDir}${neoforgeJarName}"
+def fabricPath = "${fabricNestedDir}${fabricJarName}"
+
+// The loader builds laid out at the paths the shell nests them under; the Fabric one with its nested libraries lifted
+// out, since the shell carries them, and its metadata no longer naming them.
+// Stored entries are the point: the shell deflates each nested jar as one stream. Nest the loader jars as built,
+// deflated entry by entry, and the shell packs nothing and ships heavier.
+def storedLoaderJars = tasks.register('storedLoaderJars') {
+    def outputDir = layout.buildDirectory.dir('shell-parts')
+    def neoforgeFile = neoforgeJar.flatMap { it.archiveFile }
+    def libraryPaths = libraries.collect { it.path }
+    inputs.files(neoforgeFile, fabricFile)
+    inputs.property('paths', [neoforgePath, fabricPath])
+    inputs.property('libraryPaths', libraryPaths)
+    outputs.dir(outputDir)
+
+    doLast {
+        def root = outputDir.get().asFile
+        // A jar left from an earlier version would ride into the shell beside the current one.
+        root.deleteDir()
+        def nested = []
+        def rewrite = { File source, String path, Closure content ->
+            def target = new File(root, path)
+            target.parentFile.mkdirs()
+            new java.util.zip.ZipFile(source).withCloseable { zip ->
+                new java.util.zip.ZipOutputStream(target.newOutputStream()).withCloseable { out ->
+                    zip.entries().each { entry ->
+                        byte[] bytes = content(zip, entry)
+                        if (bytes == null) {
+                            return
+                        }
+                        def crc = new java.util.zip.CRC32()
+                        crc.update(bytes)
+                        def copy = new java.util.zip.ZipEntry(entry.name)
+                        copy.time = entry.time
+                        copy.method = java.util.zip.ZipEntry.STORED
+                        copy.size = bytes.length
+                        copy.compressedSize = bytes.length
+                        copy.crc = crc.value
+                        out.putNextEntry(copy)
+                        out.write(bytes)
+                        out.closeEntry()
+                    }
+                }
+            }
+        }
+        def read = { zip, entry -> zip.getInputStream(entry).withCloseable { it.bytes } }
+
+        rewrite(neoforgeFile.get().asFile, neoforgePath, read)
+        rewrite(fabricFile.get().asFile, fabricPath) { zip, entry ->
+            if (entry.name.startsWith(fabricNestedDir)) {
+                if (entry.name.endsWith('.jar')) {
+                    nested << entry.name
+                }
+                return null
+            }
+            if (entry.name == fabricMetadataPath) {
+                def metadata = new groovy.json.JsonSlurper().parse(zip.getInputStream(entry))
+                metadata.remove('jars')
+                return groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata)).getBytes('UTF-8')
+            }
+            read(zip, entry)
+        }
+        // A library the Fabric build nests and the shell does not name would reach neither loader.
+        if (nested.toSet() != libraryPaths.toSet()) {
+            throw new GradleException("The Fabric build nests ${nested}, the shell carries ${libraryPaths}")
+        }
+    }
+}
+
+// 1.21.1 is obfuscated: the Fabric build names the game in intermediary and the NeoForge build in Mojmap, so the two
+// class sets cannot share one jar's root the way the 26.x merge does. The jar that ships is a shell instead — no
+// classes of its own, both loader jars nested whole beside one copy of the libraries, and each loader reads only its
+// own metadata and opens only the jars that metadata names. The shell carries its own mod id: the nested jar is the one
+// that is eminus.
+def shellMetadata = tasks.register('shellMetadata') {
+    def outputDir = layout.buildDirectory.dir('shell')
+    inputs.property('version', shellVersion)
+    inputs.property('neoforgePath', neoforgePath)
+    inputs.property('fabricPath', fabricPath)
+    inputs.property('libraries', libraries)
+    def neoforgeRange = "[${neo_version},)"
+    def minecraftRange = minecraft_version_range
+    def fabricLoaderRange = ">=${fabric_loader_version}"
+    def minecraftVersion = minecraft_version
+    inputs.property('neoforgeRange', neoforgeRange)
+    inputs.property('minecraftRange', minecraftRange)
+    inputs.property('fabricLoaderRange', fabricLoaderRange)
+    inputs.property('minecraftVersion', minecraftVersion)
+    outputs.dir(outputDir)
+
+    doLast {
+        def root = outputDir.get().asFile
+
+        // FML 4 refuses a mods.toml without modLoader; lowcodefml is its loader for a mod that runs no code.
+        new File(root, 'META-INF').mkdirs()
+        new File(root, 'META-INF/neoforge.mods.toml').text = """\
+modLoader="lowcodefml"
+loaderVersion="[4,)"
+license="${modLicense}"
+
+[[mods]]
+modId="${shellId}"
+version="${shellVersion}"
+displayName="Eminus (NeoForge and Fabric)"
+description='''Carries the NeoForge and Fabric builds of Eminus; each loader loads its own.'''
+
+[[dependencies.${shellId}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neoforgeRange}"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${shellId}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraftRange}"
+    ordering="NONE"
+    side="CLIENT"
+"""
+
+        def nestedJars = [[
+                identifier  : [group: 'com.eminus', artifact: "${modId}-neoforge"],
+                version     : [range: "[${shellVersion},)", artifactVersion: shellVersion],
+                path        : neoforgePath,
+                isObfuscated: false]]
+        libraries.each { library ->
+            nestedJars << [
+                    identifier  : [group: library.group, artifact: library.artifact],
+                    version     : [range: "[${library.version},)", artifactVersion: library.version],
+                    path        : library.path,
+                    isObfuscated: false]
+        }
+        new File(root, jarJarDir).mkdirs()
+        new File(root, "${jarJarDir}metadata.json").text =
+                groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: nestedJars]))
+
+        new File(root, fabricMetadataPath).text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+                schemaVersion: 1,
+                id           : shellId,
+                version      : shellVersion,
+                name         : 'Eminus (NeoForge and Fabric)',
+                description  : 'Carries the NeoForge and Fabric builds of Eminus; each loader loads its own.',
+                license      : modLicense,
+                environment  : 'client',
+                depends      : [fabricloader: fabricLoaderRange, minecraft: minecraftVersion],
+                jars         : [[file: fabricPath]] + libraries.collect { [file: it.path] }]))
+    }
+}
+
+tasks.register('modJar', Jar) {
+    archiveFileName = "${modId}-${withBuildSuffix("${modVersion}+mc${minecraft_version}")}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    // FML names the shell's module after this; left to the file name it would be derived from the version string.
+    manifest.attributes('Automatic-Module-Name': shellId)
+
+    from(shellMetadata)
+    from(storedLoaderJars)
+    from(zipTree(fabricFile)) {
+        include libraries.collect { it.path } - sqliteJdbcEntry
+    }
+    from(slimSqliteJdbc) {
+        into fabricNestedDir
+    }
+}
