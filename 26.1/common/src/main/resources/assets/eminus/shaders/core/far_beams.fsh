@@ -4,6 +4,4 @@ in vec4 vertexColor;
 
 out vec4 fragColor;
 
-void main() {
-    fragColor = vertexColor;
-}
+#moj_import <eminus:core/far_beams.fsh.glsl>

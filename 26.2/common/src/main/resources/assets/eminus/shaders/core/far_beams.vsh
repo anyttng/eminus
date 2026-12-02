@@ -8,15 +8,8 @@ uniform usamplerBuffer EminusBeamRecords;
 
 out vec4 vertexColor;
 
-const vec4 CULLED_POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+#ifndef gl_VertexIndex
+#define gl_VertexIndex gl_VertexID
+#endif
 
-void main() {
-    int prismVertices = BeamSections * BEAM_PRISM_VERTICES;
-    bool glow = gl_VertexID >= prismVertices;
-    int local = gl_VertexID % prismVertices;
-    EminusBeamVertex beam = eminus_beam_vertex(local / BEAM_PRISM_VERTICES, local % BEAM_PRISM_VERTICES, glow,
-            BeamCameraBlockPos, BeamCameraOffset);
-
-    gl_Position = beam.culled ? CULLED_POSITION : BeamProjView * vec4(beam.position, 1.0);
-    vertexColor = beam.color;
-}
+#moj_import <eminus:core/far_beams.vsh.glsl>
