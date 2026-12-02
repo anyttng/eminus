@@ -2,8 +2,8 @@
 
 out vec2 screenUV;
 
-void main() {
-    vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-    screenUV = corner;
-    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
-}
+#ifndef gl_VertexIndex
+#define gl_VertexIndex gl_VertexID
+#endif
+
+#moj_import <eminus:core/far_composite.vsh.glsl>
