@@ -17,7 +17,7 @@ NeoForge and Fabric. OpenGL, and Vulkan where the game offers it.
 
 Sodium on both loaders. Mod Menu is optional on Fabric.
 
-Under an Iris or Vitrail shader pack LOD shows in Eminus's own look. An Iris pack can draw LOD itself, with its own light, fog and shadows; no pack does this yet.
+Under an Iris or Vitrail shader pack LOD shows in Eminus's own look. An Iris pack can draw LOD itself, with its own light, fog and shadows. No pack does this yet.
 
 ## Settings
 

@@ -6,28 +6,16 @@ A NeoForge and Fabric client mod that draws terrain far beyond the game's render
 
 ## Versions
 
-- Minecraft **26.3**
+- Minecraft **26.3**, **26.2**, **26.1.2** and **1.21.1**
 - NeoForge
 - Fabric Loader with Fabric API
 
 ## Status
 
-In development. Runs on both of the game's backends, OpenGL and Vulkan. Sodium is supported on both loaders. Under an Iris or Vitrail shader pack, LOD is drawn over the pack's finished frame; an Iris pack that ships the [shader-pack contract](docs/shader-pack-contract.md) shades it itself. PC only, Android launchers aren't supported. Nothing is uploaded to Modrinth or CurseForge yet.
+Runs on both of the game's backends, OpenGL and Vulkan. Sodium is supported on both loaders. Under an Iris or Vitrail shader pack, LOD is drawn over the pack's finished frame. An Iris pack that ships the [shader-pack contract](docs/shader-pack-contract.md) shades it itself. PC only, Android launchers aren't supported.
 
 ## For mod developers
 
 `com.eminus.api.v1` is the client-side surface for other mods. It answers whether LOD runs and why it was refused, how far it reaches, and whether it has settled for the camera. It also draws boxes another mod hands it, such as waypoints or claim borders, at every distance out to LOD's edge.
-
-```groovy
-repositories {
-    maven { url = 'https://raw.githubusercontent.com/anyttng/eminus/maven/' }
-}
-
-dependencies {
-    compileOnly 'com.eminus:eminus-api:<mod version>'
-}
-```
-
-The artifact carries that one package, with sources and javadoc beside it. Within a major version its members are not removed or changed incompatibly. Everything outside the package is internal: it moves without notice, and mixins into it are unsupported.
 
 How to depend on it and what each member answers is in [docs/modding.md](docs/modding.md).
