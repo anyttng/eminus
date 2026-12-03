@@ -14,14 +14,14 @@ Eminus calls it once per LOD pixel that survives its own tests, after those test
 | `texcoord` | `vec2` | Position in Eminus's own block atlas, not the game's atlas, so not a coordinate for `gtexture`. |
 | `texcoordDx` | `vec2` | Screen-space x derivative of `texcoord`. |
 | `texcoordDy` | `vec2` | Screen-space y derivative of `texcoord`. |
-| `lmcoord` | `vec2` | Block light in `x`, sky light in `y`, in the range `gbuffers_terrain` gets: `(level + 0.5) / 16`. |
-| `glcolor` | `vec4` | The tint times the corner occlusion the game's Smooth Lighting draws, alpha `1.0`; where the pack declares `separateAo=true`, the tint alone with the occlusion in alpha, as Iris hands both to the game's terrain. It carries no face shading. |
+| `lmcoord` | `vec2` | Block light in `x`, sky light in `y`, in the range `gbuffers_terrain` gets, `(level + 0.5) / 16`. |
+| `glcolor` | `vec4` | The tint times the corner occlusion the game's Smooth Lighting draws, alpha `1.0`. Where the pack declares `separateAo=true`, it is the tint alone with the occlusion in alpha, as Iris hands both to the game's terrain. It carries no face shading. |
 | `normal` | `vec3` | Face normal in view space. A plant blade reports the normal of its own plane, turned toward the viewer, as `gbuffers_terrain` gets it for a plant. |
-| `face` | `int` | `0` down, `1` up, `2` north, `3` south, `4` west, `5` east; `6` and above are plant blades. |
+| `face` | `int` | `0` down, `1` up, `2` north, `3` south, `4` west, `5` east. `6` and above are plant blades. |
 | `viewPos` | `vec3` | Position in view space. |
 | `playerPos` | `vec3` | Position relative to the camera on the world axes, as `gbufferModelViewInverse * viewPos` gives it. |
 | `emission` | `float` | The block's light emission, `level / 15`. |
-| `blockId` | `int` | The block's id from your `block.properties`, the value `mc_Entity.x` carries in `gbuffers_terrain`; `-1` where your mapping names nothing. |
+| `blockId` | `int` | The block's id from your `block.properties`, the value `mc_Entity.x` carries in `gbuffers_terrain`. It is `-1` where your mapping names nothing. |
 | `translucent` | `bool` | `true` in the translucent program. |
 | `blade` | `bool` | `true` on a plant blade (`face >= 6`). |
 
@@ -63,4 +63,4 @@ void eminus_emitFragment(EminusFragment fragment) {
 - **Opaque:** at the start of the translucent phase, after the solid `gbuffers` programs and the hand, before your `deferred` passes. Buffers are written in the flip state your `gbuffers` programs see.
 - **Translucent:** after the game's translucent terrain, before your `composite` passes. Buffers are written in the flip state your `gbuffers_water` sees.
 
-The shadow programs: [Shadows](shadows.md#when-the-shadows-are-drawn).
+The shadow programs are in [Shadows](shadows.md#when-the-shadows-are-drawn).

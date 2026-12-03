@@ -12,7 +12,7 @@ It works under Iris on the game's OpenGL backend. On Vulkan, Eminus logs `Shader
 
 Your terrain fragment code then runs in two programs: `gbuffers_terrain` for the near terrain and `eminus_opaque.glsl` for the LOD. Keep it in one include that both call, and a change to your terrain shading reaches both.
 
-1. Move the part of your `gbuffers_terrain` fragment code that comes after its texture sample and alpha cutout into a function in an include, with a parameter for each input it reads. The example pack's function reads the tinted texture color and the light coordinates; a pack whose code reads `normal`, `viewPos` or `blockId` adds them as parameters.
+1. Move the part of your `gbuffers_terrain` fragment code that comes after its texture sample and alpha cutout into a function in an include, with a parameter for each input it reads. The example pack's function reads the tinted texture color and the light coordinates. A pack whose code reads `normal`, `viewPos` or `blockId` adds them as parameters.
 
    ```glsl
    // shaders/lib/terrain.glsl
@@ -47,28 +47,28 @@ Your terrain fragment code then runs in two programs: `gbuffers_terrain` for the
    }
    ```
 
-   `fragment.color` takes the place of the texture color times `glcolor`: it is already tinted and past the cutout, so pass it where `gbuffers_terrain` passes that product, and never multiply it by `fragment.glcolor` again. Every other input is the field named after the varying it replaces (`texcoord`, `lmcoord`, `glcolor`, `normal`, `viewPos`), and `fragment.blockId` replaces `mc_Entity.x`.
+   `fragment.color` takes the place of the texture color times `glcolor`. It is already tinted and past the cutout, so pass it where `gbuffers_terrain` passes that product, and never multiply it by `fragment.glcolor` again. Every other input is the field named after the varying it replaces (`texcoord`, `lmcoord`, `glcolor`, `normal`, `viewPos`), and `fragment.blockId` replaces `mc_Entity.x`.
 
    Eminus cuts the LOD with the alpha test Iris gives your `gbuffers_terrain`. If your `shaders.properties` sets `alphaTest.gbuffers_terrain = off` because your code cuts, declare `cutout = pack` and keep that cutout line in `eminus_emitFragment` ([Cutout](shader-packs/fragment.md#cutout)).
 4. Reload shaders with Iris's Reload Shaders key (F3 + R by default). The log line `Shader pack carries the Eminus contract: the far layer draws inside the pack` confirms it took.
 
 Without an include, copy your terrain fragment code into `eminus_emitFragment` instead, reading the field of `fragment` wherever the code reads a varying and taking the texture color from `fragment.color` rather than sampling `gtexture`. The copy then has to follow every later change to your terrain code by hand.
 
-A pack that lights and fogs terrain in its `gbuffers` programs is done here. Every field of `fragment`: [The fragment function](shader-packs/fragment.md).
+A pack that lights and fogs terrain in its `gbuffers` programs is done here. Every field of `fragment` is in [The fragment function](shader-packs/fragment.md).
 
 ### 2. Let your later passes see the LOD
 
-A `deferred` or `composite` pass that reads `depthtex0` sees nothing where only the LOD is: it treats those pixels as sky, so deferred lighting overwrites them and distance fog skips them. Wherever such a pass turns `depthtex0` into a position, call `eminus_viewPosition` instead, and take `eminusRenderDistance` as the far edge where it is not `0`:
+A `deferred` or `composite` pass that reads `depthtex0` sees nothing where only the LOD is. It treats those pixels as sky, so deferred lighting overwrites them and distance fog skips them. Wherever such a pass turns `depthtex0` into a position, call `eminus_viewPosition` instead, and take `eminusRenderDistance` as the far edge where it is not `0`:
 
 ```glsl
 vec4 position = eminus_viewPosition(texcoord, false);
 ```
 
-`position.xyz` is the view-space position of the near field where it drew and of the LOD where only the LOD did; `position.w` is `0.0` on sky. [Depth](shader-packs/depth.md) has the details, and the reconstruction for a pack that keeps its own. A pass that reads depth many times near the camera can swap its depth names for one merged depth ([Merged depth](shader-packs/depth.md#merged-depth)).
+`position.xyz` is the view-space position of the near field where it drew and of the LOD where only the LOD did. `position.w` is `0.0` on sky. [Depth](shader-packs/depth.md) has the details, and the reconstruction for a pack that keeps its own. A pass that reads depth many times near the camera can swap its depth names for one merged depth ([Merged depth](shader-packs/depth.md#merged-depth)).
 
 ### 3. Cast shadows from the LOD
 
-Nothing to add in most packs: Eminus runs your own `shadow_cutout` and `shadow_water` programs (or `shadow`, as Iris falls back) on the LOD, distortion included ([Your own shadow program](shader-packs/shadows.md#your-own-shadow-program)). Set your shadow planes to `-1.0` ([Shadow planes](shader-packs/shadows.md#shadow-planes)) so the shadow map reaches the LOD.
+Most packs add nothing here. Eminus runs your own `shadow_cutout` and `shadow_water` programs (or `shadow`, as Iris falls back) on the LOD, distortion included ([Your own shadow program](shader-packs/shadows.md#your-own-shadow-program)). Set your shadow planes to `-1.0` ([Shadow planes](shader-packs/shadows.md#shadow-planes)) so the shadow map reaches the LOD.
 
 Add `eminus_shadow.glsl` beside `eminus_opaque.glsl` where your shadow program does not run on the LOD, where you want the LOD's shadows written differently, or where your vertex hook (step 4) animates blocks and their shadows should move with them. Put the body of your `shadow` fragment code in it. If your `shadow` vertex program distorts the shadow map, apply the same distortion in `eminus_vertex.glsl`.
 
