@@ -212,9 +212,9 @@ public final class ClientSession {
         }
     }
 
-    public static boolean shouldAdaptFog(float environmentalEnd, double eyeY) {
+    public static float fogAdaptWeight(float environmentalEnd, double eyeY) {
         Minecraft client = Minecraft.getInstance();
-        return renderer != null && client.level != null && !isOverShaderPack && renderer.shouldAdaptFog(
+        return renderer == null || client.level == null || isOverShaderPack ? 0.0F : renderer.fogAdaptWeight(
                 environmentalEnd, client.options.getEffectiveRenderDistance(), eyeY, client.level);
     }
 

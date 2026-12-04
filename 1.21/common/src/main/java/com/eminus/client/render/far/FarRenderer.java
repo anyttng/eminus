@@ -218,8 +218,8 @@ public final class FarRenderer implements AutoCloseable {
         return !CompositeFog.isSkipped(gameFog.environmentalEnd(), renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK);
     }
 
-    public boolean shouldAdaptFog(float environmentalEnd, int renderDistanceChunks, double eyeY, ClientLevel level) {
-        return !isStopped && CompositeFog.shouldAdapt(environmentalEnd,
+    public float fogAdaptWeight(float environmentalEnd, int renderDistanceChunks, double eyeY, ClientLevel level) {
+        return isStopped ? 0.0F : CompositeFog.adaptWeight(environmentalEnd,
                 reachBlocks(renderDistanceChunks, eyeY, level), SettingsService.get().getSettings().farRenderCells());
     }
 

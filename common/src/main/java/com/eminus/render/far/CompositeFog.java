@@ -7,6 +7,7 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
     public static final float NONE = Float.MAX_VALUE;
     public static final float FADE_BAND_BLOCKS = FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
     public static final float ADAPTED_FOG_AT_CAMERA = 0.2F;
+    public static final float ADAPT_BAND_BLOCKS = 64.0F;
 
     public static CompositeFog of(boolean hasFog, boolean hasFade, float environmentalStart, float environmentalEnd,
             float nearBlocks, float reachBlocks, float horizontalReachBlocks, int farCells) {
@@ -35,11 +36,23 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
         return (float) farCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
     }
 
-    public static boolean shouldAdapt(float environmentalEnd, float reachBlocks, int farCells) {
-        return environmentalEnd <= reachBlocks && environmentalEnd < farBlocks(farCells);
+    public static float adaptWeight(float environmentalEnd, float reachBlocks, int farCells) {
+        if (environmentalEnd >= farBlocks(farCells)) {
+            return 0.0F;
+        }
+
+        return Math.clamp((reachBlocks + ADAPT_BAND_BLOCKS - environmentalEnd) / ADAPT_BAND_BLOCKS, 0.0F, 1.0F);
     }
 
-    public static float adaptedStart(int farCells) {
+    public static float adaptedStart(float environmentalStart, float weight, int farCells) {
+        return environmentalStart + (fullyAdaptedStart(farCells) - environmentalStart) * weight;
+    }
+
+    public static float adaptedEnd(float environmentalEnd, float weight, int farCells) {
+        return environmentalEnd + (farBlocks(farCells) - environmentalEnd) * weight;
+    }
+
+    private static float fullyAdaptedStart(int farCells) {
         return -farBlocks(farCells) * ADAPTED_FOG_AT_CAMERA / (1.0F - ADAPTED_FOG_AT_CAMERA);
     }
 

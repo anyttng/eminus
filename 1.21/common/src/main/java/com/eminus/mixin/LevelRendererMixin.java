@@ -4,7 +4,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.eminus.InjectionTargets;
-import com.eminus.client.frame.GameFrames;
 import com.eminus.client.session.ClientSession;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -36,10 +35,6 @@ public class LevelRendererMixin {
             boolean foggy, float partialTick, Operation<Void> original) {
         original.call(camera, mode, renderDistance, foggy, partialTick);
         if (mode == FogRenderer.FogMode.FOG_TERRAIN) {
-            if (GameFrames.isDimensionFog()
-                    && ClientSession.shouldAdaptFog(GameFrames.fog().environmentalEnd(), camera.getPosition().y)) {
-                GameFrames.adaptFog();
-            }
             ClientSession.overrideNearField();
         }
     }

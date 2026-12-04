@@ -24,8 +24,11 @@ public class AtmosphericFogEnvironmentMixin {
             slice = @Slice(from = @At(value = "FIELD", target = FOG_END_DISTANCE)))
     private float eminus$adaptFogEnd(float environmentalEnd, @Local(argsOnly = true) FogData fog,
             @Local(argsOnly = true) Camera camera) {
-        return ClientSession.shouldAdaptFog(environmentalEnd, camera.position().y)
-                ? GameFrames.adaptFog(fog)
-                : environmentalEnd;
+        if (GameFrames.isBossFog()) {
+            return environmentalEnd;
+        }
+
+        float weight = ClientSession.fogAdaptWeight(environmentalEnd, camera.position().y);
+        return weight > 0.0F ? GameFrames.adaptFog(fog, environmentalEnd, weight) : environmentalEnd;
     }
 }

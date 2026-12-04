@@ -100,10 +100,14 @@ public final class GameFrames {
         }
     }
 
-    public static float adaptFog(FogData fog) {
+    public static boolean isBossFog() {
+        return Minecraft.getInstance().gui.getBossOverlay().shouldCreateWorldFog();
+    }
+
+    public static float adaptFog(FogData fog, float environmentalEnd, float weight) {
         int farCells = SettingsService.get().getSettings().farRenderCells();
-        fog.environmentalStart = CompositeFog.adaptedStart(farCells);
-        return CompositeFog.farBlocks(farCells);
+        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, weight, farCells);
+        return CompositeFog.adaptedEnd(environmentalEnd, weight, farCells);
     }
 
     private static GameFog fog(GameRenderState state) {

@@ -40,7 +40,9 @@ public final class GameFrames {
 
     private static float fov;
     private static boolean isRenderDistanceFog;
-    private static boolean isDimensionFog;
+    private static float dimensionFogStart;
+    private static float adaptedFogStart;
+    private static boolean isFogAdapted;
 
     public static GameFrame read(Minecraft client) {
         Camera camera = client.gameRenderer.getMainCamera();
@@ -68,18 +70,27 @@ public final class GameFrames {
         isRenderDistanceFog = isMarked;
     }
 
-    public static void markDimensionFog(boolean isMarked) {
-        isDimensionFog = isMarked;
+    public static boolean isBossFog() {
+        return Minecraft.getInstance().gui.getBossOverlay().shouldCreateWorldFog();
     }
 
-    public static boolean isDimensionFog() {
-        return isDimensionFog && !Minecraft.getInstance().gui.getBossOverlay().shouldCreateWorldFog();
+    public static void captureDimensionFogStart(float start) {
+        dimensionFogStart = start;
     }
 
-    public static void adaptFog() {
+    public static float adaptFog(float environmentalEnd, float weight) {
         int farCells = SettingsService.get().getSettings().farRenderCells();
-        RenderSystem.setShaderFogStart(CompositeFog.adaptedStart(farCells));
-        RenderSystem.setShaderFogEnd(CompositeFog.farBlocks(farCells));
+        adaptedFogStart = CompositeFog.adaptedStart(dimensionFogStart, weight, farCells);
+        isFogAdapted = true;
+        return CompositeFog.adaptedEnd(environmentalEnd, weight, farCells);
+    }
+
+    public static float adaptFogStart(float start) {
+        return isFogAdapted ? adaptedFogStart : start;
+    }
+
+    public static void clearAdaptedFog() {
+        isFogAdapted = false;
     }
 
     public static GameFog fog() {
