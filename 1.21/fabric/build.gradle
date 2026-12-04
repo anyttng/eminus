@@ -115,6 +115,9 @@ tasks.named('assemble') {
 // The loader-bound tests shared with the neoforge module, run here under Fabric Loader's JUnit launcher so the
 // mixins this jar ships are exercised by the loader that applies them.
 sourceSets.test.java.srcDir '../common/src/loaderTest/java'
+project(':common').lineSourceRoots.each { root ->
+    sourceSets.test.java.srcDir new File(root, 'loaderTest/java')
+}
 
 dependencies {
     testImplementation "net.fabricmc:fabric-loader-junit:${fabric_loader_version}"
