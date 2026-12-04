@@ -217,6 +217,11 @@ public final class FarRenderer implements AutoCloseable {
         return !CompositeFog.isSkipped(gameFog.environmentalEnd(), renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK);
     }
 
+    public boolean shouldAdaptFog(float environmentalEnd, int renderDistanceChunks, double eyeY, ClientLevel level) {
+        return !isStopped && CompositeFog.shouldAdapt(environmentalEnd,
+                reachBlocks(renderDistanceChunks, eyeY, level), SettingsService.get().getSettings().farRenderCells());
+    }
+
     public void frame(Minecraft client) {
         if (!tryStep(client) || game == null) {
             return;
@@ -413,12 +418,15 @@ public final class FarRenderer implements AutoCloseable {
         int renderDistanceChunks = game.renderDistanceChunks();
         float nearBlocks = renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK;
         int keptChunks = renderDistanceChunks + ClientSession.CLIENT_EXTRA_CHUNKS;
-        float reachBlocks = NearReach.blocks(keptChunks, game.eyeY(), level.getMinY(),
-                level.getMinY() + level.getHeight());
         fog = CompositeFog.of(settings.hasFog(), settings.hasFade(), gameFog.environmentalStart(),
-                gameFog.environmentalEnd(), nearBlocks, reachBlocks, NearReach.horizontalBlocks(keptChunks),
-                settings.farRenderCells());
+                gameFog.environmentalEnd(), nearBlocks, reachBlocks(renderDistanceChunks, game.eyeY(), level),
+                NearReach.horizontalBlocks(keptChunks), settings.farRenderCells());
         fogColor = gameFog.color();
+    }
+
+    private static float reachBlocks(int renderDistanceChunks, double eyeY, ClientLevel level) {
+        return NearReach.blocks(renderDistanceChunks + ClientSession.CLIENT_EXTRA_CHUNKS, eyeY, level.getMinY(),
+                level.getMinY() + level.getHeight());
     }
 
     private boolean tryWriteCommands(GameFrame game) {

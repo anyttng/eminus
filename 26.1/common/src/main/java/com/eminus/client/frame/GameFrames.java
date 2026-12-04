@@ -6,6 +6,8 @@ import com.eminus.compat.sodium.SodiumTerrainFilter;
 import com.eminus.handoff.NearFieldOverride;
 import com.eminus.mixin.LevelRendererAccessor;
 import com.eminus.mixin.ViewAreaAccessor;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 
@@ -96,6 +98,12 @@ public final class GameFrames {
             fog.environmentalStart = NO_FOG;
             fog.environmentalEnd = NO_FOG;
         }
+    }
+
+    public static float adaptFog(FogData fog, float environmentalEnd) {
+        int farCells = SettingsService.get().getSettings().farRenderCells();
+        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, environmentalEnd, farCells);
+        return CompositeFog.farBlocks(farCells);
     }
 
     private static GameFog fog(GameRenderState state) {

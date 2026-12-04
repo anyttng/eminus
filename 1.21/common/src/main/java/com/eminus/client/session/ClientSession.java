@@ -210,6 +210,12 @@ public final class ClientSession {
         }
     }
 
+    public static boolean shouldAdaptFog(float environmentalEnd, double eyeY) {
+        Minecraft client = Minecraft.getInstance();
+        return renderer != null && client.level != null && !isOverShaderPack && renderer.shouldAdaptFog(
+                environmentalEnd, client.options.getEffectiveRenderDistance(), eyeY, client.level);
+    }
+
     private static void readShaderPack() {
         boolean isInUse = IrisShaderPack.isInUse();
         boolean isInside = isInUse && renderer != null && IrisShaderPack.tryPreparePackPath(renderer);

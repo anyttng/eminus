@@ -16,11 +16,18 @@ public class FogRendererMixin {
     private static void eminus$clearFogBranch(Camera camera, FogRenderer.FogMode mode, float renderDistance,
             boolean foggy, float partialTick, CallbackInfo callback) {
         GameFrames.markRenderDistanceFog(false);
+        GameFrames.markDimensionFog(false);
     }
 
     @Inject(method = "setupFog", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"))
     private static void eminus$markRenderDistanceFog(Camera camera, FogRenderer.FogMode mode, float renderDistance,
             boolean foggy, float partialTick, CallbackInfo callback) {
         GameFrames.markRenderDistanceFog(true);
+    }
+
+    @Inject(method = "setupFog", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(FF)F"))
+    private static void eminus$markDimensionFog(Camera camera, FogRenderer.FogMode mode, float renderDistance,
+            boolean foggy, float partialTick, CallbackInfo callback) {
+        GameFrames.markDimensionFog(true);
     }
 }

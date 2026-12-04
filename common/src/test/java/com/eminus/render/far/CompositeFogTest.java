@@ -164,4 +164,52 @@ class CompositeFogTest {
         assertTrue(CompositeFog.isSkipped(NETHER_FOG_END, NEAR_12_CHUNKS));
         assertFalse(CompositeFog.isSkipped(OVERWORLD_FOG_END, NEAR_12_CHUNKS));
     }
+
+    @Test
+    void aFogEndInsideTheReachIsAdaptedAndOnePastItIsNot() {
+        assertTrue(CompositeFog.shouldAdapt(NETHER_FOG_END, REACH_12_CHUNKS, FAR_CELLS));
+        assertTrue(CompositeFog.shouldAdapt(REACH_12_CHUNKS, REACH_12_CHUNKS, FAR_CELLS));
+        assertFalse(CompositeFog.shouldAdapt(OVERWORLD_FOG_END, REACH_12_CHUNKS, FAR_CELLS));
+    }
+
+    @Test
+    void aFogEndAtOrPastTheFarRenderDistanceIsNotAdapted() {
+        assertFalse(CompositeFog.shouldAdapt(CompositeFog.farBlocks(1), OVERWORLD_FOG_END, 1));
+    }
+
+    @Test
+    void theAdaptedStartKeepsItsShareOfTheEnd() {
+        assertEquals(NETHER_FOG_START * FAR_BLOCKS / NETHER_FOG_END,
+                CompositeFog.adaptedStart(NETHER_FOG_START, NETHER_FOG_END, FAR_CELLS), TOLERANCE);
+        assertEquals(NETHER_FOG_START * CompositeFog.farBlocks(1) / NETHER_FOG_END,
+                CompositeFog.adaptedStart(NETHER_FOG_START, NETHER_FOG_END, 1), TOLERANCE);
+    }
+
+    @Test
+    void aFogEndOfZeroAdaptsToAStartOfZero() {
+        assertEquals(0.0F, CompositeFog.adaptedStart(NETHER_FOG_START, 0.0F, FAR_CELLS));
+    }
+
+    @Test
+    void anAdaptedPairReachesTheFarLayerUnstretchedWithNoStepAtTheReach() {
+        float adaptedStart = CompositeFog.adaptedStart(NETHER_FOG_START, NETHER_FOG_END, FAR_CELLS);
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, adaptedStart, CompositeFog.farBlocks(FAR_CELLS),
+                NEAR_12_CHUNKS, REACH_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
+
+        assertEquals(adaptedStart, fog.fogStartBlocks(), TOLERANCE);
+        assertEquals(FAR_BLOCKS, fog.fogEndBlocks());
+        assertFalse(fog.shouldSkip());
+        assertEquals(fog.valueAt(REACH_12_CHUNKS), fog.valueAt(Math.nextUp(REACH_12_CHUNKS)), TOLERANCE);
+        assertEquals(1.0F, fog.valueAt(FAR_BLOCKS), TOLERANCE);
+    }
+
+    @Test
+    void anAdaptedPairStartingInsideTheReachReachesTheFarLayerUnstretched() {
+        float adaptedStart = CompositeFog.adaptedStart(NETHER_FOG_START, NETHER_FOG_END, 1);
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, adaptedStart, CompositeFog.farBlocks(1),
+                NEAR_12_CHUNKS, REACH_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, 1);
+
+        assertEquals(adaptedStart, fog.fogStartBlocks(), TOLERANCE);
+        assertEquals(CompositeFog.farBlocks(1), fog.fogEndBlocks());
+    }
 }

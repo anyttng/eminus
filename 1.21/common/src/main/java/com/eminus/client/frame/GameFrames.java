@@ -6,6 +6,8 @@ import com.eminus.compat.sodium.SodiumCutout;
 import com.eminus.compat.sodium.SodiumMixinPlugin;
 import com.eminus.mixin.LevelRendererAccessor;
 import com.eminus.mixin.ViewAreaAccessor;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
@@ -38,6 +40,7 @@ public final class GameFrames {
 
     private static float fov;
     private static boolean isRenderDistanceFog;
+    private static boolean isDimensionFog;
 
     public static GameFrame read(Minecraft client) {
         Camera camera = client.gameRenderer.getMainCamera();
@@ -63,6 +66,22 @@ public final class GameFrames {
 
     public static void markRenderDistanceFog(boolean isMarked) {
         isRenderDistanceFog = isMarked;
+    }
+
+    public static void markDimensionFog(boolean isMarked) {
+        isDimensionFog = isMarked;
+    }
+
+    public static boolean isDimensionFog() {
+        return isDimensionFog && !Minecraft.getInstance().gui.getBossOverlay().shouldCreateWorldFog();
+    }
+
+    public static void adaptFog() {
+        GameFog fog = fog();
+        int farCells = SettingsService.get().getSettings().farRenderCells();
+        RenderSystem.setShaderFogStart(CompositeFog.adaptedStart(fog.environmentalStart(), fog.environmentalEnd(),
+                farCells));
+        RenderSystem.setShaderFogEnd(CompositeFog.farBlocks(farCells));
     }
 
     public static GameFog fog() {

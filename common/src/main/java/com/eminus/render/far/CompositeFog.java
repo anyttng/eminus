@@ -9,7 +9,7 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
 
     public static CompositeFog of(boolean hasFog, boolean hasFade, float environmentalStart, float environmentalEnd,
             float nearBlocks, float reachBlocks, float horizontalReachBlocks, int farCells) {
-        float farBlocks = (float) farCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
+        float farBlocks = farBlocks(farCells);
 
         return new CompositeFog(
                 hasFog ? environmentalStart : NONE,
@@ -28,6 +28,18 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
 
     public static boolean isSkipped(float environmentalEnd, float nearBlocks) {
         return environmentalEnd <= nearBlocks;
+    }
+
+    public static float farBlocks(int farCells) {
+        return (float) farCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
+    }
+
+    public static boolean shouldAdapt(float environmentalEnd, float reachBlocks, int farCells) {
+        return environmentalEnd <= reachBlocks && environmentalEnd < farBlocks(farCells);
+    }
+
+    public static float adaptedStart(float environmentalStart, float environmentalEnd, int farCells) {
+        return environmentalEnd > 0.0F ? environmentalStart * farBlocks(farCells) / environmentalEnd : 0.0F;
     }
 
     // Mirrors far_composite.fsh.
@@ -50,7 +62,7 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
 
     // The line through the game's fog value at the reach and full fog at the far render distance.
     private static float stretchedStart(float gameStart, float gameEnd, float reachBlocks, float farBlocks) {
-        if (farBlocks <= reachBlocks || gameEnd <= reachBlocks) {
+        if (farBlocks <= reachBlocks || gameEnd <= reachBlocks || gameStart >= reachBlocks) {
             return gameStart;
         }
 

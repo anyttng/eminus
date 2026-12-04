@@ -3,6 +3,8 @@ package com.eminus.client.frame;
 import java.util.Objects;
 
 import com.eminus.compat.sodium.SodiumTerrainFilter;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 
@@ -94,6 +96,12 @@ public final class GameFrames {
         }
 
         options.chunkSectionFadeInTime = NO_FADE_IN;
+    }
+
+    public static float adaptFog(FogData fog, float environmentalEnd) {
+        int farCells = SettingsService.get().getSettings().farRenderCells();
+        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, environmentalEnd, farCells);
+        return CompositeFog.farBlocks(farCells);
     }
 
     private static GameFog fog(GameRenderState state) {
