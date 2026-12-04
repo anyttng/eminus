@@ -25,7 +25,7 @@ public class AtmosphericFogEnvironmentMixin {
     private float eminus$adaptFogEnd(float environmentalEnd, @Local(argsOnly = true) FogData fog,
             @Local(argsOnly = true) Camera camera) {
         return ClientSession.shouldAdaptFog(environmentalEnd, camera.position().y)
-                ? GameFrames.adaptFog(fog, environmentalEnd)
+                ? GameFrames.adaptFog(fog)
                 : environmentalEnd;
     }
 }

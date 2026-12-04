@@ -100,9 +100,9 @@ public final class GameFrames {
         }
     }
 
-    public static float adaptFog(FogData fog, float environmentalEnd) {
+    public static float adaptFog(FogData fog) {
         int farCells = SettingsService.get().getSettings().farRenderCells();
-        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, environmentalEnd, farCells);
+        fog.environmentalStart = CompositeFog.adaptedStart(farCells);
         return CompositeFog.farBlocks(farCells);
     }
 

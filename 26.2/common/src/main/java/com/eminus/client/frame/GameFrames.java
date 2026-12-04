@@ -99,9 +99,9 @@ public final class GameFrames {
         options.chunkSectionFadeInTime = NO_FADE_IN;
     }
 
-    public static float adaptFog(FogData fog, float environmentalEnd) {
+    public static float adaptFog(FogData fog) {
         int farCells = SettingsService.get().getSettings().farRenderCells();
-        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, environmentalEnd, farCells);
+        fog.environmentalStart = CompositeFog.adaptedStart(farCells);
         return CompositeFog.farBlocks(farCells);
     }
 

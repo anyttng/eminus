@@ -77,10 +77,8 @@ public final class GameFrames {
     }
 
     public static void adaptFog() {
-        GameFog fog = fog();
         int farCells = SettingsService.get().getSettings().farRenderCells();
-        RenderSystem.setShaderFogStart(CompositeFog.adaptedStart(fog.environmentalStart(), fog.environmentalEnd(),
-                farCells));
+        RenderSystem.setShaderFogStart(CompositeFog.adaptedStart(farCells));
         RenderSystem.setShaderFogEnd(CompositeFog.farBlocks(farCells));
     }
 

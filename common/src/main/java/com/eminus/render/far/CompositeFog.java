@@ -6,6 +6,7 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
         float fadeStartBlocks, float fadeEndBlocks, boolean shouldSkip) {
     public static final float NONE = Float.MAX_VALUE;
     public static final float FADE_BAND_BLOCKS = FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
+    public static final float ADAPTED_FOG_AT_CAMERA = 0.2F;
 
     public static CompositeFog of(boolean hasFog, boolean hasFade, float environmentalStart, float environmentalEnd,
             float nearBlocks, float reachBlocks, float horizontalReachBlocks, int farCells) {
@@ -38,8 +39,8 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
         return environmentalEnd <= reachBlocks && environmentalEnd < farBlocks(farCells);
     }
 
-    public static float adaptedStart(float environmentalStart, float environmentalEnd, int farCells) {
-        return environmentalEnd > 0.0F ? environmentalStart * farBlocks(farCells) / environmentalEnd : 0.0F;
+    public static float adaptedStart(int farCells) {
+        return -farBlocks(farCells) * ADAPTED_FOG_AT_CAMERA / (1.0F - ADAPTED_FOG_AT_CAMERA);
     }
 
     // Mirrors far_composite.fsh.
