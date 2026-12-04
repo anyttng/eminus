@@ -20,7 +20,7 @@ public final class FakeCellStore implements CellStore {
     private volatile CountDownLatch readStarted;
     private volatile CountDownLatch writeGate;
     private volatile CountDownLatch writeStarted;
-    private volatile boolean refuseWrites;
+    private volatile boolean shouldRefuseWrites;
     private volatile Throwable readFailure;
 
     @Override
@@ -49,7 +49,7 @@ public final class FakeCellStore implements CellStore {
     @Override
     public void write(long key, int occupancy, byte[] record) {
         writeAttempts.incrementAndGet();
-        if (refuseWrites) {
+        if (shouldRefuseWrites) {
             throw new StoreException("The fake store refuses writes.", null);
         }
 
@@ -108,20 +108,20 @@ public final class FakeCellStore implements CellStore {
     public void close() {
     }
 
-    public int reads() {
+    public int getReadCount() {
         return reads.get();
     }
 
-    public int writes() {
+    public int getWriteCount() {
         return writes.get();
     }
 
-    public int writeAttempts() {
+    public int getWriteAttemptCount() {
         return writeAttempts.get();
     }
 
-    public void refuseWrites(boolean refuse) {
-        refuseWrites = refuse;
+    public void refuseWrites(boolean shouldRefuse) {
+        shouldRefuseWrites = shouldRefuse;
     }
 
     public void failReads(Throwable failure) {
@@ -133,8 +133,8 @@ public final class FakeCellStore implements CellStore {
         readGate = new CountDownLatch(1);
     }
 
-    public boolean awaitReadStarted(long millis) {
-        return await(readStarted, millis);
+    public boolean tryAwaitReadStarted(long millis) {
+        return tryAwait(readStarted, millis);
     }
 
     public void releaseReads() {
@@ -148,8 +148,8 @@ public final class FakeCellStore implements CellStore {
         writeGate = new CountDownLatch(1);
     }
 
-    public boolean awaitWriteStarted(long millis) {
-        return await(writeStarted, millis);
+    public boolean tryAwaitWriteStarted(long millis) {
+        return tryAwait(writeStarted, millis);
     }
 
     public void releaseWrites() {
@@ -166,7 +166,7 @@ public final class FakeCellStore implements CellStore {
         }
     }
 
-    private static boolean await(CountDownLatch latch, long millis) {
+    private static boolean tryAwait(CountDownLatch latch, long millis) {
         try {
             return latch.await(millis, TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {

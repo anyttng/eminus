@@ -29,9 +29,9 @@ class MeshOpacityTest {
         MeshOpacity opacity = MeshOpacity.of(states, true);
         int id = states.idOf(leaves);
 
-        assertEquals(SEE_THROUGH_DAMPENING, opacity.at(DetailLevel.MIN).opacity(id));
-        assertEquals(StateTable.FULL_OPACITY, opacity.at(DetailLevel.MIN + 1).opacity(id));
-        assertEquals(StateTable.FULL_OPACITY, opacity.at(DetailLevel.MAX).opacity(id));
+        assertEquals(SEE_THROUGH_DAMPENING, opacity.getOpacity(DetailLevel.MIN).getOpacity(id));
+        assertEquals(StateTable.FULL_OPACITY, opacity.getOpacity(DetailLevel.MIN + 1).getOpacity(id));
+        assertEquals(StateTable.FULL_OPACITY, opacity.getOpacity(DetailLevel.MAX).getOpacity(id));
     }
 
     @Test
@@ -40,7 +40,7 @@ class MeshOpacityTest {
         int id = states.idOf(leaves);
 
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
-            assertEquals(StateTable.FULL_OPACITY, opacity.at(level).opacity(id));
+            assertEquals(StateTable.FULL_OPACITY, opacity.getOpacity(level).getOpacity(id));
         }
     }
 }

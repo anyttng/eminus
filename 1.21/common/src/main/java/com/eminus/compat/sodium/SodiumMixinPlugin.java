@@ -20,7 +20,7 @@ public final class SodiumMixinPlugin extends ModPresenceGatePlugin {
         super(SODIUM);
     }
 
-    public static boolean sodiumPresent() {
-        return SODIUM.admitted();
+    public static boolean isSodiumPresent() {
+        return SODIUM.isAdmitted();
     }
 }

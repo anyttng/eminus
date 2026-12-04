@@ -9,31 +9,31 @@ public final class MeshQueue {
     static final double DELAY_NANOS_PER_PIXEL = 1.0e10;
 
     private static final double LONGEST_DELAY_NANOS = 1.0e15;
-    private static final int RETRY_DELAYS = 2;
-    private static final Comparator<Waiting> ORDER = Comparator.comparing((Waiting waiting) -> !waiting.inView())
-            .thenComparing(waiting -> !waiting.task().fills())
-            .thenComparingLong(Waiting::deadline)
+    private static final int RETRY_DELAY_FACTOR = 2;
+    private static final Comparator<Waiting> ORDER = Comparator.comparing((Waiting waiting) -> !waiting.isInView())
+            .thenComparing(waiting -> !waiting.task().isFirstMesh())
+            .thenComparingLong(Waiting::deadlineNanos)
             .thenComparingLong(Waiting::arrival);
 
     private final PriorityQueue<Waiting> waiting = new PriorityQueue<>(ORDER);
 
-    private long arrivals;
+    private long arrivalCount;
 
-    private record Waiting(MeshTask task, boolean inView, long deadline, long arrival) {
+    private record Waiting(MeshTask task, boolean isInView, long deadlineNanos, long arrival) {
     }
 
-    static long deadline(MeshTask task) {
+    static long deadlineNanos(MeshTask task) {
         float priority = task.priority();
-        double delay = priority > 0.0F ? DELAY_NANOS_PER_PIXEL / priority : DELAY_NANOS_PER_PIXEL * -priority;
-        if (task.retried()) {
-            delay *= RETRY_DELAYS;
+        double delayNanos = priority > 0.0F ? DELAY_NANOS_PER_PIXEL / priority : DELAY_NANOS_PER_PIXEL * -priority;
+        if (task.isRetried()) {
+            delayNanos *= RETRY_DELAY_FACTOR;
         }
 
-        return task.queued() + (long) Math.min(delay, LONGEST_DELAY_NANOS);
+        return task.queuedNanos() + (long) Math.min(delayNanos, LONGEST_DELAY_NANOS);
     }
 
     public synchronized void add(MeshTask task) {
-        waiting.add(new Waiting(task, task.priority() > 0.0F, deadline(task), arrivals++));
+        waiting.add(new Waiting(task, task.priority() > 0.0F, deadlineNanos(task), arrivalCount++));
     }
 
     public synchronized @Nullable MeshTask poll() {
@@ -41,7 +41,7 @@ public final class MeshQueue {
         return next == null ? null : next.task();
     }
 
-    public synchronized int size() {
+    public synchronized int getSize() {
         return waiting.size();
     }
 }

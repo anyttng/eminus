@@ -21,8 +21,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class CellMesherOcclusionTest {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int CENTER = SIDE / 2;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int CENTER = SIDE_VOXELS / 2;
     private static final int STONE = 1;
     private static final int STONE_MODEL = 10;
     private static final int BIOME = 3;
@@ -34,12 +34,12 @@ class CellMesherOcclusionTest {
     private static final CellFrame FRAME = new CellFrame(MIN_BLOCK_Y);
     private static final StateOpacity OPACITY = new StateOpacity() {
         @Override
-        public int opacity(int stateId) {
+        public int getOpacity(int stateId) {
             return 0;
         }
 
         @Override
-        public boolean cover(int stateId) {
+        public boolean isCover(int stateId) {
             return false;
         }
     };
@@ -58,7 +58,7 @@ class CellMesherOcclusionTest {
             CellMesh mesh = mesh(floorWithPillar(level), level, MeshOcclusion.EVERY_LEVEL);
 
             assertTrue(mesh.occlusion().length > 0, "level " + level);
-            assertTrue(anyWord(mesh), "level " + level);
+            assertTrue(hasAnyWord(mesh), "level " + level);
         }
     }
 
@@ -67,9 +67,9 @@ class CellMesherOcclusionTest {
         CellMesh finest = mesh(floorWithPillar(DetailLevel.MIN), DetailLevel.MIN, MeshOcclusion.FINEST_LEVEL);
         CellMesh coarse = mesh(floorWithPillar(COARSE_LEVEL), COARSE_LEVEL, MeshOcclusion.FINEST_LEVEL);
 
-        assertTrue(anyWord(finest));
+        assertTrue(hasAnyWord(finest));
         assertEquals(0, coarse.occlusion().length);
-        assertFalse(anyWord(coarse));
+        assertFalse(hasAnyWord(coarse));
     }
 
     @Test
@@ -78,7 +78,7 @@ class CellMesherOcclusionTest {
             CellMesh mesh = mesh(floorWithPillar(level), level, MeshOcclusion.NONE);
 
             assertEquals(0, mesh.occlusion().length, "level " + level);
-            assertFalse(anyWord(mesh), "level " + level);
+            assertFalse(hasAnyWord(mesh), "level " + level);
         }
     }
 
@@ -87,32 +87,32 @@ class CellMesherOcclusionTest {
         CellMesh occluded = mesh(floorWithPillar(DetailLevel.MIN), DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL);
         CellMesh plain = mesh(floorWithPillar(DetailLevel.MIN), DetailLevel.MIN, MeshOcclusion.NONE);
 
-        assertTrue(plain.quadCount() < occluded.quadCount(),
-                plain.quadCount() + " quads without words, " + occluded.quadCount() + " with them");
+        assertTrue(plain.getQuadCount() < occluded.getQuadCount(),
+                plain.getQuadCount() + " quads without words, " + occluded.getQuadCount() + " with them");
     }
 
     @Test
     void aCubeWithNothingDarkAroundItCarriesNoStream() {
         defineStone();
         Cell cell = Cell.blank(CellKey.pack(DetailLevel.MIN, 0, 0, 0));
-        cell.set(CENTER, CENTER, CENTER, block());
+        cell.trySet(CENTER, CENTER, CENTER, block());
 
         CellMesh mesh = mesh(cell, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL);
 
-        assertEquals(QuadGroups.DIRECTIONAL_COUNT, mesh.quadCount());
+        assertEquals(QuadGroups.DIRECTIONAL_COUNT, mesh.getQuadCount());
         assertEquals(0, mesh.occlusion().length);
     }
 
     private Cell floorWithPillar(int level) {
         defineStone();
         Cell cell = Cell.blank(CellKey.pack(level, 0, 0, 0));
-        for (int z = 0; z < SIDE; z++) {
-            for (int x = 0; x < SIDE; x++) {
-                cell.set(x, 0, z, block());
+        for (int z = 0; z < SIDE_VOXELS; z++) {
+            for (int x = 0; x < SIDE_VOXELS; x++) {
+                cell.trySet(x, 0, z, block());
             }
         }
 
-        cell.set(CENTER, 1, CENTER, block());
+        cell.trySet(CENTER, 1, CENTER, block());
         return cell;
     }
 
@@ -124,23 +124,23 @@ class CellMesherOcclusionTest {
 
     private CellMesh mesh(Cell cell, int level, MeshOcclusion occlusion) {
         MeshScratch scratch = new MeshScratch();
-        scratch.voxels().load(cell);
+        scratch.getVoxels().load(cell);
         for (Direction face : Direction.values()) {
-            scratch.voxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(),
+            scratch.getVoxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(),
                     Cell.blank(CellKey.pack(level, 0, 0, 0)));
         }
 
         long key = CellKey.pack(level, 0, 0, 0);
         scratch.begin(FRAME, key, tints, NO_BLEND);
-        CellMesh mesh = new CellMesher(scratch, models, QuadLight.UNDER_SKY).mesh(key, cell.occupancy(), OPACITY, occlusion, MeshBlades.BOTH,
+        CellMesh mesh = new CellMesher(scratch, models, QuadLight.UNDER_SKY).mesh(key, cell.getOccupancy(), OPACITY, occlusion, MeshBlades.BOTH,
                 () -> { });
         assertNotNull(mesh);
         return mesh;
     }
 
-    private static boolean anyWord(CellMesh mesh) {
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            if (mesh.occlusion(index) != OcclusionWord.NONE) {
+    private static boolean hasAnyWord(CellMesh mesh) {
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            if (mesh.getOcclusion(index) != OcclusionWord.NONE) {
                 return true;
             }
         }

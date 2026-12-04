@@ -58,7 +58,7 @@ public final class BoxPass implements AutoCloseable {
     private static final Std140.Member NEAR_PLANE = BLOCK.add(Std140.Type.FLOAT, "BoxNearPlane");
     private static final Std140.Member FOG_START = BLOCK.add(Std140.Type.FLOAT, "BoxFogStart");
     private static final Std140.Member FOG_END = BLOCK.add(Std140.Type.FLOAT, "BoxFogEnd");
-    private static final int SIZE = BLOCK.size();
+    private static final int SIZE_BYTES = BLOCK.sealSizeBytes();
 
     private static final Location SHADER = new Location(Eminus.MODID, "core/far_boxes");
     private static final Location FAR_PIPELINE = new Location(Eminus.MODID, "far_boxes");
@@ -99,16 +99,16 @@ public final class BoxPass implements AutoCloseable {
         gpu.assertRenderThread();
         return new BoxPass(gpu,
                 gpu.pipeline(pipeline(FAR_PIPELINE, depth, gpu, FarTarget.COLOR_FORMAT).build()),
-                gpu.pipeline(pipeline(NEAR_PIPELINE, depth, gpu, gpu.mainColor().format())
+                gpu.pipeline(pipeline(NEAR_PIPELINE, depth, gpu, gpu.getMainColor().getFormat())
                         .withDefine("NEAR_RANGE").build()),
-                gpu.buffer(FAR_LABEL, UNIFORM_USAGE, SIZE), gpu.buffer(NEAR_LABEL, UNIFORM_USAGE, SIZE));
+                gpu.buffer(FAR_LABEL, UNIFORM_USAGE, SIZE_BYTES), gpu.buffer(NEAR_LABEL, UNIFORM_USAGE, SIZE_BYTES));
     }
 
     public List<Pipeline> pipelines() {
         return List.of(far, near);
     }
 
-    public boolean drawsAny() {
+    public boolean hasBoxes() {
         return count > 0;
     }
 
@@ -135,10 +135,10 @@ public final class BoxPass implements AutoCloseable {
 
     private Buffer reserve(long bytes) {
         Buffer target = records;
-        if (target == null || target.size() < bytes) {
-            long capacity = target == null ? bytes : Math.max(bytes, target.size() * 2);
+        if (target == null || target.getSizeBytes() < bytes) {
+            long capacityBytes = target == null ? bytes : Math.max(bytes, target.getSizeBytes() * 2);
             closeRecords();
-            target = gpu.buffer(RECORDS_LABEL, RECORD_USAGE, capacity);
+            target = gpu.buffer(RECORDS_LABEL, RECORD_USAGE, capacityBytes);
             records = target;
             texels = gpu.texelView(target, TEXEL_FORMAT);
         }
@@ -155,8 +155,8 @@ public final class BoxPass implements AutoCloseable {
         }
 
         write(farUniform, farViewProjection, game, NO_NEAR_PLANE, NO_FOG, 0.0F, 0.0F);
-        draw(far, farUniform, PassSpec.of(FAR_LABEL, target.color(), null)
-                .withDepth(target.depth(), OptionalDouble.empty()));
+        draw(far, farUniform, PassSpec.of(FAR_LABEL, target.getColor(), null)
+                .withDepth(target.getDepth(), OptionalDouble.empty()));
     }
 
     public void drawNear(Texture color, Texture depth, Matrix4fc gameViewProjection, GameFrame game,
@@ -182,10 +182,10 @@ public final class BoxPass implements AutoCloseable {
         gpu.assertRenderThread();
         try (Pass pass = gpu.pass(spec)) {
             pass.pipeline(pipeline);
-            pass.bind(BLOCK.name(), uniform);
+            pass.bind(BLOCK.getName(), uniform);
             pass.bind(RECORDS, Objects.requireNonNull(texels, "boxes are drawn only once records hold them"));
-            pass.bind(LIGHTMAP, gpu.lightmap(), Sampler.LINEAR);
-            pass.draw(count * BoxRecords.VERTICES);
+            pass.bind(LIGHTMAP, gpu.getLightmap(), Sampler.LINEAR);
+            pass.draw(count * BoxRecords.VERTEX_COUNT);
         }
     }
 
@@ -195,7 +195,7 @@ public final class BoxPass implements AutoCloseable {
         FaceShade shade = game.shade();
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer written = BLOCK.into(stack.malloc(SIZE))
+            ByteBuffer written = BLOCK.into(stack.malloc(SIZE_BYTES))
                     .putMat4(PROJ_VIEW, viewProjection)
                     .putMat4(VIEW, game.viewRotation())
                     .putVec4(FOG_COLOR, fogColor)
@@ -229,14 +229,14 @@ public final class BoxPass implements AutoCloseable {
     private static PipelineSpec.Builder pipeline(Location location, DepthConvention depth, Gpu gpu,
             Format colorFormat) {
         PipelineSpec.Builder builder = PipelineSpec.builder(location, SHADER, SHADER)
-                .withBinding(Binding.uniform(BLOCK.name()))
+                .withBinding(Binding.uniform(BLOCK.getName()))
                 .withBinding(Binding.texel(RECORDS, TEXEL_FORMAT))
                 .withBinding(Binding.sampled(LIGHTMAP))
-                .withDefine("BOX_VERTICES", BoxRecords.VERTICES)
+                .withDefine("BOX_VERTICES", BoxRecords.VERTEX_COUNT)
                 .withDefine("BOX_TEXELS", BoxRecords.TEXELS)
                 .withDefine("BOX_EMISSIVE", BoxRecords.EMISSIVE)
                 .withColorTarget(colorFormat, Blend.TRANSLUCENT, true)
                 .withDepthTest(depth.compare(), true);
-        return gpu.capabilities().lightmapHalfTexel() ? builder.withDefine("LIGHTMAP_HALF_TEXEL") : builder;
+        return gpu.getCapabilities().isLightmapHalfTexel() ? builder.withDefine("LIGHTMAP_HALF_TEXEL") : builder;
     }
 }

@@ -4,13 +4,13 @@ import java.util.OptionalLong;
 
 public record Capabilities(
         String backend,
-        boolean depthZeroToOne,
-        boolean depthReversed,
-        boolean lightmapHalfTexel,
-        boolean drawIndirect,
-        boolean multiDrawIndirect,
-        boolean drawParameters,
-        boolean persistentMapping,
+        boolean isDepthZeroToOne,
+        boolean isDepthReversed,
+        boolean isLightmapHalfTexel,
+        boolean canDrawIndirect,
+        boolean canMultiDrawIndirect,
+        boolean hasDrawParameters,
+        boolean canMapPersistently,
         long maxAllocationBytes,
         OptionalLong texelElements,
         OptionalLong freeBytes) {

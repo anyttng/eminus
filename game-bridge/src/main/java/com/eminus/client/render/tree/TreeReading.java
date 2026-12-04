@@ -11,13 +11,13 @@ import org.jspecify.annotations.Nullable;
 
 public final class TreeReading {
     public static @Nullable CompletableFuture<List<long[]>> start(int blockX, int blockY, int blockZ) {
-        FarRenderer renderer = ClientSession.renderer();
+        FarRenderer renderer = ClientSession.getRenderer();
         return renderer == null ? null : renderer.describe(blockX, blockY, blockZ);
     }
 
     public static @Nullable CompletableFuture<Map<String, Long>> churn() {
-        FarRenderer renderer = ClientSession.renderer();
-        return renderer == null ? null : renderer.churn();
+        FarRenderer renderer = ClientSession.getRenderer();
+        return renderer == null ? null : renderer.getChurn();
     }
 
     private TreeReading() {

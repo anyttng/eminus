@@ -9,37 +9,35 @@ import org.joml.Vector4fc;
 import org.junit.jupiter.api.Test;
 
 class GameFramesTest {
-    private static final boolean CLEAR_ATMOSPHERIC_FOG = true;
-    private static final boolean KEEP_ATMOSPHERIC_FOG = false;
-    private static final boolean RENDER_DISTANCE_FOG = true;
-    private static final boolean ENVIRONMENTAL_FOG = false;
+    private static final boolean SHOULD_CLEAR_ATMOSPHERIC_FOG = true;
+    private static final boolean IS_RENDER_DISTANCE_FOG = true;
     private static final float FOG_START = 128.0F;
     private static final float FOG_END = 192.0F;
     private static final Vector4fc COLOR = new Vector4f(0.5F, 0.6F, 0.7F, 1.0F);
 
     @Test
     void theRenderDistanceBranchFillsTheRenderDistancePairAlone() {
-        GameFog fog = GameFrames.fog(FOG_START, FOG_END, RENDER_DISTANCE_FOG, COLOR);
+        GameFog fog = GameFrames.fog(FOG_START, FOG_END, IS_RENDER_DISTANCE_FOG, COLOR);
 
         assertEquals(new GameFog(GameFrames.NO_FOG, GameFrames.NO_FOG, FOG_START, FOG_END, COLOR), fog);
     }
 
     @Test
     void everyOtherBranchFillsTheEnvironmentalPairAlone() {
-        GameFog fog = GameFrames.fog(FOG_START, FOG_END, ENVIRONMENTAL_FOG, COLOR);
+        GameFog fog = GameFrames.fog(FOG_START, FOG_END, !IS_RENDER_DISTANCE_FOG, COLOR);
 
         assertEquals(new GameFog(FOG_START, FOG_END, GameFrames.NO_FOG, GameFrames.NO_FOG, COLOR), fog);
     }
 
     @Test
     void theRenderDistanceFogIsClearedWhateverTheAtmosphericSetting() {
-        assertTrue(GameFrames.clears(RENDER_DISTANCE_FOG, KEEP_ATMOSPHERIC_FOG));
-        assertTrue(GameFrames.clears(RENDER_DISTANCE_FOG, CLEAR_ATMOSPHERIC_FOG));
+        assertTrue(GameFrames.shouldClear(IS_RENDER_DISTANCE_FOG, !SHOULD_CLEAR_ATMOSPHERIC_FOG));
+        assertTrue(GameFrames.shouldClear(IS_RENDER_DISTANCE_FOG, SHOULD_CLEAR_ATMOSPHERIC_FOG));
     }
 
     @Test
     void environmentalFogIsClearedOnlyWhenAtmosphericFogIsCleared() {
-        assertFalse(GameFrames.clears(ENVIRONMENTAL_FOG, KEEP_ATMOSPHERIC_FOG));
-        assertTrue(GameFrames.clears(ENVIRONMENTAL_FOG, CLEAR_ATMOSPHERIC_FOG));
+        assertFalse(GameFrames.shouldClear(!IS_RENDER_DISTANCE_FOG, !SHOULD_CLEAR_ATMOSPHERIC_FOG));
+        assertTrue(GameFrames.shouldClear(!IS_RENDER_DISTANCE_FOG, SHOULD_CLEAR_ATMOSPHERIC_FOG));
     }
 }

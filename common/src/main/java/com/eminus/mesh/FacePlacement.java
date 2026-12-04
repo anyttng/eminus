@@ -6,25 +6,25 @@ public final class FacePlacement {
     public static final float FLOOR = 0.0F;
     public static final float CEILING = 1.0F;
 
-    public static float low(float model, int lowGap, int blocks) {
-        return (lowGap + model) / blocks;
+    public static float low(float model, int lowGapBlocks, int blocks) {
+        return (lowGapBlocks + model) / blocks;
     }
 
-    public static float high(float model, int highGap, int blocks) {
-        return (blocks - 1 - highGap + model) / blocks;
+    public static float high(float model, int highGapBlocks, int blocks) {
+        return (blocks - 1 - highGapBlocks + model) / blocks;
     }
 
-    public static float depth(Direction face, float inset, int lowGap, int highGap, int blocks, boolean inward) {
+    public static float depthVoxels(Direction face, float insetVoxels, int lowGapBlocks, int highGapBlocks, int blocks, boolean isInward) {
         if (face == Direction.DOWN) {
-            return low(inset, lowGap, blocks);
+            return low(insetVoxels, lowGapBlocks, blocks);
         }
 
         if (face == Direction.UP) {
-            return high(CEILING - inset, highGap, blocks);
+            return high(CEILING - insetVoxels, highGapBlocks, blocks);
         }
 
-        float side = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? CEILING - inset : inset;
-        return inward ? CEILING - side : side;
+        float sideDepthVoxels = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? CEILING - insetVoxels : insetVoxels;
+        return isInward ? CEILING - sideDepthVoxels : sideDepthVoxels;
     }
 
     private FacePlacement() {

@@ -37,9 +37,9 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.Minecraft;
 
 public final class GameGpu implements Gpu {
-    private static final int LAYERS = 1;
+    private static final int LAYER_COUNT = 1;
     private static final int BASE_LAYER = 0;
-    private static final boolean LIGHTMAP_HALF_TEXEL = true;
+    private static final boolean IS_LIGHTMAP_HALF_TEXEL = true;
     private static final String MAIN_COLOR = "the main target always has a color texture";
     private static final String MAIN_DEPTH = "the main target always has a depth texture";
 
@@ -59,7 +59,7 @@ public final class GameGpu implements Gpu {
         DeviceReading reading = DeviceReading.read(device);
 
         return new GameGpu(device, new Capabilities(info.backendName(), info.isZZeroToOne(),
-                DepthStencilState.DEFAULT.depthTest() == CompareOp.GREATER_THAN_OR_EQUAL, LIGHTMAP_HALF_TEXEL,
+                DepthStencilState.DEFAULT.depthTest() == CompareOp.GREATER_THAN_OR_EQUAL, IS_LIGHTMAP_HALF_TEXEL,
                 info.features().drawIndirect(), info.features().multiDrawIndirect(), false,
                 info.features().persistentMapping(), info.limits().maxMemoryAllocationSize(),
                 reading.texelElements(), reading.freeBytes()));
@@ -71,12 +71,12 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
-    public Capabilities capabilities() {
+    public Capabilities getCapabilities() {
         return capabilities;
     }
 
     @Override
-    public int maxTextureSide(Format format) {
+    public int getMaxTextureSideTexels(Format format) {
         return device.getDeviceInfo().limits().maxTextureSizeForFormat(GameTypes.format(format));
     }
 
@@ -108,7 +108,7 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
-    public OptionalLong freeBytes() {
+    public OptionalLong readFreeBytes() {
         return DeviceReading.read(device).freeBytes();
     }
 
@@ -118,32 +118,32 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
-    public Texture texture(String label, Set<TextureUsage> usage, Format format, int width, int height, int mips) {
+    public Texture texture(String label, Set<TextureUsage> usage, Format format, int widthTexels, int heightTexels, int mipCount) {
         GpuTexture texture = device.createTexture(label, GameTypes.textureUsage(usage), GameTypes.format(format),
-                width, height, LAYERS, mips);
+                widthTexels, heightTexels, LAYER_COUNT, mipCount);
         return GameTexture.owned(texture, device.createTextureView(texture), format);
     }
 
     @Override
-    public void write(Texture target, int mip, int x, int y, int width, int height, ByteBuffer data) {
+    public void write(Texture target, int mip, int x, int y, int widthTexels, int heightTexels, ByteBuffer data) {
         device.createCommandEncoder()
-                .writeToTexture(((GameTexture) target).texture(), data, mip, BASE_LAYER, x, y, width, height);
+                .writeToTexture(((GameTexture) target).getTexture(), data, mip, BASE_LAYER, x, y, widthTexels, heightTexels);
     }
 
     @Override
-    public Texture mainColor() {
+    public Texture getMainColor() {
         return GameTexture.borrowed(Objects.requireNonNull(
                 Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(), MAIN_COLOR));
     }
 
     @Override
-    public Texture mainDepth() {
+    public Texture getMainDepth() {
         return GameTexture.borrowed(Objects.requireNonNull(
                 Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), MAIN_DEPTH));
     }
 
     @Override
-    public Texture lightmap() {
+    public Texture getLightmap() {
         return GameTexture.borrowed(Minecraft.getInstance().gameRenderer.lightmap());
     }
 
@@ -160,8 +160,8 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
-    public Staging staging(String label, int bytes, boolean persistentlyMapped) {
-        return GameStaging.create(label, bytes, persistentlyMapped);
+    public Staging staging(String label, int bytes, boolean isPersistentlyMapped) {
+        return GameStaging.create(label, bytes, isPersistentlyMapped);
     }
 
     @Override
@@ -170,17 +170,17 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
-    public Optional<Compute> compute() {
+    public Optional<Compute> getCompute() {
         return Optional.empty();
     }
 
     @Override
-    public Optional<Foreign> foreign() {
+    public Optional<Foreign> getForeign() {
         return Optional.empty();
     }
 
     @Override
-    public Optional<Sparse> sparse() {
+    public Optional<Sparse> getSparse() {
         return Optional.empty();
     }
 

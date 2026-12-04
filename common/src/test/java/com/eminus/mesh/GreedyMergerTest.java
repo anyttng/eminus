@@ -10,14 +10,14 @@ import com.eminus.cell.DetailLevel;
 import org.junit.jupiter.api.Test;
 
 class GreedyMergerTest {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final long STONE = Quad.data(0xF0, 7, 3);
     private static final long GLASS = Quad.data(0xF0, 9, 3);
 
-    private record Run(int u, int v, int width, int height, long data) {
+    private record Run(int u, int v, int widthVoxels, int heightVoxels, long data) {
     }
 
-    private record Lit(int width, int height, int occlusion) {
+    private record Lit(int widthVoxels, int heightVoxels, int occlusion) {
     }
 
     @Test
@@ -32,7 +32,7 @@ class GreedyMergerTest {
 
         List<Lit> quads = new ArrayList<>();
         new GreedyMerger().merge(plane,
-                (u, v, width, height, data, occlusion) -> quads.add(new Lit(width, height, occlusion)));
+                (u, v, widthVoxels, heightVoxels, data, occlusion) -> quads.add(new Lit(widthVoxels, heightVoxels, occlusion)));
 
         assertEquals(List.of(new Lit(3, 2, wall)), quads);
     }
@@ -64,8 +64,8 @@ class GreedyMergerTest {
 
         assertEquals(4, runs.size());
         for (Run run : runs) {
-            assertEquals(Quad.MAX_SIDE, run.width());
-            assertEquals(Quad.MAX_SIDE, run.height());
+            assertEquals(Quad.MAX_SIDE_VOXELS, run.widthVoxels());
+            assertEquals(Quad.MAX_SIDE_VOXELS, run.heightVoxels());
             assertEquals(STONE, run.data());
         }
     }
@@ -105,7 +105,7 @@ class GreedyMergerTest {
         }
 
         assertEquals(
-                List.of(new Run(0, 0, 1, Quad.MAX_SIDE, STONE), new Run(0, 16, 1, 4, STONE)),
+                List.of(new Run(0, 0, 1, Quad.MAX_SIDE_VOXELS, STONE), new Run(0, 16, 1, 4, STONE)),
                 merge(plane));
     }
 
@@ -134,12 +134,12 @@ class GreedyMergerTest {
         List<Run> runs = new ArrayList<>();
         new GreedyMerger().merge(plane, new GreedyMerger.Emitter() {
             @Override
-            public void emit(int u, int v, int width, int height, long data, int occlusion) {
-                runs.add(new Run(u, v, width, height, data));
+            public void emit(int u, int v, int widthVoxels, int heightVoxels, long data, int occlusion) {
+                runs.add(new Run(u, v, widthVoxels, heightVoxels, data));
             }
 
             @Override
-            public boolean stacks(long data) {
+            public boolean canStack(long data) {
                 return false;
             }
         });
@@ -151,8 +151,8 @@ class GreedyMergerTest {
         FacePlane plane = new FacePlane();
         plane.clear();
 
-        for (int v = 0; v < SIDE; v++) {
-            for (int u = 0; u < SIDE; u++) {
+        for (int v = 0; v < SIDE_VOXELS; v++) {
+            for (int u = 0; u < SIDE_VOXELS; u++) {
                 plane.set(u, v, data, OcclusionWord.NONE);
             }
         }
@@ -163,7 +163,7 @@ class GreedyMergerTest {
     private static List<Run> merge(FacePlane plane) {
         List<Run> runs = new ArrayList<>();
         new GreedyMerger().merge(plane,
-                (u, v, width, height, data, occlusion) -> runs.add(new Run(u, v, width, height, data)));
+                (u, v, widthVoxels, heightVoxels, data, occlusion) -> runs.add(new Run(u, v, widthVoxels, heightVoxels, data)));
         return runs;
     }
 }

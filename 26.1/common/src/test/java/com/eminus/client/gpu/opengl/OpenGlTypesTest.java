@@ -17,8 +17,8 @@ class OpenGlTypesTest {
 
     @Test
     void theGamesNormalizedDepthTextureHasAPortFormat() {
-        int gameDepth = GL14C.GL_DEPTH_COMPONENT32;
+        int gameDepthFormat = GL14C.GL_DEPTH_COMPONENT32;
 
-        assertEquals(gameDepth, OpenGlTypes.internalFormat(OpenGlTypes.format(gameDepth)));
+        assertEquals(gameDepthFormat, OpenGlTypes.internalFormat(OpenGlTypes.format(gameDepthFormat)));
     }
 }

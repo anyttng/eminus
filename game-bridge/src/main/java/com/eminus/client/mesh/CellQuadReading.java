@@ -39,20 +39,20 @@ public final class CellQuadReading {
     public static @Nullable CompletableFuture<List<int[]>> start(int level, int blockX, int blockY, int blockZ,
             int ring) {
         Minecraft client = Minecraft.getInstance();
-        DimensionRuntime runtime = ClientSession.runtime();
-        EminusInstance instance = ClientSession.instance();
-        FarRenderer renderer = ClientSession.renderer();
+        DimensionRuntime runtime = ClientSession.getRuntime();
+        EminusInstance instance = ClientSession.getInstance();
+        FarRenderer renderer = ClientSession.getRenderer();
         if (runtime == null || instance == null || renderer == null) {
             return null;
         }
 
-        long[] keys = square(runtime.frame().keyAt(level, blockX, blockY, blockZ), ring);
-        PackBlocks pack = ClientSession.packBlocks();
-        boolean renderedSeeThrough = renderer.seeThroughLeaves();
+        long[] keys = square(runtime.getFrame().keyAt(level, blockX, blockY, blockZ), ring);
+        PackBlocks pack = ClientSession.getPackBlocks();
+        boolean isRenderedSeeThrough = renderer.areLeavesSeeThrough();
         ClientBakery opaqueBaking = ClientBakery.start(client, false);
         ClientBakery seeThroughBaking = ClientBakery.start(client, true);
-        ClientBakery packBaking = ClientBakery.start(client, renderedSeeThrough, pack);
-        ClientBakery packMergedBaking = ClientBakery.start(client, renderedSeeThrough,
+        ClientBakery packBaking = ClientBakery.start(client, isRenderedSeeThrough, pack);
+        ClientBakery packMergedBaking = ClientBakery.start(client, isRenderedSeeThrough,
                 new PackBlocks(pack.ids(), IntSet.of()));
         CompletableFuture<Map<Long, CellMesh>> opaque = CellMeshing.mesh(runtime, instance, opaqueBaking, keys,
                 TIMEOUT_SECONDS);
@@ -65,7 +65,7 @@ public final class CellQuadReading {
 
         return CompletableFuture.allOf(opaque, seeThrough, packed, packMerged)
                 .thenApply(meshed -> rows(keys, opaque.join(), seeThrough.join(), packed.join(), packMerged.join(),
-                        renderedSeeThrough, seeThroughBaking.bakery()))
+                        isRenderedSeeThrough, seeThroughBaking.bakery()))
                 .whenComplete((rows, failure) -> {
                     opaqueBaking.stop();
                     seeThroughBaking.stop();
@@ -75,8 +75,8 @@ public final class CellQuadReading {
     }
 
     private static long[] square(long center, int ring) {
-        int side = 2 * ring + 1;
-        long[] keys = new long[side * side];
+        int sideCells = 2 * ring + 1;
+        long[] keys = new long[sideCells * sideCells];
         int index = 0;
 
         for (int dx = -ring; dx <= ring; dx++) {
@@ -90,23 +90,23 @@ public final class CellQuadReading {
     }
 
     private static List<int[]> rows(long[] keys, Map<Long, CellMesh> opaque, Map<Long, CellMesh> seeThrough,
-            Map<Long, CellMesh> packed, Map<Long, CellMesh> packMerged, boolean renderedSeeThrough,
+            Map<Long, CellMesh> packed, Map<Long, CellMesh> packMerged, boolean isRenderedSeeThrough,
             ModelBakery seeThroughBakery) {
         List<int[]> rows = new ArrayList<>(keys.length);
         for (long key : keys) {
             rows.add(new int[] {CellKey.level(key), CellKey.x(key), CellKey.y(key), CellKey.z(key),
-                    CellMeshing.meshOf(opaque, key).quadCount(), CellMeshing.meshOf(seeThrough, key).quadCount(),
-                    CellMeshing.meshOf(packed, key).quadCount(), CellMeshing.meshOf(packMerged, key).quadCount(),
-                    renderedSeeThrough ? 1 : 0, twinnedQuads(CellMeshing.meshOf(seeThrough, key), seeThroughBakery)});
+                    CellMeshing.meshOf(opaque, key).getQuadCount(), CellMeshing.meshOf(seeThrough, key).getQuadCount(),
+                    CellMeshing.meshOf(packed, key).getQuadCount(), CellMeshing.meshOf(packMerged, key).getQuadCount(),
+                    isRenderedSeeThrough ? 1 : 0, twinnedQuadCount(CellMeshing.meshOf(seeThrough, key), seeThroughBakery)});
         }
 
         return rows;
     }
 
-    private static int twinnedQuads(CellMesh mesh, ModelBakery bakery) {
+    private static int twinnedQuadCount(CellMesh mesh, ModelBakery bakery) {
         int twinned = 0;
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            int modelId = Quad.modelId(mesh.quad(index));
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            int modelId = Quad.modelId(mesh.getQuad(index));
             if (bakery.opaqueModelId(modelId) != modelId) {
                 twinned++;
             }

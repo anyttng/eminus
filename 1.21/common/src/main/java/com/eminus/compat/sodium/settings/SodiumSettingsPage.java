@@ -51,7 +51,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
-        if (!SodiumSettingsMixinPlugin.settingsPresent()) {
+        if (!SodiumSettingsMixinPlugin.areSettingsPresent()) {
             return;
         }
 
@@ -64,7 +64,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                 .addOptionGroup(general)
                 .addOptionGroup(appearance)
                 .addOptionGroup(building);
-        if (IrisShaderPack.installed()) {
+        if (IrisShaderPack.isInstalled()) {
             page.addOptionGroup(shaderPacks(builder, defaults));
         }
 
@@ -80,11 +80,11 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                                 OptionCost.LOD_QUALITY))
                         .setStorageHandler(this::save)
                         .setRange(SliderPositions.FIRST, SliderPositions.LAST_LOD_CHOICE, STEP)
-                        .setValueFormatter(position -> SettingsText.lodChoice(SliderPositions.lodChoice(position)))
+                        .setValueFormatter(position -> SettingsText.lodChoice(SliderPositions.getLodChoice(position)))
                         .setDefaultValue(SliderPositions.lodChoicePosition(defaults.lodChoice()))
                         .setBinding(position -> edit(settings -> settings.withLodChoice(
-                                        SliderPositions.lodChoice(position))),
-                                () -> SliderPositions.lodChoicePosition(current().lodChoice())))
+                                        SliderPositions.getLodChoice(position))),
+                                () -> SliderPositions.lodChoicePosition(getCurrent().lodChoice())))
                 .addOption(builder.createExternalButtonOption(id(CUSTOM_LOD_ID))
                         .setName(Component.translatable(SettingsText.CUSTOM_LOD_KEY))
                         .setTooltip(SettingsText.hint(SettingsText.CUSTOM_LOD_KEY))
@@ -99,25 +99,25 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                         .setValueFormatter(SettingsText::farRenderDistance)
                         .setDefaultValue(defaults.farRenderCells())
                         .setBinding(value -> edit(settings -> settings.withFarRenderCells(value)),
-                                () -> current().farRenderCells()))
+                                () -> getCurrent().farRenderCells()))
                 .addOption(builder.createIntegerOption(id(DETAIL_DISTANCE_ID))
                         .setName(Component.translatable(SettingsText.DETAIL_DISTANCE_KEY))
                         .setTooltip(position -> SettingsText.detailDistanceHint())
                         .setStorageHandler(this::save)
                         .setRange(SliderPositions.FIRST, SliderPositions.LAST_DETAIL_DISTANCE, STEP)
                         .setValueFormatter(position -> SettingsText.detailDistance(
-                                SliderPositions.detailDistance(position)))
+                                SliderPositions.getDetailDistance(position)))
                         .setDefaultValue(SliderPositions.detailDistancePosition(defaults.detailDistance()))
                         .setBinding(position -> edit(settings -> settings.withDetailDistance(
-                                        SliderPositions.detailDistance(position))),
-                                () -> SliderPositions.detailDistancePosition(current().detailDistance())))
+                                        SliderPositions.getDetailDistance(position))),
+                                () -> SliderPositions.detailDistancePosition(getCurrent().detailDistance())))
                 .addOption(builder.createBooleanOption(id(INGESTION_ID))
                         .setName(Component.translatable(SettingsText.INGESTION_KEY))
                         .setTooltip(value -> SettingsText.toggleHint(SettingsText.INGESTION_KEY))
                         .setStorageHandler(this::save)
-                        .setDefaultValue(defaults.ingestion())
+                        .setDefaultValue(defaults.isIngestionOn())
                         .setBinding(value -> edit(settings -> settings.withIngestion(value)),
-                                () -> current().ingestion()));
+                                () -> getCurrent().isIngestionOn()));
     }
 
     private OptionGroupBuilder appearance(ConfigBuilder builder, Settings defaults) {
@@ -127,16 +127,16 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                         .setName(Component.translatable(SettingsText.FOG_KEY))
                         .setTooltip(value -> SettingsText.toggleHint(SettingsText.FOG_KEY))
                         .setStorageHandler(this::save)
-                        .setDefaultValue(defaults.fog())
+                        .setDefaultValue(defaults.hasFog())
                         .setBinding(value -> edit(settings -> settings.withFog(value)),
-                                () -> current().fog()))
+                                () -> getCurrent().hasFog()))
                 .addOption(builder.createBooleanOption(id(FADE_ID))
                         .setName(Component.translatable(SettingsText.FADE_KEY))
                         .setTooltip(value -> SettingsText.toggleHint(SettingsText.FADE_KEY))
                         .setStorageHandler(this::save)
-                        .setDefaultValue(defaults.fade())
+                        .setDefaultValue(defaults.hasFade())
                         .setBinding(value -> edit(settings -> settings.withFade(value)),
-                                () -> current().fade()));
+                                () -> getCurrent().hasFade()));
     }
 
     private OptionGroupBuilder building(ConfigBuilder builder, Settings defaults) {
@@ -146,11 +146,11 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                         .setName(Component.translatable(SettingsText.WORKER_THREADS_KEY))
                         .setTooltip(SettingsText.hint(SettingsText.WORKER_THREADS_KEY))
                         .setStorageHandler(this::save)
-                        .setRange(Settings.MIN_WORKER_THREADS, Settings.MAX_WORKER_THREADS, STEP)
+                        .setRange(Settings.MIN_WORKER_THREAD_COUNT, Settings.MAX_WORKER_THREAD_COUNT, STEP)
                         .setValueFormatter(SodiumSettingsPage::number)
-                        .setDefaultValue(defaults.workerThreads())
-                        .setBinding(value -> edit(settings -> settings.withWorkerThreads(value)),
-                                () -> current().workerThreads()));
+                        .setDefaultValue(defaults.workerThreadCount())
+                        .setBinding(value -> edit(settings -> settings.withWorkerThreadCount(value)),
+                                () -> getCurrent().workerThreadCount()));
     }
 
     private OptionGroupBuilder shaderPacks(ConfigBuilder builder, Settings defaults) {
@@ -164,16 +164,16 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                         .setElementNameProvider(SettingsText::shaderPackLod)
                         .setDefaultValue(defaults.shaderPackLod())
                         .setBinding(value -> edit(settings -> settings.withShaderPackLod(value)),
-                                () -> current().shaderPackLod()))
+                                () -> getCurrent().shaderPackLod()))
                 .addOption(builder.createBooleanOption(id(LOD_ANIMATIONS_ID))
                         .setName(Component.translatable(SettingsText.LOD_ANIMATIONS_KEY))
                         .setTooltip(value -> SettingsText.withRestart(
                                 SettingsText.toggleHint(SettingsText.LOD_ANIMATIONS_KEY), OptionCost.LOD_ANIMATIONS))
                         .setImpact(impact(OptionCost.LOD_ANIMATIONS))
                         .setStorageHandler(this::save)
-                        .setDefaultValue(defaults.lodAnimations())
+                        .setDefaultValue(defaults.areLodAnimationsOn())
                         .setBinding(value -> edit(settings -> settings.withLodAnimations(value)),
-                                () -> current().lodAnimations()));
+                                () -> getCurrent().areLodAnimationsOn()));
     }
 
     private void edit(UnaryOperator<Settings> edit) {
@@ -181,7 +181,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
     }
 
     private void save() {
-        Settings updated = current();
+        Settings updated = getCurrent();
         for (UnaryOperator<Settings> edit : edits) {
             updated = edit.apply(updated);
         }
@@ -194,9 +194,9 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
         Minecraft client = Minecraft.getInstance();
         try {
             OptionPage page = ownPage();
-            boolean gated = sodium instanceof VideoSettingsScreenAccessor;
+            boolean isGated = sodium instanceof VideoSettingsScreenAccessor;
             Eminus.LOGGER.info("[eminus/sodium-settings] return path={} accessor={} page_found={}",
-                    gated && page != null ? "own_page" : "first_page", gated, page != null);
+                    isGated && page != null ? "own_page" : "first_page", isGated, page != null);
             if (sodium instanceof VideoSettingsScreenAccessor accessor && page != null) {
                 client.setScreen(VideoSettingsScreen.createScreen(accessor.eminus$prevScreen(), page));
                 return;
@@ -227,12 +227,12 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
         return null;
     }
 
-    private static Settings current() {
-        return SettingsService.get().settings();
+    private static Settings getCurrent() {
+        return SettingsService.get().getSettings();
     }
 
     private static OptionImpact impact(OptionCost cost) {
-        return switch (Objects.requireNonNull(cost.impact())) {
+        return switch (Objects.requireNonNull(cost.getImpact())) {
             case LOW -> OptionImpact.LOW;
             case MEDIUM -> OptionImpact.MEDIUM;
             case HIGH -> OptionImpact.HIGH;

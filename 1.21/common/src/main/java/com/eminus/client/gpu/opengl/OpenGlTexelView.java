@@ -26,7 +26,7 @@ final class OpenGlTexelView implements TexelView {
         int previousUnit = GameHandles.activeTextureUnit();
         GameHandles.activeTexture(CREATION_UNIT);
         GL11C.glBindTexture(GL31C.GL_TEXTURE_BUFFER, texture);
-        GL31C.glTexBuffer(GL31C.GL_TEXTURE_BUFFER, OpenGlTypes.internalFormat(format), buffer.handle());
+        GL31C.glTexBuffer(GL31C.GL_TEXTURE_BUFFER, OpenGlTypes.internalFormat(format), buffer.getHandle());
         GameHandles.activeTexture(previousUnit);
         objects.created(OpenGlObjects.Kind.TEXEL_VIEW, texture, label + LABEL_SUFFIX);
         return new OpenGlTexelView(buffer, format, new OpenGlName(texture, id -> {
@@ -35,8 +35,8 @@ final class OpenGlTexelView implements TexelView {
         }));
     }
 
-    int texture() {
-        return texture.id();
+    int getTextureId() {
+        return texture.getId();
     }
 
     @Override

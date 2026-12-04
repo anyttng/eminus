@@ -23,23 +23,23 @@ final class QuadPainter {
     private static final int FRAME_V_FROM = 2;
     private static final int FRAME_V_SPAN = 3;
     private static final int[][] TRIANGLES = {{0, 1, 2}, {0, 2, 3}};
-    private static final int DIRECTIONS = Direction.values().length;
+    private static final int DIRECTION_COUNT = Direction.values().length;
 
-    private final float[] cornerU = new float[ModelQuad.CORNERS];
-    private final float[] cornerV = new float[ModelQuad.CORNERS];
-    private final float[] cornerDepth = new float[ModelQuad.CORNERS];
-    private final float[] textureU = new float[ModelQuad.CORNERS];
-    private final float[] textureV = new float[ModelQuad.CORNERS];
+    private final float[] cornerU = new float[ModelQuad.CORNER_COUNT];
+    private final float[] cornerV = new float[ModelQuad.CORNER_COUNT];
+    private final float[] cornerDepth = new float[ModelQuad.CORNER_COUNT];
+    private final float[] textureU = new float[ModelQuad.CORNER_COUNT];
+    private final float[] textureV = new float[ModelQuad.CORNER_COUNT];
     private final float[] depth = new float[BakedModel.FACE_TEXELS];
     private final Sprite[] sprites = new Sprite[BakedModel.FACE_TEXELS];
     private final Direction[] shades = new Direction[BakedModel.FACE_TEXELS];
-    private final int[] shadeTexels = new int[DIRECTIONS];
+    private final int[] shadeTexels = new int[DIRECTION_COUNT];
     private final int[] under = new int[BakedModel.FACE_TEXELS];
     private @Nullable Sprite overlay;
-    private boolean forceOpaque;
+    private boolean shouldForceOpaque;
 
-    void opaque(boolean opaque) {
-        forceOpaque = opaque;
+    void opaque(boolean isOpaque) {
+        shouldForceOpaque = isOpaque;
     }
 
     void clear() {
@@ -50,7 +50,7 @@ final class QuadPainter {
         overlay = null;
     }
 
-    boolean layered() {
+    boolean isLayered() {
         return overlay != null;
     }
 
@@ -66,11 +66,11 @@ final class QuadPainter {
         System.arraycopy(under, 0, into, offset, BakedModel.FACE_TEXELS);
     }
 
-    boolean drawn(int texel) {
+    boolean isDrawn(int texel) {
         return depth[texel] != Float.MAX_VALUE;
     }
 
-    float depth(int texel) {
+    float getDepthVoxels(int texel) {
         return depth[texel];
     }
 
@@ -88,10 +88,10 @@ final class QuadPainter {
                 continue;
             }
 
-            int texels = ++shadeTexels[shade.get3DDataValue()];
-            if (texels > widestTexels) {
+            int texelCount = ++shadeTexels[shade.get3DDataValue()];
+            if (texelCount > widestTexels) {
                 widest = shade;
-                widestTexels = texels;
+                widestTexels = texelCount;
             }
         }
 
@@ -107,16 +107,16 @@ final class QuadPainter {
     }
 
     private void project(ModelQuad quad, Vector3fc normal, Vector3fc uAxis, Vector3fc vAxis, float[] frame) {
-        for (int vertex = 0; vertex < ModelQuad.CORNERS; vertex++) {
-            Vector3fc position = quad.corner(vertex);
+        for (int vertex = 0; vertex < ModelQuad.CORNER_COUNT; vertex++) {
+            Vector3fc position = quad.getCorner(vertex);
             cornerU[vertex] = (CENTER + along(position, uAxis) - frame[FRAME_U_FROM]) / frame[FRAME_U_SPAN]
-                    * BakedModel.FACE_SIDE;
+                    * BakedModel.FACE_SIDE_TEXELS;
             cornerV[vertex] = (CENTER + along(position, vAxis) - frame[FRAME_V_FROM]) / frame[FRAME_V_SPAN]
-                    * BakedModel.FACE_SIDE;
+                    * BakedModel.FACE_SIDE_TEXELS;
             cornerDepth[vertex] = CENTER - along(position, normal);
 
-            textureU[vertex] = quad.u(vertex);
-            textureV[vertex] = quad.v(vertex);
+            textureU[vertex] = quad.getU(vertex);
+            textureV[vertex] = quad.getV(vertex);
         }
     }
 
@@ -130,7 +130,7 @@ final class QuadPainter {
             return;
         }
 
-        boolean tinted = quad.tinted();
+        boolean isTinted = quad.isTinted();
         int fromU = clampToFace((int) Math.floor(Math.min(cornerU[a], Math.min(cornerU[b], cornerU[c]))));
         int toU = clampToFace((int) Math.ceil(Math.max(cornerU[a], Math.max(cornerU[b], cornerU[c]))));
         int fromV = clampToFace((int) Math.floor(Math.min(cornerV[a], Math.min(cornerV[b], cornerV[c]))));
@@ -147,7 +147,7 @@ final class QuadPainter {
                     continue;
                 }
 
-                int texel = v * BakedModel.FACE_SIDE + u;
+                int texel = v * BakedModel.FACE_SIDE_TEXELS + u;
                 float hit = weightA * cornerDepth[a] + weightB * cornerDepth[b] + weightC * cornerDepth[c];
                 if (hit > depth[texel]) {
                     continue;
@@ -156,32 +156,32 @@ final class QuadPainter {
                 int argb = texels.argb(quad,
                         weightA * textureU[a] + weightB * textureU[b] + weightC * textureU[c],
                         weightA * textureV[a] + weightB * textureV[b] + weightC * textureV[c]);
-                if (!forceOpaque && (argb & ALPHA_MASK) == 0) {
+                if (!shouldForceOpaque && (argb & ALPHA_MASK) == 0) {
                     continue;
                 }
 
-                if (overlays(quad, tinted, texel, hit) && !BakedModel.tinted(tintMask, offset + texel)) {
+                if (isOverlaying(quad, isTinted, texel, hit) && !BakedModel.isTinted(tintMask, offset + texel)) {
                     under[texel] = faces[offset + texel];
                     overlay = quad.sprite();
-                } else if (!repaints(quad, texel, hit)) {
+                } else if (!isRepainting(quad, texel, hit)) {
                     under[texel] = 0;
                 }
                 faces[offset + texel] = argb;
                 sprites[texel] = quad.sprite();
                 shades[texel] = quad.shade();
-                BakedModel.mark(tintMask, offset + texel, tinted);
+                BakedModel.mark(tintMask, offset + texel, isTinted);
                 depth[texel] = hit;
             }
         }
     }
 
-    private boolean overlays(ModelQuad quad, boolean tinted, int texel, float hit) {
+    private boolean isOverlaying(ModelQuad quad, boolean isTinted, int texel, float hit) {
         Sprite sprite = quad.sprite();
-        return tinted && !forceOpaque && sprite != null && sprite.mipStrategy() != MipStrategy.MEAN && drawn(texel)
+        return isTinted && !shouldForceOpaque && sprite != null && sprite.mipStrategy() != MipStrategy.MEAN && isDrawn(texel)
                 && Math.abs(hit - depth[texel]) <= SAME_PLANE;
     }
 
-    private boolean repaints(ModelQuad quad, int texel, float hit) {
+    private boolean isRepainting(ModelQuad quad, int texel, float hit) {
         Sprite painted = sprites[texel];
         return painted != null && painted.equals(quad.sprite()) && Math.abs(hit - depth[texel]) <= SAME_PLANE;
     }
@@ -197,6 +197,6 @@ final class QuadPainter {
     }
 
     private static int clampToFace(int coordinate) {
-        return Math.clamp(coordinate, 0, BakedModel.FACE_SIDE - 1);
+        return Math.clamp(coordinate, 0, BakedModel.FACE_SIDE_TEXELS - 1);
     }
 }

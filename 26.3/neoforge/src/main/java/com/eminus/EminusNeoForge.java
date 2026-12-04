@@ -17,7 +17,7 @@ public class EminusNeoForge {
     public EminusNeoForge(ModContainer modContainer) {
         Eminus.LOGGER.info("Eminus initializing");
         Platforms.set(new NeoForgePlatform(modContainer));
-        SettingsService.set(SettingsService.load(Platforms.get().configDir()));
+        SettingsService.set(SettingsService.load(Platforms.get().getConfigDir()));
         modContainer.registerExtensionPoint(IConfigScreenFactory.class,
                 (container, modListScreen) -> new SettingsScreen(modListScreen));
         NeoForgeSessionHooks.register(NeoForge.EVENT_BUS);

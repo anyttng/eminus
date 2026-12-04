@@ -2,10 +2,10 @@ package com.eminus.mesh;
 
 import com.eminus.cell.OccupancyMask;
 
-public record MeshSummary(long key, int occupancy, int quadCount, int translucentQuads, boolean missingColumns,
-        long grandchildren, boolean readsBelow) {
-    public MeshSummary(long key, int occupancy, int quadCount, int translucentQuads, boolean missingColumns) {
-        this(key, occupancy, quadCount, translucentQuads, missingColumns, OccupancyMask.NO_GRANDCHILDREN, false);
+public record MeshSummary(long key, int occupancy, int quadCount, int translucentQuadCount, boolean hasMissingColumns,
+        long grandchildren, boolean isReadingBelow) {
+    public MeshSummary(long key, int occupancy, int quadCount, int translucentQuadCount, boolean hasMissingColumns) {
+        this(key, occupancy, quadCount, translucentQuadCount, hasMissingColumns, OccupancyMask.NO_GRANDCHILDREN, false);
     }
 
     public boolean isEmpty() {

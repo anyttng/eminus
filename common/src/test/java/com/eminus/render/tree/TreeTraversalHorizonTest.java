@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class TreeTraversalHorizonTest {
     private static final int CELL = DetailLevel.blocksPerCell(DetailLevel.MAX);
     private static final double INSIDE = CELL / 2.0;
-    private static final double PAST_THE_EDGE = 32.0;
+    private static final double PAST_THE_EDGE_BLOCKS = 32.0;
     private static final int FAR_CELLS = 4;
     private static final int NEXT_CELL = 1;
     private static final int ALL_OCTANTS = 0xFF;
@@ -28,10 +28,10 @@ class TreeTraversalHorizonTest {
     private static final long WALK = 7L;
     private static final double BETWEEN_THE_ROOTS = 5.0;
     private static final double NOTHING_REFINES = 0.0;
-    private static final double BUILT_AHEAD_DISTANCE = 1_000.0;
+    private static final double BUILT_AHEAD_DISTANCE_BLOCKS = 1_000.0;
     private static final double BAND_MIDDLE = (1.0 + ChildDemand.PREFETCH_SHARE) / 2.0;
     private static final float BUILT_AHEAD_PIXELS_PER_BLOCK =
-            (float) (BAND_MIDDLE * FakeCameras.THRESHOLD_PIXELS * BUILT_AHEAD_DISTANCE / CELL);
+            (float) (BAND_MIDDLE * FakeCameras.THRESHOLD_PIXELS * BUILT_AHEAD_DISTANCE_BLOCKS / CELL);
 
     private final NodeTable nodes = new NodeTable(NodeTable.CAPACITY);
     private final TreeExtent extent = new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN);
@@ -44,14 +44,14 @@ class TreeTraversalHorizonTest {
     void aParentPastTheHorizonIsNeverRequestedInViewOrOut() {
         horizon.lower(BETWEEN_THE_ROOTS);
 
-        traversal.walk(nodes.roots(), turnedAway(), BUDGET + SMALL_BUDGET, BUDGET + SMALL_BUDGET, WALK);
+        traversal.walk(nodes.getRoots(), turnedAway(), BUDGET + SMALL_BUDGET, BUDGET + SMALL_BUDGET, WALK);
 
-        assertEquals(OccupancyMask.OCTANTS, traversal.requested().size());
-        for (TreeNode child : traversal.requested()) {
-            assertSame(ahead, child.parent());
+        assertEquals(OccupancyMask.OCTANT_COUNT, traversal.getRequested().size());
+        for (TreeNode child : traversal.getRequested()) {
+            assertSame(ahead, child.getParent());
         }
 
-        assertTrue(traversal.outOfViewRequested().isEmpty());
+        assertTrue(traversal.getOutOfViewRequested().isEmpty());
     }
 
     @Test
@@ -60,40 +60,40 @@ class TreeTraversalHorizonTest {
         List<MeshSummary> children = new ArrayList<>(meshedChildren(behind));
         children.addAll(meshedChildren(ahead));
 
-        traversal.walk(nodes.roots(), turnedAway(), BUDGET, BUDGET, WALK);
+        traversal.walk(nodes.getRoots(), turnedAway(), BUDGET, BUDGET, WALK);
         RenderList list = traversal.list(turnedAway());
 
-        assertTrue(list.meshes().contains(behind.mesh()));
-        assertTrue(list.meshes().contains(ahead.mesh()));
+        assertTrue(list.meshes().contains(behind.getMesh()));
+        assertTrue(list.meshes().contains(ahead.getMesh()));
         for (MeshSummary child : children) {
             assertFalse(list.meshes().contains(child));
         }
 
-        assertTrue(traversal.requested().isEmpty());
-        assertTrue(traversal.outOfViewRequested().isEmpty());
+        assertTrue(traversal.getRequested().isEmpty());
+        assertTrue(traversal.getOutOfViewRequested().isEmpty());
     }
 
     @Test
     void aSetBuiltAheadAndEvictedUnderPressureIsNotRequestedAgain() {
-        CameraFrame camera = FakeCameras.everything(-BUILT_AHEAD_DISTANCE, INSIDE, INSIDE, FAR_CELLS,
+        CameraFrame camera = FakeCameras.everything(-BUILT_AHEAD_DISTANCE_BLOCKS, INSIDE, INSIDE, FAR_CELLS,
                 BUILT_AHEAD_PIXELS_PER_BLOCK);
-        traversal.walk(nodes.roots(), camera, BUDGET, BUDGET, WALK);
-        List<TreeNode> builtAhead = List.copyOf(traversal.requested());
+        traversal.walk(nodes.getRoots(), camera, BUDGET, BUDGET, WALK);
+        List<TreeNode> builtAhead = List.copyOf(traversal.getRequested());
         for (TreeNode child : builtAhead) {
-            child.meshed(TestMeshes.summary(child.key(), OccupancyMask.EMPTY));
+            child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
         }
 
-        for (TreeNode evicted : new TreeCleaner().pick(nodes.all(), camera.underPressure(), extent.frame(), horizon)) {
+        for (TreeNode evicted : new TreeCleaner().pick(nodes.getAll(), camera.underPressure(), extent.frame(), horizon)) {
             nodes.remove(evicted, removed -> { });
         }
-        traversal.walk(nodes.roots(), camera, BUDGET, BUDGET, WALK + 1);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, BUDGET, WALK + 1);
 
-        assertEquals(OccupancyMask.OCTANTS, builtAhead.size());
-        assertTrue(traversal.requested().isEmpty());
+        assertEquals(OccupancyMask.OCTANT_COUNT, builtAhead.size());
+        assertTrue(traversal.getRequested().isEmpty());
     }
 
     private static CameraFrame turnedAway() {
-        return FakeCameras.looking(CELL + PAST_THE_EDGE, INSIDE, INSIDE, 1.0F, 0.0F, 0.0F, FAR_CELLS,
+        return FakeCameras.looking(CELL + PAST_THE_EDGE_BLOCKS, INSIDE, INSIDE, 1.0F, 0.0F, 0.0F, FAR_CELLS,
                 FakeCameras.CLOSE_PIXELS_PER_BLOCK);
     }
 
@@ -105,9 +105,9 @@ class TreeTraversalHorizonTest {
 
     private List<MeshSummary> meshedChildren(TreeNode parent) {
         List<MeshSummary> meshes = new ArrayList<>();
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             TreeNode child = nodes.child(parent, octant);
-            MeshSummary mesh = TestMeshes.summary(child.key(), OccupancyMask.EMPTY);
+            MeshSummary mesh = TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY);
             child.meshed(mesh);
             meshes.add(mesh);
         }

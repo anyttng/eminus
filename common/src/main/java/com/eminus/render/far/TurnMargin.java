@@ -13,28 +13,28 @@ public final class TurnMargin {
 
     private final Quaternionf drawnRotation = new Quaternionf();
 
-    private boolean drawing;
-    private float drawnTurn;
-    private float replacedTurn;
+    private boolean isDrawing;
+    private float drawnTurnRadians;
+    private float replacedTurnRadians;
 
     public void drawn(CameraFrame walkedWith) {
-        replacedTurn = drawnTurn;
-        drawnTurn = NO_TURN;
+        replacedTurnRadians = drawnTurnRadians;
+        drawnTurnRadians = NO_TURN;
         drawnRotation.set(walkedWith.rotation());
-        drawing = true;
+        isDrawing = true;
     }
 
     public float frame(Quaternionfc rotation) {
-        if (!drawing) {
+        if (!isDrawing) {
             return NO_TURN;
         }
 
-        float turned = angle(drawnRotation, rotation);
-        drawnTurn = Math.max(drawnTurn, turned);
-        return turned > NO_TURN ? Math.max(replacedTurn, drawnTurn) : NO_TURN;
+        float turnedRadians = angleRadians(drawnRotation, rotation);
+        drawnTurnRadians = Math.max(drawnTurnRadians, turnedRadians);
+        return turnedRadians > NO_TURN ? Math.max(replacedTurnRadians, drawnTurnRadians) : NO_TURN;
     }
 
-    static float angle(Quaternionfc from, Quaternionfc to) {
+    static float angleRadians(Quaternionfc from, Quaternionfc to) {
         if (from.equals(to)) {
             return NO_TURN;
         }

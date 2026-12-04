@@ -25,18 +25,18 @@ import org.jspecify.annotations.Nullable;
 public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal) {
 
     public static FarStart start(Minecraft client, Gpu gpu, EminusInstance instance,
-            DimensionRuntime runtime, int levelHeight, Settings settings, long replacedArenaBytes,
+            DimensionRuntime runtime, int levelHeightBlocks, Settings settings, long replacedArenaBytes,
             PackBlocks packBlocks) {
         gpu.assertRenderThread();
 
-        Texture main = gpu.mainColor();
-        FarSizing sizing = FarSizing.of(client, gpu, gpu.capabilities().freeBytes(), replacedArenaBytes,
-                runtime.lowestStoredLevel(), settings, levelHeight);
+        Texture main = gpu.getMainColor();
+        FarSizing sizing = FarSizing.of(client, gpu, gpu.getCapabilities().freeBytes(), replacedArenaBytes,
+                runtime.getLowestStoredLevel(), settings, levelHeightBlocks);
         BackendSupport support = BackendCheck.run(gpu, sizing.arenaBytes());
         GeometryArena arena = GeometryArena.create(gpu, support, sizing.arenaBytes(), sizing.sparse());
         if (arena == null) {
             gpu.close();
-            return refused(support.reason());
+            return refused(support.getReason());
         }
 
         ClientBakery baking = ClientBakery.start(client, packBlocks);
@@ -55,9 +55,9 @@ public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal)
                 ModelPublisher.start(gpu, baking.bakery(), FarRenderer.atlasFirstMip(settings.lodQuality()),
                         SpriteMips::blend), arena,
                 FarTarget.create(gpu, Objects.requireNonNull(support.depthFormat(), "an accepted backend names one"),
-                        main.width(), main.height()), FarFrame.create(gpu),
+                        main.getWidthTexels(), main.getHeightTexels()), FarFrame.create(gpu),
                 mask, NearSectionTable.create(gpu), opaque, translucent, composite, overlays,
-                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeight, sizing.nodeCapacity());
+                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeightBlocks, sizing.nodeCapacity());
         FarRenderer.wire(renderer, client, runtime, instance, baking);
         return started(renderer);
     }

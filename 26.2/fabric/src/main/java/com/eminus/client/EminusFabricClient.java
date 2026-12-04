@@ -12,7 +12,7 @@ public class EminusFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         Eminus.LOGGER.info("Eminus initializing");
         Platforms.set(new FabricPlatform());
-        SettingsService.set(SettingsService.load(Platforms.get().configDir()));
+        SettingsService.set(SettingsService.load(Platforms.get().getConfigDir()));
         FabricSessionHooks.register();
     }
 }

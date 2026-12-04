@@ -22,36 +22,36 @@ public final class LiveColumn implements IngestColumn {
     }
 
     @Override
-    public int chunkX() {
+    public int getChunkX() {
         return chunk.getPos().x();
     }
 
     @Override
-    public int chunkZ() {
+    public int getChunkZ() {
         return chunk.getPos().z();
     }
 
     @Override
-    public int sectionCount() {
+    public int getSectionCount() {
         return chunk.getSections().length;
     }
 
     @Override
-    public int sectionY(int index) {
+    public int getSectionY(int index) {
         return chunk.getSectionYFromSectionIndex(index);
     }
 
     @Override
-    public boolean submits(int index) {
-        if (!section(index).hasOnlyAir()) {
-            return skyPublished(index);
+    public boolean shouldSubmit(int index) {
+        if (!getSection(index).hasOnlyAir()) {
+            return isSkyPublished(index);
         }
 
-        return SectionConverter.lightDiffersFromBlank(sky(index), blockLight(index));
+        return SectionConverter.isLightDifferentFromBlank(sky(index), getBlockLight(index));
     }
 
     @Override
-    public boolean holdsBlocks() {
+    public boolean hasBlocks() {
         for (LevelChunkSection section : chunk.getSections()) {
             if (!section.hasOnlyAir()) {
                 return true;
@@ -62,32 +62,32 @@ public final class LiveColumn implements IngestColumn {
     }
 
     @Override
-    public LevelChunkSection section(int index) {
+    public LevelChunkSection getSection(int index) {
         return chunk.getSections()[index];
     }
 
     @Override
-    public BiomeWindow biomeWindow(int index) {
-        return IngestService.biomeWindow(chunk, sectionY(index));
+    public BiomeWindow captureBiomeWindow(int index) {
+        return IngestService.biomeWindow(chunk, getSectionY(index));
     }
 
     @Override
-    public DataLayer skyLight(int index) {
+    public DataLayer getSkyLight(int index) {
         return Objects.requireNonNullElseGet(sky(index), () -> ColumnLight.openSky(hasSky()));
     }
 
     @Override
-    public @Nullable DataLayer blockLight(int index) {
-        return layer(LightLayer.BLOCK, sectionY(index));
+    public @Nullable DataLayer getBlockLight(int index) {
+        return layer(LightLayer.BLOCK, getSectionY(index));
     }
 
-    public boolean lightOn() {
-        return light.lightOnInColumn(SectionPos.getZeroNode(chunkX(), chunkZ()));
+    public boolean isLightOn() {
+        return light.lightOnInColumn(SectionPos.getZeroNode(getChunkX(), getChunkZ()));
     }
 
     public boolean hasLightData() {
-        for (int index = 0; index < sectionCount(); index++) {
-            if (skyLayer(index) != null || blockLight(index) != null) {
+        for (int index = 0; index < getSectionCount(); index++) {
+            if (skyLayer(index) != null || getBlockLight(index) != null) {
                 return true;
             }
         }
@@ -99,19 +99,19 @@ public final class LiveColumn implements IngestColumn {
         return light.getLayerListener(LightLayer.SKY) != LayerLightEventListener.DummyLightLayerEventListener.INSTANCE;
     }
 
-    public boolean skyPublished(int index) {
+    public boolean isSkyPublished(int index) {
         return !hasSky() || skyLayer(index) != null;
     }
 
     public @Nullable DataLayer skyLayer(int index) {
-        return layer(LightLayer.SKY, sectionY(index));
+        return layer(LightLayer.SKY, getSectionY(index));
     }
 
     private @Nullable DataLayer sky(int index) {
-        return ColumnLight.sky(this::layer, hasSky(), sectionY(index), light.getMaxLightSection());
+        return ColumnLight.sky(this::layer, hasSky(), getSectionY(index), light.getMaxLightSection());
     }
 
     private @Nullable DataLayer layer(LightLayer layer, int sectionY) {
-        return light.getLayerListener(layer).getDataLayerData(SectionPos.of(chunkX(), sectionY, chunkZ()));
+        return light.getLayerListener(layer).getDataLayerData(SectionPos.of(getChunkX(), sectionY, getChunkZ()));
     }
 }

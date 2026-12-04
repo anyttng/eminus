@@ -12,13 +12,13 @@ final class GameTexture implements Texture {
     private final GpuTexture texture;
     private final GpuTextureView view;
     private final Format format;
-    private final boolean owned;
+    private final boolean isOwned;
 
-    private GameTexture(GpuTexture texture, GpuTextureView view, Format format, boolean owned) {
+    private GameTexture(GpuTexture texture, GpuTextureView view, Format format, boolean isOwned) {
         this.texture = texture;
         this.view = view;
         this.format = format;
-        this.owned = owned;
+        this.isOwned = isOwned;
     }
 
     static GameTexture owned(GpuTexture texture, GpuTextureView view, Format format) {
@@ -29,32 +29,32 @@ final class GameTexture implements Texture {
         return new GameTexture(view.texture(), view, GameTypes.format(view.texture().getFormat()), false);
     }
 
-    GpuTexture texture() {
+    GpuTexture getTexture() {
         return texture;
     }
 
-    GpuTextureView view() {
+    GpuTextureView getView() {
         return view;
     }
 
     @Override
-    public int width() {
+    public int getWidthTexels() {
         return view.getWidth(BASE_MIP);
     }
 
     @Override
-    public int height() {
+    public int getHeightTexels() {
         return view.getHeight(BASE_MIP);
     }
 
     @Override
-    public Format format() {
+    public Format getFormat() {
         return format;
     }
 
     @Override
     public void close() {
-        if (owned) {
+        if (isOwned) {
             view.close();
             texture.close();
         }

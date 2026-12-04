@@ -25,29 +25,29 @@ public final class ArenaSizing {
     private ArenaSizing() {
     }
 
-    public static int budgetedQuadsPerCell(int level) {
+    public static int getBudgetedQuadsPerCell(int level) {
         return BUDGETED_QUADS_PER_CELL[level - DetailLevel.MIN];
     }
 
     public static long wanted(int farRenderCells, int subdivisionPixels, float focalPixels, int lowestLevel,
             MeshOcclusion occlusion) {
-        long slots = 0;
+        long slotCount = 0;
 
         for (int level = Math.max(lowestLevel, DetailLevel.MIN); level <= DetailLevel.MAX; level++) {
-            long quads = (long) ArenaDemand.columns(level, focalPixels, subdivisionPixels, farRenderCells)
-                    * ArenaDemand.cellsPerColumn(level) * budgetedQuadsPerCell(level);
-            long words = Math.ceilDiv(quads, OcclusionWord.PER_SLOT);
-            slots += quads + (occlusion.at(level) ? words : 0) + (occlusion.water(level) ? words : 0);
+            long quadCount = (long) ArenaDemand.columnCount(level, focalPixels, subdivisionPixels, farRenderCells)
+                    * ArenaDemand.cellsPerColumn(level) * getBudgetedQuadsPerCell(level);
+            long wordCount = Math.ceilDiv(quadCount, OcclusionWord.PER_SLOT);
+            slotCount += quadCount + (occlusion.isShadedAt(level) ? wordCount : 0) + (occlusion.isWaterShadedAt(level) ? wordCount : 0);
         }
 
-        long bytes = Math.ceilDiv(slots * QUAD_BYTES * WHOLE_PERCENT * WHOLE_PERCENT,
+        long bytes = Math.ceilDiv(slotCount * QUAD_BYTES * WHOLE_PERCENT * WHOLE_PERCENT,
                 (long) ArenaPressure.HIGH_WATER_PERCENT * SEGMENT_FILL_PERCENT);
         return Math.max(bytes, MIN_BYTES);
     }
 
-    public static long ceiling(OptionalLong texelBytes, long maxMemoryAllocationSize, OptionalLong freeBytes) {
+    public static long ceiling(OptionalLong texelBytes, long maxMemoryAllocationBytes, OptionalLong freeBytes) {
         long ceiling = Math.min(texelBytes.orElse(UNREAD_TEXEL_BYTES), VERTEX_INDEX_BYTES);
-        ceiling = Math.min(ceiling, maxMemoryAllocationSize / DEVICE_SHARE);
+        ceiling = Math.min(ceiling, maxMemoryAllocationBytes / DEVICE_SHARE);
         return freeBytes.isPresent() ? Math.min(ceiling, freeBytes.getAsLong() / FREE_MEMORY_SHARE) : ceiling;
     }
 
@@ -57,12 +57,12 @@ public final class ArenaSizing {
         return aligned < MIN_BYTES ? REFUSED : aligned;
     }
 
-    public static int segments(long bytes) {
+    public static int segmentCount(long bytes) {
         return (int) (bytes / SEGMENT_BYTES);
     }
 
     public static int segmentsPerPage(long pageBytes) {
-        return pageBytes > 0 && Math.floorMod(pageBytes, SEGMENT_BYTES) == 0 ? segments(pageBytes) : NO_PAGES;
+        return pageBytes > 0 && Math.floorMod(pageBytes, SEGMENT_BYTES) == 0 ? segmentCount(pageBytes) : NO_PAGES;
     }
 
     public static long reserved(long fitted, long pageBytes) {

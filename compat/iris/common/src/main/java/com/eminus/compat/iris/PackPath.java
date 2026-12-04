@@ -16,18 +16,18 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jspecify.annotations.Nullable;
 
 public interface PackPath {
-    String file();
+    String getFile();
 
-    boolean distantHorizons();
+    boolean isDistantHorizons();
 
-    PackSlot translucentSlot();
+    PackSlot getTranslucentSlot();
 
     @Nullable ToIntFunction<BlockState> blockIds(IrisRenderingPipeline pipeline,
             @Nullable ToIntFunction<BlockState> rendered);
 
-    IntSet movedIds();
+    IntSet getMovedIds();
 
-    @Nullable Source source(PackProgram.Kind kind);
+    @Nullable Source getSource(PackProgram.Kind kind);
 
     static String header(String ours) {
         return PackSources.header(JcppProcessor.glslPreprocessSource(ours, List.of()));
@@ -35,7 +35,7 @@ public interface PackPath {
 
     record Source(String programName, String file, UnaryOperator<String> fragment,
             @Nullable UnaryOperator<String> vertex, FarDraw.PackVertex vertexStage, Cutout cutout,
-            boolean followsGameBlend) {
+            boolean isFollowingGameBlend) {
     }
 
     enum Cutout {

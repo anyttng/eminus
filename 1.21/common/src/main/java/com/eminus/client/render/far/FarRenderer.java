@@ -71,7 +71,7 @@ public final class FarRenderer implements AutoCloseable {
 
     private final Gpu gpu;
     private final DepthConvention depth;
-    private final int levelHeight;
+    private final int levelHeightBlocks;
     private final DimensionRuntime runtime;
     private final ClientBakery baking;
     private final ModelPublisher models;
@@ -108,25 +108,25 @@ public final class FarRenderer implements AutoCloseable {
     private RenderList renderList = RenderList.EMPTY;
     private @Nullable TreeBatch uploading;
     private @Nullable TreeBatch awaited;
-    private int awaitedModels;
+    private int awaitedModelCount;
     private @Nullable GameFrame game;
     private @Nullable MergedDepthPass merge;
     private final AlphaCuts own = AlphaCuts.own(GameFrames.leafCutout());
     private AlphaCuts cuts = own;
     private int uploaded;
-    private long frames;
-    private boolean framePending = true;
-    private boolean farFrame;
-    private boolean terrainDrawn;
-    private boolean stopped;
+    private long frameCount;
+    private boolean isFramePending = true;
+    private boolean hasFarFrame;
+    private boolean isTerrainDrawn;
+    private boolean isStopped;
 
     FarRenderer(Gpu gpu, DepthConvention depth, DimensionRuntime runtime, ClientBakery baking,
             ModelPublisher models, GeometryArena arena, FarTarget target, FarFrame frame, NearMaskPass mask,
             NearSectionTable nearSections, OpaquePass opaque, TranslucentPass translucent, CompositePass composite,
-            FarOverlays overlays, IndirectCommands indirect, int levelHeight, int nodeCapacity) {
+            FarOverlays overlays, IndirectCommands indirect, int levelHeightBlocks, int nodeCapacity) {
         this.gpu = gpu;
         this.depth = depth;
-        this.levelHeight = levelHeight;
+        this.levelHeightBlocks = levelHeightBlocks;
         this.runtime = runtime;
         this.baking = baking;
         this.models = models;
@@ -141,45 +141,45 @@ public final class FarRenderer implements AutoCloseable {
         this.overlays = overlays;
         this.indirect = indirect;
         draw = new FarDraw(gpu, depth, baking.variantDraw(), arena, models, frame, nearSections, target,
-                overlays.beams());
+                overlays.getBeams());
         shadow = FarShadow.create(gpu);
         occlusion = new OcclusionReads(gpu, depth);
         tree = TreeManager.start(new FarBuilds(() -> meshes),
-                new TreeExtent(runtime.frame(), Math.ceilDiv(levelHeight, FarDistance.BLOCKS_PER_TOP_LEVEL_CELL),
-                        runtime.lowestStoredLevel()), nodeCapacity);
+                new TreeExtent(runtime.getFrame(), Math.ceilDiv(levelHeightBlocks, FarDistance.BLOCKS_PER_TOP_LEVEL_CELL),
+                        runtime.getLowestStoredLevel()), nodeCapacity);
     }
 
     static void wire(FarRenderer renderer, Minecraft client, DimensionRuntime runtime,
             EminusInstance instance, ClientBakery baking) {
         renderer.meshes = MeshWiring.service(client, runtime, instance, baking, renderer.tree);
         runtime.listenTo(renderer.tree);
-        Eminus.LOGGER.info("Far renderer started for {}", runtime.identity().dimension());
+        Eminus.LOGGER.info("Far renderer started for {}", runtime.getIdentity().dimension());
     }
 
-    public long arenaBytes() {
+    public long getArenaBytes() {
         return arena.committedBytes();
     }
 
-    public boolean seeThroughLeaves() {
-        return baking.seeThroughLeaves();
+    public boolean areLeavesSeeThrough() {
+        return baking.areLeavesSeeThrough();
     }
 
-    public GrassAndFlowers grassAndFlowers() {
+    public GrassAndFlowers getGrassAndFlowers() {
         return baking.grassAndFlowers();
     }
 
-    public static boolean recreates(Settings built, Settings updated) {
+    public static boolean shouldRecreate(Settings built, Settings updated) {
         return !meshed(built.lodQuality()).equals(meshed(updated.lodQuality()));
     }
 
-    public static boolean resizes(Settings built, Settings updated) {
+    public static boolean shouldResize(Settings built, Settings updated) {
         return built.farRenderCells() != updated.farRenderCells() || built.detailDistance() != updated.detailDistance();
     }
 
     public void resize(Minecraft client, Settings settings) {
         gpu.assertRenderThread();
-        FarSizing sizing = FarSizing.of(client, gpu, gpu.freeBytes(), arena.committedBytes(),
-                runtime.lowestStoredLevel(), settings, levelHeight);
+        FarSizing sizing = FarSizing.of(client, gpu, gpu.readFreeBytes(), arena.committedBytes(),
+                runtime.getLowestStoredLevel(), settings, levelHeightBlocks);
         if (sizing.arenaBytes() != ArenaSizing.REFUSED) {
             arena.resize(sizing.arenaBytes());
         }
@@ -189,7 +189,7 @@ public final class FarRenderer implements AutoCloseable {
     public void retexture(LodQuality quality) {
         gpu.assertRenderThread();
         int firstMip = atlasFirstMip(quality);
-        if (firstMip != models.atlas().firstMip()) {
+        if (firstMip != models.getAtlas().getFirstMip()) {
             models.retexture(firstMip);
         }
     }
@@ -206,45 +206,45 @@ public final class FarRenderer implements AutoCloseable {
         this.levelProjection.capture(levelProjection, cameraProjection);
     }
 
-    public boolean detailLimited() {
-        return !stopped && (arena.pressure() || tree.horizonBounded());
+    public boolean isDetailLimited() {
+        return !isStopped && (arena.isUnderPressure() || tree.isHorizonBounded());
     }
 
-    public boolean covers(GameFog gameFog, int renderDistanceChunks) {
-        if (stopped) {
+    public boolean isCovering(GameFog gameFog, int renderDistanceChunks) {
+        if (isStopped) {
             return false;
         }
 
-        return !CompositeFog.skipped(gameFog.environmentalEnd(), renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK);
+        return !CompositeFog.isSkipped(gameFog.environmentalEnd(), renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK);
     }
 
     public void frame(Minecraft client) {
-        if (!stepped(client) || game == null) {
+        if (!tryStep(client) || game == null) {
             return;
         }
 
-        Texture main = gpu.mainColor();
-        Texture mainDepth = gpu.mainDepth();
-        if (farFrame && (terrainDrawn || overlays.drawsAny())) {
+        Texture main = gpu.getMainColor();
+        Texture mainDepth = gpu.getMainDepth();
+        if (hasFarFrame && (isTerrainDrawn || overlays.hasOverlays())) {
             drawMask();
-            Texture lightmap = gpu.lightmap();
+            Texture lightmap = gpu.getLightmap();
             Sampler atlas = FarQuads.atlasSampler(game.terrainFilter());
-            opaque.draw(target, arena, models, lightmap, atlas, indirect.buffer(),
-                    terrainDrawn ? commands.solidCount() : 0, terrainDrawn ? commands.opaqueCount() : 0,
-                    frame.buffer(), nearSections.texels());
+            opaque.draw(target, arena, models, lightmap, atlas, indirect.getBuffer(),
+                    isTerrainDrawn ? commands.getSolidCount() : 0, isTerrainDrawn ? commands.getOpaqueCount() : 0,
+                    frame.getBuffer(), nearSections.getTexels());
             buildOcclusion();
-            if (terrainDrawn) {
-                translucent.draw(target, arena, models, lightmap, atlas, indirect.buffer(), commands.opaqueCount(),
-                        commands.translucentCount(), frame.buffer(), nearSections.texels());
+            if (isTerrainDrawn) {
+                translucent.draw(target, arena, models, lightmap, atlas, indirect.getBuffer(), commands.getOpaqueCount(),
+                        commands.getTranslucentCount(), frame.getBuffer(), nearSections.getTexels());
             }
             overlays.drawFar(target, farViewProjection, game);
             composite.draw(target, main, mainDepth, farViewProjection, gameViewProjection, fog, fogColor);
         }
-        overlays.drawNear(main, mainDepth, gameViewProjection, game, NearPlane.blocks(game.renderDistance()));
+        overlays.drawNear(main, mainDepth, gameViewProjection, game, NearPlane.blocks(game.renderDistanceChunks()));
     }
 
     public @Nullable FarDraw packFrame(Minecraft client) {
-        if (!stepped(client) || !terrainDrawn) {
+        if (!tryStep(client) || !isTerrainDrawn) {
             return null;
         }
 
@@ -253,12 +253,12 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     public void mergeOpaqueDepth(Matrix4fc gameInverse, Matrix4fc farInverse, float handDepth) {
-        mergePass().draw(target.mergedOpaqueDepth(), gpu.mainDepth(), target.opaqueDepth(), gameInverse,
+        mergePass().draw(target.mergedOpaqueDepth(), gpu.getMainDepth(), target.opaqueDepth(), gameInverse,
                 farInverse, handDepth);
     }
 
     public void mergeDepth(Matrix4fc gameInverse, Matrix4fc farInverse, float handDepth) {
-        mergePass().draw(target.mergedDepth(), gpu.mainDepth(), target.depth(), gameInverse, farInverse,
+        mergePass().draw(target.mergedDepth(), gpu.getMainDepth(), target.getDepth(), gameInverse, farInverse,
                 handDepth);
     }
 
@@ -272,7 +272,7 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     public void buildOcclusion() {
-        occlude(target.depth(), OcclusionReads.OWN_DEPTH_GUARD_PIXELS);
+        occlude(target.getDepth(), OcclusionReads.OWN_DEPTH_GUARD_PIXELS);
     }
 
     public void buildOccluderOcclusion() {
@@ -282,10 +282,10 @@ public final class FarRenderer implements AutoCloseable {
         }
 
         Texture depth = target.occluderDepth();
-        mask.draw(depth, target.color(), gpu.mainDepth(), farViewProjection, gameViewProjection);
-        opaque.drawOccluders(target, depth, arena, models, gpu.lightmap(),
-                FarQuads.atlasSampler(current.terrainFilter()), indirect.buffer(), commands.solidCount(),
-                frame.buffer());
+        mask.draw(depth, target.getColor(), gpu.getMainDepth(), farViewProjection, gameViewProjection);
+        opaque.drawOccluders(target, depth, arena, models, gpu.getLightmap(),
+                FarQuads.atlasSampler(current.terrainFilter()), indirect.getBuffer(), commands.getSolidCount(),
+                frame.getBuffer());
         occlude(depth, OcclusionReads.OCCLUDER_GUARD_PIXELS);
     }
 
@@ -294,30 +294,30 @@ public final class FarRenderer implements AutoCloseable {
         Texture level = opaque.readLevel();
         GameFrame current = game;
         if (level != null && current != null) {
-            occlusion.request(level, target.width(), target.height(), guardPixels, farViewProjection,
-                    current.eyeX(), current.eyeY(), current.eyeZ(), frames);
+            occlusion.request(level, target.getWidthPixels(), target.getHeightPixels(), guardPixels, farViewProjection,
+                    current.eyeX(), current.eyeY(), current.eyeZ(), frameCount);
         }
     }
 
-    public FarDraw farDraw() {
+    public FarDraw getFarDraw() {
         return draw;
     }
 
     public @Nullable FarShadow shadowFrame(Minecraft client, Matrix4fc shadowView, Matrix4fc shadowProjection) {
-        if (!stepped(client) || !terrainDrawn || game == null) {
+        if (!tryStep(client) || !isTerrainDrawn || game == null) {
             return null;
         }
 
-        return shadow.write(order.meshes(), order.translucent(), renderList::borderFaces, arena, runtime.frame(),
-                game, models.atlas(), nearSections.sections(), farViewProjection, shadowView,
+        return shadow.tryWrite(order.getMeshes(), order.getTranslucent(), renderList::borderFaces, arena, runtime.getFrame(),
+                game, models.getAtlas(), nearSections.getSections(), farViewProjection, shadowView,
                 shadowProjection) ? shadow : null;
     }
 
     public void newFrame() {
-        framePending = true;
+        isFramePending = true;
     }
 
-    public AlphaCuts ownCuts() {
+    public AlphaCuts getOwnCuts() {
         return own;
     }
 
@@ -326,20 +326,20 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     private void drawMask() {
-        mask.draw(target.depth(), target.color(), gpu.mainDepth(), farViewProjection, gameViewProjection);
+        mask.draw(target.getDepth(), target.getColor(), gpu.getMainDepth(), farViewProjection, gameViewProjection);
     }
 
     // The shadow pass runs before the main pass: a second step would upload a second batch and post a second walk.
-    private boolean stepped(Minecraft client) {
+    private boolean tryStep(Minecraft client) {
         gpu.assertRenderThread();
-        if (stopped) {
+        if (isStopped) {
             return false;
         }
 
-        if (framePending) {
-            framePending = false;
-            farFrame = false;
-            terrainDrawn = false;
+        if (isFramePending) {
+            isFramePending = false;
+            hasFarFrame = false;
+            isTerrainDrawn = false;
             stepFrame(client);
         }
         return true;
@@ -347,36 +347,36 @@ public final class FarRenderer implements AutoCloseable {
 
     private void stepFrame(Minecraft client) {
         uploadBatch();
-        Texture main = gpu.mainColor();
-        target.resize(main.width(), main.height());
+        Texture main = gpu.getMainColor();
+        target.resize(main.getWidthTexels(), main.getHeightTexels());
 
         GameFrame game = GameFrames.read(client);
         this.game = game;
         project(game, main);
-        Settings settings = SettingsService.get().settings();
+        Settings settings = SettingsService.get().getSettings();
         postWalk(client, game, main, settings);
 
         ClientLevel level = Objects.requireNonNull(client.level, "a far frame steps with a level");
         overlays.update(runtime, level, game);
         updateFog(game, level, settings);
-        if (fog.skip()) {
+        if (fog.shouldSkip()) {
             return;
         }
 
-        farFrame = true;
-        order.update(renderList, runtime.frame(), game.eyeX(), game.eyeY(), game.eyeZ());
-        if (!writeCommands(game)) {
+        hasFarFrame = true;
+        order.update(renderList, runtime.getFrame(), game.eyeX(), game.eyeY(), game.eyeZ());
+        if (!tryWriteCommands(game)) {
             return;
         }
 
         fillNearSections(client, level, game);
         writeFrame(game, settings);
-        terrainDrawn = true;
+        isTerrainDrawn = true;
     }
 
     private void uploadBatch() {
         models.publish();
-        TreeBatch batch = tree.batches().peek();
+        TreeBatch batch = tree.getBatches().getPublished();
         if (batch == null) {
             awaited = null;
             return;
@@ -384,63 +384,63 @@ public final class FarRenderer implements AutoCloseable {
 
         if (batch != awaited) {
             awaited = batch;
-            awaitedModels = models.baked();
+            awaitedModelCount = models.getBakedCount();
         }
 
-        if (models.covers(awaitedModels)) {
+        if (models.isCovering(awaitedModelCount)) {
             upload(batch);
         }
     }
 
     private void project(GameFrame game, Texture main) {
-        projection.projection(NearPlane.blocks(game.renderDistance()), game.fov(), levelProjection.fold(),
-                main.width(), main.height(), farProjection);
+        projection.projection(NearPlane.blocks(game.renderDistanceChunks()), game.fovDegrees(), levelProjection.getFold(),
+                main.getWidthTexels(), main.getHeightTexels(), farProjection);
         farViewProjection.set(farProjection).mul(game.viewRotation());
-        FarProjection.gameViewProjection(levelProjection.projection(), game.viewRotation(), gameViewProjection);
+        FarProjection.gameViewProjection(levelProjection.getProjection(), game.viewRotation(), gameViewProjection);
     }
 
     private void postWalk(Minecraft client, GameFrame game, Texture main, Settings settings) {
-        frames++;
+        frameCount++;
         Quaternionf rotation = game.viewRotation().getNormalizedRotation(new Quaternionf());
-        float margin = turnMargin.frame(rotation);
-        Matrix4f walkViewProjection = projection.walkViewProjection(NearPlane.blocks(game.renderDistance()),
-                game.fov(), margin, levelProjection.fold(), game.viewRotation(), main.width(), main.height(),
+        float marginRadians = turnMargin.frame(rotation);
+        Matrix4f walkViewProjection = projection.walkViewProjection(NearPlane.blocks(game.renderDistanceChunks()),
+                game.fovDegrees(), marginRadians, levelProjection.getFold(), game.viewRotation(), main.getWidthTexels(), main.getHeightTexels(),
                 new Matrix4f());
 
         tree.frame(new CameraFrame(game.eyeX(), game.eyeY(), game.eyeZ(), walkViewProjection,
-                FarProjection.focalPixels(client.options.fov().get(), main.height()),
-                FarProjection.focalPixels(game.fov(), main.height()), settings.farRenderCells(),
-                settings.detailDistance().pixels(), arena.pressure(), frames, rotation, margin));
+                FarProjection.focalPixels(client.options.fov().get(), main.getHeightTexels()),
+                FarProjection.focalPixels(game.fovDegrees(), main.getHeightTexels()), settings.farRenderCells(),
+                settings.detailDistance().getSubdivisionPixels(), arena.isUnderPressure(), frameCount, rotation, marginRadians));
     }
 
     private void updateFog(GameFrame game, ClientLevel level, Settings settings) {
         GameFog gameFog = game.fog();
-        int renderDistance = game.renderDistance();
-        float nearBlocks = renderDistance * FarDistance.BLOCKS_PER_CHUNK;
-        int keptChunks = renderDistance + ClientSession.CLIENT_EXTRA_CHUNKS;
+        int renderDistanceChunks = game.renderDistanceChunks();
+        float nearBlocks = renderDistanceChunks * FarDistance.BLOCKS_PER_CHUNK;
+        int keptChunks = renderDistanceChunks + ClientSession.CLIENT_EXTRA_CHUNKS;
         float reachBlocks = NearReach.blocks(keptChunks, game.eyeY(), level.getMinBuildHeight(),
                 level.getMinBuildHeight() + level.getHeight());
-        fog = CompositeFog.of(settings.fog(), settings.fade(), gameFog.environmentalStart(),
+        fog = CompositeFog.of(settings.hasFog(), settings.hasFade(), gameFog.environmentalStart(),
                 gameFog.environmentalEnd(), nearBlocks, reachBlocks, NearReach.horizontalBlocks(keptChunks),
                 settings.farRenderCells());
         fogColor = gameFog.color();
     }
 
-    private boolean writeCommands(GameFrame game) {
-        commands.write(order.meshes(), order.translucent(), renderList::borderFaces, arena, runtime.frame(),
+    private boolean tryWriteCommands(GameFrame game) {
+        commands.write(order.getMeshes(), order.getTranslucent(), renderList::borderFaces, arena, runtime.getFrame(),
                 drawFrustum.set(farViewProjection),
                 NearBox.around(NearSections.section(Mth.floor(game.eyeX())),
                         NearSections.section(Mth.floor(game.eyeZ())),
-                        game.renderDistance() + ClientSession.CLIENT_EXTRA_CHUNKS),
-                occlusion.current(frames, game.eyeX(), game.eyeY(), game.eyeZ()), game.eyeX(), game.eyeY(),
+                        game.renderDistanceChunks() + ClientSession.CLIENT_EXTRA_CHUNKS),
+                occlusion.current(frameCount, game.eyeX(), game.eyeY(), game.eyeZ()), game.eyeX(), game.eyeY(),
                 game.eyeZ());
-        if (commands.count() == 0) {
+        if (commands.getCount() == 0) {
             return false;
         }
 
-        if (indirect.capacity() < commands.capacity()) {
+        if (indirect.getCapacity() < commands.getCapacity()) {
             indirect.close();
-            indirect = IndirectCommands.create(gpu, commands.capacity());
+            indirect = IndirectCommands.create(gpu, commands.getCapacity());
         }
 
         indirect.write(commands);
@@ -448,11 +448,11 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     private void writeFrame(GameFrame game, Settings settings) {
-        frame.write(farViewProjection, game.viewRotation(), runtime.frame().minBlockY(),
-                models.atlas(), nearSections.sections(), game.shade(), game.smoothLighting(), game.rgss(),
-                game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()), target.width(),
-                target.height(), cuts);
-        draw.frame(indirect.buffer(), commands.opaqueCount(), commands.translucentCount(), gpu.lightmap(),
+        frame.write(farViewProjection, game.viewRotation(), runtime.getFrame().getMinBlockY(),
+                models.getAtlas(), nearSections.getSections(), game.shade(), game.hasSmoothLighting(), game.hasRgss(),
+                game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()), target.getWidthPixels(),
+                target.getHeightPixels(), cuts);
+        draw.frame(indirect.getBuffer(), commands.getOpaqueCount(), commands.getTranslucentCount(), gpu.getLightmap(),
                 FarQuads.atlasSampler(game.terrainFilter()), farProjection, game.viewRotation(),
                 FarDistance.cellsToBlocks(settings.farRenderCells()));
     }
@@ -461,11 +461,11 @@ public final class FarRenderer implements AutoCloseable {
         if (batch != uploading) {
             uploading = batch;
             uploaded = 0;
-            arena.evict(batch.evicted());
+            arena.evict(batch.getEvicted());
         }
 
         List<CellMesh> batchMeshes = batch.meshes();
-        uploaded = arena.accept(batchMeshes, uploaded, (key, kept) -> tree.refused(key, batch.request(key), kept));
+        uploaded = arena.accept(batchMeshes, uploaded, (key, isKept) -> tree.refused(key, batch.getRequest(key), isKept));
         if (uploaded < batchMeshes.size()) {
             return;
         }
@@ -474,7 +474,7 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     private void takeRenderList(TreeBatch batch) {
-        RenderList walked = batch.renderList();
+        RenderList walked = batch.getRenderList();
         if (walked != null) {
             renderList = walked;
             CameraFrame walkedWith = walked.walkedWith();
@@ -483,20 +483,20 @@ public final class FarRenderer implements AutoCloseable {
             }
         }
 
-        tree.batches().take();
+        tree.getBatches().take();
         uploading = null;
     }
 
     public CompletableFuture<FarState> state() {
         gpu.assertRenderThread();
-        String dimension = runtime.identity().dimension();
+        String dimension = runtime.getIdentity().dimension();
         ArenaState arenaState = arena.state();
-        IngestService ingest = runtime.ingest();
-        int ingestQueued = ingest == null ? 0 : ingest.queued();
-        int pendingBlockChanges = ingest == null ? 0 : ingest.pendingBlockChanges();
+        IngestService ingest = runtime.getIngest();
+        int ingestQueued = ingest == null ? 0 : ingest.getQueuedCount();
+        int pendingBlockChangeCount = ingest == null ? 0 : ingest.getPendingBlockChangeCount();
 
         return tree.snapshot().thenApply(treeState ->
-                new FarState(dimension, arenaState, treeState, ingestQueued, pendingBlockChanges));
+                new FarState(dimension, arenaState, treeState, ingestQueued, pendingBlockChangeCount));
     }
 
     public CompletableFuture<List<long[]>> describe(int blockX, int blockY, int blockZ) {
@@ -504,15 +504,15 @@ public final class FarRenderer implements AutoCloseable {
         List<long[]> rows = new ArrayList<>(DetailLevel.COUNT);
 
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
-            long key = runtime.frame().keyAt(level, blockX, blockY, blockZ);
-            MeshSlot slot = arena.slot(key);
-            long[] row = new long[NodeRow.WIDTH];
+            long key = runtime.getFrame().keyAt(level, blockX, blockY, blockZ);
+            MeshSlot slot = arena.getSlot(key);
+            long[] row = new long[NodeRow.FIELD_COUNT];
             row[NodeRow.LEVEL] = level;
             row[NodeRow.CELL_X] = CellKey.x(key);
             row[NodeRow.CELL_Y] = CellKey.y(key);
             row[NodeRow.CELL_Z] = CellKey.z(key);
             row[NodeRow.SLOT_PRESENT] = slot == null ? 0 : 1;
-            row[NodeRow.SLOT_QUADS] = slot == null ? 0 : slot.quads();
+            row[NodeRow.SLOT_QUADS] = slot == null ? 0 : slot.quadCount();
             row[NodeRow.SLOT_SEGMENT] = slot == null ? -1 : slot.segment();
             rows.add(row);
         }
@@ -520,14 +520,14 @@ public final class FarRenderer implements AutoCloseable {
         return tree.describe(rows);
     }
 
-    public CompletableFuture<Map<String, Long>> churn() {
+    public CompletableFuture<Map<String, Long>> getChurn() {
         return tree.churn();
     }
 
     @Override
     public void close() {
         gpu.assertRenderThread();
-        stopped = true;
+        isStopped = true;
         runtime.stopListening();
         tree.stop();
         meshes.drop();
@@ -549,13 +549,13 @@ public final class FarRenderer implements AutoCloseable {
         models.close();
         arena.close();
         gpu.close();
-        Eminus.LOGGER.info("Far renderer stopped for {}", runtime.identity().dimension());
+        Eminus.LOGGER.info("Far renderer stopped for {}", runtime.getIdentity().dimension());
     }
 
     private void fillNearSections(Minecraft client, ClientLevel level, GameFrame game) {
-        int renderDistance = game.renderDistance();
-        nearSections.fill(client.levelRenderer, order.meshes(), runtime.frame(),
+        int renderDistanceChunks = game.renderDistanceChunks();
+        nearSections.fill(client.levelRenderer, order.getMeshes(), runtime.getFrame(),
                 NearSections.section(Mth.floor(game.eyeX())), NearSections.section(Mth.floor(game.eyeZ())),
-                renderDistance + ClientSession.CLIENT_EXTRA_CHUNKS, level.getMinSection(), level.getSectionsCount());
+                renderDistanceChunks + ClientSession.CLIENT_EXTRA_CHUNKS, level.getMinSection(), level.getSectionsCount());
     }
 }

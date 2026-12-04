@@ -27,8 +27,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class SectionConverterTest {
-    private static final int SIDE = SectionPyramid.SECTION_SIDE;
-    private static final int LAST = SIDE - 1;
+    private static final int SIDE_BLOCKS = SectionPyramid.SECTION_SIDE_BLOCKS;
+    private static final int LAST = SIDE_BLOCKS - 1;
     private static final int TORCH_SPILL = 11;
     private static final int SHADED_SKY = VoxelEntry.MAX_LIGHT - 1;
     private static final byte FULL_NIBBLES = (byte) 0xFF;
@@ -50,15 +50,15 @@ class SectionConverterTest {
 
         SectionConverter.convert(airBlocks(), window, null, null, states, biomes, pyramid);
 
-        long[] level = pyramid.level(DetailLevel.MIN);
+        long[] level = pyramid.getLevel(DetailLevel.MIN);
         int kept = 0;
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
-                    boolean keeps = VoxelEntry.biome(level[SectionPyramid.indexAt(SIDE, x, y, z)])
+        for (int y = 0; y < SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SIDE_BLOCKS; x++) {
+                    boolean isKept = VoxelEntry.biome(level[SectionPyramid.indexAt(SIDE_BLOCKS, x, y, z)])
                             == VoxelEntry.KEPT_BIOME;
-                    assertEquals(window.at(x, y, z) == null, keeps);
-                    if (keeps) {
+                    assertEquals(window.at(x, y, z) == null, isKept);
+                    if (isKept) {
                         kept++;
                     }
                 }
@@ -66,17 +66,17 @@ class SectionConverterTest {
         }
 
         assertTrue(kept > 0);
-        assertTrue(kept < SIDE * SIDE * SIDE);
+        assertTrue(kept < SIDE_BLOCKS * SIDE_BLOCKS * SIDE_BLOCKS);
     }
 
     @Test
     void noLayersMatchTheBlankEntry() {
-        assertFalse(SectionConverter.lightDiffersFromBlank(null, null));
+        assertFalse(SectionConverter.isLightDifferentFromBlank(null, null));
     }
 
     @Test
     void openSkyAndNoBlockLightMatchTheBlankEntry() {
-        assertFalse(SectionConverter.lightDiffersFromBlank(new DataLayer(VoxelEntry.MAX_LIGHT), new DataLayer()));
+        assertFalse(SectionConverter.isLightDifferentFromBlank(new DataLayer(VoxelEntry.MAX_LIGHT), new DataLayer()));
     }
 
     @Test
@@ -84,7 +84,7 @@ class SectionConverterTest {
         byte[] data = new byte[DataLayer.SIZE];
         Arrays.fill(data, FULL_NIBBLES);
 
-        assertFalse(SectionConverter.lightDiffersFromBlank(new DataLayer(data), null));
+        assertFalse(SectionConverter.isLightDifferentFromBlank(new DataLayer(data), null));
     }
 
     @Test
@@ -92,7 +92,7 @@ class SectionConverterTest {
         DataLayer blockLight = new DataLayer();
         blockLight.set(LAST, 0, LAST, TORCH_SPILL);
 
-        assertTrue(SectionConverter.lightDiffersFromBlank(null, blockLight));
+        assertTrue(SectionConverter.isLightDifferentFromBlank(null, blockLight));
     }
 
     @Test
@@ -100,36 +100,36 @@ class SectionConverterTest {
         DataLayer skyLight = new DataLayer(VoxelEntry.MAX_LIGHT);
         skyLight.set(0, LAST, 0, SHADED_SKY);
 
-        assertTrue(SectionConverter.lightDiffersFromBlank(skyLight, null));
+        assertTrue(SectionConverter.isLightDifferentFromBlank(skyLight, null));
     }
 
     @Test
     void aDarkSkyLayerDiffers() {
-        assertTrue(SectionConverter.lightDiffersFromBlank(new DataLayer(), null));
+        assertTrue(SectionConverter.isLightDifferentFromBlank(new DataLayer(), null));
     }
 
     @Test
     void aBlockLayerStoredEmptyMatchesTheBlankEntry() {
-        assertFalse(SectionConverter.lightDiffersFromBlank(null, new DataLayer(new byte[DataLayer.SIZE])));
+        assertFalse(SectionConverter.isLightDifferentFromBlank(null, new DataLayer(new byte[DataLayer.SIZE])));
     }
 
     @Test
     void aSectionBelowALayerTakesItsBottomRowAtEveryHeight() {
         DataLayer above = new DataLayer();
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
-                    above.set(x, y, z, y == 0 ? (x + z) % SIDE : LAST - y);
+        for (int y = 0; y < SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SIDE_BLOCKS; x++) {
+                    above.set(x, y, z, y == 0 ? (x + z) % SIDE_BLOCKS : LAST - y);
                 }
             }
         }
 
         DataLayer below = SectionConverter.repeatBottomRow(above);
 
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
-                    assertEquals((x + z) % SIDE, below.get(x, y, z), "x " + x + " y " + y + " z " + z);
+        for (int y = 0; y < SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SIDE_BLOCKS; x++) {
+                    assertEquals((x + z) % SIDE_BLOCKS, below.get(x, y, z), "x " + x + " y " + y + " z " + z);
                 }
             }
         }
@@ -139,7 +139,7 @@ class SectionConverterTest {
     void aSectionBelowAFilledLayerTakesItsValue() {
         DataLayer below = SectionConverter.repeatBottomRow(new DataLayer(SHADED_SKY));
 
-        for (int y = 0; y < SIDE; y++) {
+        for (int y = 0; y < SIDE_BLOCKS; y++) {
             assertEquals(SHADED_SKY, below.get(LAST, y, 0));
         }
     }

@@ -8,30 +8,30 @@ import net.minecraft.network.chat.Component;
 final class StoreUpgradeNotice {
     private static final String MESSAGE_KEY = "chat.eminus.lod_version_changed";
 
-    private static boolean pending;
-    private static boolean noticed;
+    private static boolean isPending;
+    private static boolean isNoticed;
 
     private StoreUpgradeNotice() {
     }
 
     static void opened(DimensionRuntime runtime) {
-        if (runtime.storeUpgraded() && !noticed) {
-            noticed = true;
-            pending = true;
+        if (runtime.isStoreUpgraded() && !isNoticed) {
+            isNoticed = true;
+            isPending = true;
         }
     }
 
     static void post(Minecraft minecraft) {
-        if (!pending || minecraft.player == null || minecraft.screen != null) {
+        if (!isPending || minecraft.player == null || minecraft.screen != null) {
             return;
         }
 
-        pending = false;
+        isPending = false;
         minecraft.gui.getChat().addClientSystemMessage(ChatPrefix.prefixed(Component.translatable(MESSAGE_KEY)));
     }
 
     static void forget() {
-        pending = false;
-        noticed = false;
+        isPending = false;
+        isNoticed = false;
     }
 }

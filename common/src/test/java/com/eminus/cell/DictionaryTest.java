@@ -20,7 +20,7 @@ class DictionaryTest {
         assertEquals(0, dictionary.register("air"));
         assertEquals("stone", dictionary.value(1));
         assertEquals(1, dictionary.id("stone"));
-        assertEquals(2, dictionary.size());
+        assertEquals(2, dictionary.getSize());
     }
 
     @Test
@@ -82,6 +82,6 @@ class DictionaryTest {
         dictionary.load(1000, "stone");
 
         assertEquals("stone", dictionary.value(1000));
-        assertEquals(1001, dictionary.size());
+        assertEquals(1001, dictionary.getSize());
     }
 }

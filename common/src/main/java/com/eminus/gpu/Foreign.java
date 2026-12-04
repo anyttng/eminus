@@ -12,13 +12,13 @@ public interface Foreign {
 
     void release(Pipeline pipeline);
 
-    int program(Pipeline pipeline);
+    int getProgramId(Pipeline pipeline);
 
-    int textureUnits(Pipeline pipeline);
+    int getTextureUnitCount(Pipeline pipeline);
 
-    int texture(Texture texture);
+    int getTextureId(Texture texture);
 
-    Pass pass(int framebuffer, int width, int height, int colorTargets);
+    Pass pass(int framebuffer, int widthPixels, int heightPixels, int colorTargetCount);
 
     void copyDepth(Texture color, Texture from, Texture to);
 }

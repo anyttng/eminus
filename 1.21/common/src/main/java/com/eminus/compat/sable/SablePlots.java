@@ -7,12 +7,12 @@ import net.minecraft.world.level.Level;
 
 public final class SablePlots {
     public static void register() {
-        if (SableMixinPlugin.sablePresent()) {
-            ChunkRefusals.register(SablePlots::inPlot);
+        if (SableMixinPlugin.isSablePresent()) {
+            ChunkRefusals.register(SablePlots::isInPlot);
         }
     }
 
-    private static boolean inPlot(Level level, int chunkX, int chunkZ) {
+    private static boolean isInPlot(Level level, int chunkX, int chunkZ) {
         SubLevelContainer plots = SubLevelContainer.getContainer(level);
         return plots != null && plots.inBounds(chunkX, chunkZ);
     }

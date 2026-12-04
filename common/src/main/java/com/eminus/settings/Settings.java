@@ -3,70 +3,70 @@ package com.eminus.settings;
 import java.util.function.UnaryOperator;
 
 public record Settings(
-        boolean ingestion,
+        boolean isIngestionOn,
         LodChoice lodChoice,
         LodQuality customLod,
         int farRenderCells,
-        int workerThreads,
+        int workerThreadCount,
         DetailDistance detailDistance,
-        boolean fog,
-        boolean fade,
+        boolean hasFog,
+        boolean hasFade,
         ShaderPackLod shaderPackLod,
-        boolean lodAnimations) {
+        boolean areLodAnimationsOn) {
 
-    public static final boolean DEFAULT_INGESTION = true;
+    public static final boolean IS_INGESTION_ON_BY_DEFAULT = true;
     public static final LodChoice DEFAULT_LOD_CHOICE = LodChoice.ULTRA;
     public static final LodQuality DEFAULT_CUSTOM_LOD = LodChoice.ULTRA.presetQuality().orElseThrow();
     public static final int DEFAULT_FAR_RENDER_CELLS = 16;
     public static final DetailDistance DEFAULT_DETAIL_DISTANCE = DetailDistance.MEDIUM;
-    public static final boolean DEFAULT_FOG = true;
-    public static final boolean DEFAULT_FADE = true;
+    public static final boolean HAS_FOG_BY_DEFAULT = true;
+    public static final boolean HAS_FADE_BY_DEFAULT = true;
     public static final ShaderPackLod DEFAULT_SHADER_PACK_LOD = ShaderPackLod.DEFAULT;
-    public static final boolean DEFAULT_LOD_ANIMATIONS = true;
+    public static final boolean ARE_LOD_ANIMATIONS_ON_BY_DEFAULT = true;
 
     public static final int MIN_FAR_RENDER_CELLS = 1;
     public static final int MAX_FAR_RENDER_CELLS = 64;
-    public static final int MIN_WORKER_THREADS = 1;
-    public static final int MAX_WORKER_THREADS = 32;
+    public static final int MIN_WORKER_THREAD_COUNT = 1;
+    public static final int MAX_WORKER_THREAD_COUNT = 32;
 
     private static final double CORES_PER_WORKER = 1.5;
-    private static final int MAX_DEFAULT_WORKER_THREADS = 8;
+    private static final int MAX_DEFAULT_WORKER_THREAD_COUNT = 8;
 
     public static Settings defaults() {
         return new Settings(
-                DEFAULT_INGESTION,
+                IS_INGESTION_ON_BY_DEFAULT,
                 DEFAULT_LOD_CHOICE,
                 DEFAULT_CUSTOM_LOD,
                 DEFAULT_FAR_RENDER_CELLS,
-                defaultWorkerThreads(Runtime.getRuntime().availableProcessors()),
+                defaultWorkerThreadCount(Runtime.getRuntime().availableProcessors()),
                 DEFAULT_DETAIL_DISTANCE,
-                DEFAULT_FOG,
-                DEFAULT_FADE,
+                HAS_FOG_BY_DEFAULT,
+                HAS_FADE_BY_DEFAULT,
                 DEFAULT_SHADER_PACK_LOD,
-                DEFAULT_LOD_ANIMATIONS);
+                ARE_LOD_ANIMATIONS_ON_BY_DEFAULT);
     }
 
-    public static int defaultWorkerThreads(int cores) {
-        return Math.clamp((int) (cores / CORES_PER_WORKER), MIN_WORKER_THREADS, MAX_DEFAULT_WORKER_THREADS);
+    public static int defaultWorkerThreadCount(int coreCount) {
+        return Math.clamp((int) (coreCount / CORES_PER_WORKER), MIN_WORKER_THREAD_COUNT, MAX_DEFAULT_WORKER_THREAD_COUNT);
     }
 
     public LodQuality lodQuality() {
         return lodChoice.quality(customLod);
     }
 
-    public Settings withIngestion(boolean value) {
-        return new Settings(value, lodChoice, customLod, farRenderCells, workerThreads, detailDistance, fog, fade,
-                shaderPackLod, lodAnimations);
+    public Settings withIngestion(boolean isIngestionOn) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
     public Settings withLodChoice(LodChoice value) {
-        return new Settings(ingestion, value, customLod, farRenderCells, workerThreads, detailDistance, fog, fade,
-                shaderPackLod, lodAnimations);
+        return new Settings(isIngestionOn, value, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
     public Settings withCustomLod(LodQuality value) {
-        return new Settings(ingestion, lodChoice, value, farRenderCells, workerThreads, detailDistance, fog, fade,
-                shaderPackLod, lodAnimations);
+        return new Settings(isIngestionOn, lodChoice, value, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
     public Settings withEditedLod(UnaryOperator<LodQuality> edit) {
@@ -74,37 +74,37 @@ public record Settings(
     }
 
     public Settings withFarRenderCells(int value) {
-        return new Settings(ingestion, lodChoice, customLod, value, workerThreads, detailDistance, fog, fade,
-                shaderPackLod, lodAnimations);
+        return new Settings(isIngestionOn, lodChoice, customLod, value, workerThreadCount, detailDistance, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
-    public Settings withWorkerThreads(int value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, value, detailDistance, fog, fade,
-                shaderPackLod, lodAnimations);
+    public Settings withWorkerThreadCount(int value) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, value, detailDistance, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
     public Settings withDetailDistance(DetailDistance value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, workerThreads, value, fog, fade,
-                shaderPackLod, lodAnimations);
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, value, hasFog, hasFade,
+                shaderPackLod, areLodAnimationsOn);
     }
 
-    public Settings withFog(boolean value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, workerThreads, detailDistance, value,
-                fade, shaderPackLod, lodAnimations);
+    public Settings withFog(boolean hasFog) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
+                hasFade, shaderPackLod, areLodAnimationsOn);
     }
 
-    public Settings withFade(boolean value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, workerThreads, detailDistance, fog,
-                value, shaderPackLod, lodAnimations);
+    public Settings withFade(boolean hasFade) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
+                hasFade, shaderPackLod, areLodAnimationsOn);
     }
 
     public Settings withShaderPackLod(ShaderPackLod value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, workerThreads, detailDistance, fog,
-                fade, value, lodAnimations);
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
+                hasFade, value, areLodAnimationsOn);
     }
 
-    public Settings withLodAnimations(boolean value) {
-        return new Settings(ingestion, lodChoice, customLod, farRenderCells, workerThreads, detailDistance, fog,
-                fade, shaderPackLod, value);
+    public Settings withLodAnimations(boolean areLodAnimationsOn) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
+                hasFade, shaderPackLod, areLodAnimationsOn);
     }
 }

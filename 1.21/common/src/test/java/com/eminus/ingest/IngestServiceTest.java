@@ -43,10 +43,10 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class IngestServiceTest {
-    private static final int WORKERS = 1;
+    private static final int WORKER_COUNT = 1;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
-    private static final int MIN_SECTION_Y = MIN_BLOCK_Y / SectionPyramid.SECTION_SIDE;
+    private static final int MIN_SECTION_Y = MIN_BLOCK_Y / SectionPyramid.SECTION_SIDE_BLOCKS;
     private static final int CHUNK_X = 0;
     private static final int CHUNK_Z = 0;
     private static final long SEED = 0x5EED_1234_ABCDL;
@@ -54,7 +54,7 @@ class IngestServiceTest {
     private static final long STILL_WAITING_MILLIS = 200L;
     private static final int FIRST_VOXEL = 0;
 
-    private final WorkerHarness harness = new WorkerHarness(WORKERS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_COUNT);
     private final WorkService<SectionPyramid> service = harness.register("ingest", SectionPyramid::new);
     private final AtomicLong clock = new AtomicLong();
     private final CellCache cells = new CellCache(new FakeCellStore(), handle -> { }, clock::get);
@@ -86,7 +86,7 @@ class IngestServiceTest {
         ingest.ingestSections(column, IngestService.pickSections(column), IngestTrigger.PACKET);
         drain();
 
-        assertFalse(coverage.covers(CHUNK_X, CHUNK_Z), "a column with a section that never merged was covered");
+        assertFalse(coverage.isCovering(CHUNK_X, CHUNK_Z), "a column with a section that never merged was covered");
         assertEquals(0, announced.get());
 
         access.refused = RefusingCells.NONE;
@@ -97,7 +97,7 @@ class IngestServiceTest {
         assertTrue(access.opened.contains(cellOf(IngestColumns.BOTTOM)),
                 "the next trigger left out the section that had merged");
         assertTrue(access.opened.contains(topCell), "the next trigger left out the section that had thrown");
-        assertTrue(coverage.covers(CHUNK_X, CHUNK_Z));
+        assertTrue(coverage.isCovering(CHUNK_X, CHUNK_Z));
         assertEquals(1, announced.get());
     }
 
@@ -112,7 +112,7 @@ class IngestServiceTest {
         FriendlyByteBuf resent = new FriendlyByteBuf(Unpooled.buffer());
         new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.DIRT.defaultBlockState(),
                 PalettedContainer.Strategy.SECTION_STATES).write(resent);
-        column.section(IngestColumns.BOTTOM).getStates().read(resent);
+        column.getSection(IngestColumns.BOTTOM).getStates().read(resent);
         letGo.countDown();
         drain();
 
@@ -142,7 +142,7 @@ class IngestServiceTest {
         ingest.ingestSections(column, IngestService.pickSections(column), IngestTrigger.PACKET);
         drain();
 
-        assertTrue(coverage.covers(CHUNK_X, CHUNK_Z));
+        assertTrue(coverage.isCovering(CHUNK_X, CHUNK_Z));
         assertEquals(1, announced.get(), "a column covered in memory was never announced");
     }
 
@@ -155,12 +155,12 @@ class IngestServiceTest {
         IngestColumns.submitWithoutLightData(ingest, column);
         drain();
 
-        assertTrue(coverage.covers(CHUNK_X, CHUNK_Z), "an all-air chunk without light layers was left uncovered");
+        assertTrue(coverage.isCovering(CHUNK_X, CHUNK_Z), "an all-air chunk without light layers was left uncovered");
         assertEquals(1, announced.get());
 
         ingest.markLightUpdate(SectionPos.of(CHUNK_X, MIN_SECTION_Y, CHUNK_Z), clock.get());
 
-        assertEquals(1, ingest.pendingBlockChanges(), "the light update of the air chunk was dropped");
+        assertEquals(1, ingest.getPendingBlockChangeCount(), "the light update of the air chunk was dropped");
     }
 
     @Test
@@ -172,7 +172,7 @@ class IngestServiceTest {
         IngestColumns.submitWithoutLightData(ingest, column);
         drain();
 
-        assertFalse(coverage.covers(CHUNK_X, CHUNK_Z), "a chunk holding blocks was covered with no light data");
+        assertFalse(coverage.isCovering(CHUNK_X, CHUNK_Z), "a chunk holding blocks was covered with no light data");
         assertEquals(0, announced.get());
         assertTrue(access.opened.isEmpty(), "a chunk holding blocks was merged with no light data");
     }
@@ -223,8 +223,8 @@ class IngestServiceTest {
     }
 
     private long cellOf(int index) {
-        return frame.keyAt(LOWEST_STORED_LEVEL, CHUNK_X * SectionPyramid.SECTION_SIDE,
-                (MIN_SECTION_Y + index) * SectionPyramid.SECTION_SIDE, CHUNK_Z * SectionPyramid.SECTION_SIDE);
+        return frame.keyAt(LOWEST_STORED_LEVEL, CHUNK_X * SectionPyramid.SECTION_SIDE_BLOCKS,
+                (MIN_SECTION_Y + index) * SectionPyramid.SECTION_SIDE_BLOCKS, CHUNK_Z * SectionPyramid.SECTION_SIDE_BLOCKS);
     }
 
     private final class RefusingCells implements CellAccess {

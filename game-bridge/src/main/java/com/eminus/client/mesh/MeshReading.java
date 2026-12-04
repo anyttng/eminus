@@ -51,19 +51,19 @@ public final class MeshReading {
 
     public static @Nullable CompletableFuture<long[]> start(int level, int blockX, int blockY, int blockZ) {
         Minecraft client = Minecraft.getInstance();
-        DimensionRuntime runtime = ClientSession.runtime();
-        EminusInstance instance = ClientSession.instance();
+        DimensionRuntime runtime = ClientSession.getRuntime();
+        EminusInstance instance = ClientSession.getInstance();
         if (runtime == null || instance == null) {
             return null;
         }
 
-        long key = runtime.frame().keyAt(level, blockX, blockY, blockZ);
+        long key = runtime.getFrame().keyAt(level, blockX, blockY, blockZ);
         Path file = client.gameDirectory.toPath().resolve(FILE_NAME);
         ClientBakery baking = ClientBakery.start(client);
 
         return CellMeshing.mesh(runtime, instance, baking, new long[] {key}, TIMEOUT_SECONDS)
                 .thenApply(meshes -> write(CellMeshing.meshOf(meshes, key), MeshWiring.models(runtime, baking),
-                        baking.bakery(), runtime.states(), file))
+                        baking.bakery(), runtime.getStates(), file))
                 .whenComplete((row, failure) -> baking.stop());
     }
 
@@ -84,17 +84,17 @@ public final class MeshReading {
         IntSortedSet modelIds = new IntRBTreeSet();
         try (BufferedWriter out = Files.newBufferedWriter(file, StandardOpenOption.APPEND)) {
             for (int group = 0; group < QuadGroups.COUNT; group++) {
-                int start = mesh.groupStart(group);
-                for (int index = start; index < start + mesh.groupCount(group); index++) {
-                    long quad = mesh.quad(index);
-                    out.write(QUAD_PREFIX + group + " " + quad + " " + mesh.placement(quad));
+                int start = mesh.getGroupStart(group);
+                for (int index = start; index < start + mesh.getGroupCount(group); index++) {
+                    long quad = mesh.getQuad(index);
+                    out.write(QUAD_PREFIX + group + " " + quad + " " + mesh.getPlacement(quad));
                     out.newLine();
                     modelIds.add(Quad.modelId(quad));
                 }
             }
 
             for (int modelId : modelIds) {
-                BakedModel model = source.model(modelId);
+                BakedModel model = source.getModel(modelId);
                 if (model == null) {
                     continue;
                 }
@@ -115,7 +115,7 @@ public final class MeshReading {
 
     private static void legend(MeshModels models, StateTable states, Path file) throws IOException {
         try (BufferedWriter out = Files.newBufferedWriter(file, StandardOpenOption.APPEND)) {
-            for (int stateId = 0; stateId < states.size(); stateId++) {
+            for (int stateId = 0; stateId < states.getSize(); stateId++) {
                 int block = models.modelId(stateId, MeshReading::notWaited);
                 if (block == MeshModels.MISSING || block == MeshModels.POSITIONAL) {
                     continue;
@@ -123,12 +123,12 @@ public final class MeshReading {
 
                 String name = name(states, stateId);
                 entry(out, block, "block", name);
-                entry(out, models.opaqueModelId(block), "opaque", name);
-                entry(out, models.submergedModelId(block), "submerged", name);
+                entry(out, models.getOpaqueModelId(block), "opaque", name);
+                entry(out, models.getSubmergedModelId(block), "submerged", name);
                 int fluid = models.fluidModelId(stateId, MeshReading::notWaited);
                 if (fluid != MeshModels.MISSING && fluid != MeshModels.NO_FLUID) {
                     entry(out, fluid, "fluid", name);
-                    entry(out, models.submergedModelId(fluid), "fluid-submerged", name);
+                    entry(out, models.getSubmergedModelId(fluid), "fluid-submerged", name);
                 }
             }
         }
@@ -136,9 +136,9 @@ public final class MeshReading {
 
     private static String name(StateTable states, int stateId) {
         String block = BlockStateParser.serialize(states.state(stateId));
-        int layer = states.layerBlocks(stateId);
+        int layer = states.getLayerBlocks(stateId);
         return layer == StateLayers.NOT_LAYERED ? block
-                : block + " over " + BlockStateParser.serialize(states.state(states.layerFluid(stateId)))
+                : block + " over " + BlockStateParser.serialize(states.state(states.getLayerFluid(stateId)))
                         + " blocks=" + layer;
     }
 
@@ -157,13 +157,13 @@ public final class MeshReading {
         row[CELL_X] = CellKey.x(key);
         row[CELL_Y] = CellKey.y(key);
         row[CELL_Z] = CellKey.z(key);
-        row[QUADS] = mesh.quadCount();
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            row[BLADE_QUADS] += Quad.isBlade(mesh.quad(index)) ? 1 : 0;
+        row[QUADS] = mesh.getQuadCount();
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            row[BLADE_QUADS] += Quad.isBlade(mesh.getQuad(index)) ? 1 : 0;
         }
 
         for (int group = 0; group < QuadGroups.COUNT; group++) {
-            row[FIRST_GROUP + group] = mesh.groupCount(group);
+            row[FIRST_GROUP + group] = mesh.getGroupCount(group);
         }
 
         return row;

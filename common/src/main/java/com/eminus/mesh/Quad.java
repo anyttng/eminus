@@ -3,7 +3,7 @@ package com.eminus.mesh;
 import com.eminus.cell.DetailLevel;
 
 public final class Quad {
-    public static final int MAX_SIDE = 16;
+    public static final int MAX_SIDE_VOXELS = 16;
     public static final int FIRST_BLADE_FACE = 6;
     public static final int BLADE_COUNT = 2;
     public static final int FACE_BITS = 3;
@@ -38,14 +38,14 @@ public final class Quad {
                 | ((colorIndex & COLOR_MASK) << COLOR_SHIFT);
     }
 
-    public static long of(long data, int face, int x, int y, int z, int width, int height) {
+    public static long of(long data, int face, int x, int y, int z, int widthVoxels, int heightVoxels) {
         return data
                 | ((face & FACE_MASK) << FACE_SHIFT)
                 | ((x & COORDINATE_MASK) << X_SHIFT)
                 | ((y & COORDINATE_MASK) << Y_SHIFT)
                 | ((z & COORDINATE_MASK) << Z_SHIFT)
-                | (((width - 1) & SIDE_MASK) << WIDTH_SHIFT)
-                | (((height - 1) & SIDE_MASK) << HEIGHT_SHIFT);
+                | (((widthVoxels - 1) & SIDE_MASK) << WIDTH_SHIFT)
+                | (((heightVoxels - 1) & SIDE_MASK) << HEIGHT_SHIFT);
     }
 
     public static long withModelId(long quad, int modelId) {
@@ -60,7 +60,7 @@ public final class Quad {
         return face(quad) >= FIRST_BLADE_FACE;
     }
 
-    public static boolean fitsModelId(int modelId) {
+    public static boolean canFitModelId(int modelId) {
         return modelId >= 0 && modelId <= MAX_MODEL_ID;
     }
 
@@ -80,11 +80,11 @@ public final class Quad {
         return (int) ((quad >>> Z_SHIFT) & COORDINATE_MASK);
     }
 
-    public static int width(long quad) {
+    public static int widthVoxels(long quad) {
         return (int) ((quad >>> WIDTH_SHIFT) & SIDE_MASK) + 1;
     }
 
-    public static int height(long quad) {
+    public static int heightVoxels(long quad) {
         return (int) ((quad >>> HEIGHT_SHIFT) & SIDE_MASK) + 1;
     }
 

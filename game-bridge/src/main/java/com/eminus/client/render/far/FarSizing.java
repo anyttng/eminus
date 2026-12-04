@@ -15,15 +15,15 @@ import org.jspecify.annotations.Nullable;
 
 record FarSizing(long arenaBytes, @Nullable Sparse sparse, int nodeCapacity) {
     static FarSizing of(Minecraft client, Gpu gpu, OptionalLong freeBytes, long replacedArenaBytes, int lowestLevel,
-            Settings settings, int levelHeight) {
-        long ceiling = ArenaBudget.ceiling(gpu.capabilities(), freeBytes, replacedArenaBytes);
-        float focal = FarProjection.focalPixels(client.options.fov().get(), gpu.mainColor().height());
-        int subdivisionPixels = settings.detailDistance().pixels();
+            Settings settings, int levelHeightBlocks) {
+        long ceiling = ArenaBudget.ceiling(gpu.getCapabilities(), freeBytes, replacedArenaBytes);
+        float focal = FarProjection.focalPixels(client.options.fov().get(), gpu.getMainColor().getHeightTexels());
+        int subdivisionPixels = settings.detailDistance().getSubdivisionPixels();
         @Nullable Sparse sparse = ArenaBudget.sparse(gpu);
         long bytes = ArenaBudget.bytes(ArenaSizing.wanted(settings.farRenderCells(), subdivisionPixels, focal,
                 lowestLevel, MeshWiring.occlusion(settings.lodQuality().cornerOcclusion())), ceiling, sparse);
 
         return new FarSizing(bytes, sparse, NodeTable.capacity(lowestLevel, focal, subdivisionPixels,
-                settings.farRenderCells(), levelHeight));
+                settings.farRenderCells(), levelHeightBlocks));
     }
 }

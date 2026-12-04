@@ -25,11 +25,11 @@ public final class GlslSource {
     public static String compose(String source, List<PipelineSpec.Define> defines,
             Function<Location, Optional<String>> includes) {
         StringBuilder composed = new StringBuilder();
-        boolean versionSeen = false;
+        boolean isVersionSeen = false;
         for (String line : source.split(LINE, -1)) {
             composed.append(expand(line, includes, 0)).append(LINE);
-            if (!versionSeen && line.stripLeading().startsWith(VERSION)) {
-                versionSeen = true;
+            if (!isVersionSeen && line.stripLeading().startsWith(VERSION)) {
+                isVersionSeen = true;
                 composed.append(VERTEX_INDEX_ALIAS).append(LINE);
                 for (PipelineSpec.Define define : defines) {
                     composed.append(defineLine(define)).append(LINE);

@@ -13,101 +13,101 @@ public final class IrisFarState {
     private static final Matrix4f MERGED_PROJECTION_INVERSE = new Matrix4f();
     private static final Matrix4f MERGED_PREVIOUS_PROJECTION = new Matrix4f();
 
-    private static int depth = NO_TEXTURE;
-    private static int opaqueDepth = NO_TEXTURE;
-    private static int mergedDepth = NO_TEXTURE;
-    private static int mergedOpaqueDepth = NO_TEXTURE;
-    private static int renderDistance;
-    private static float nearPlane;
-    private static float farPlane;
-    private static boolean distantHorizons;
+    private static int depthTextureId = NO_TEXTURE;
+    private static int opaqueDepthTextureId = NO_TEXTURE;
+    private static int mergedDepthTextureId = NO_TEXTURE;
+    private static int mergedOpaqueDepthTextureId = NO_TEXTURE;
+    private static int renderDistanceBlocks;
+    private static float nearPlaneBlocks;
+    private static float farPlaneBlocks;
+    private static boolean isDistantHorizons;
 
     private IrisFarState() {
     }
 
     static void write(int depthTexture, int opaqueDepthTexture, Matrix4fc projection, Matrix4fc previousProjection,
-            int renderDistanceBlocks, boolean distantHorizonsNames) {
-        depth = depthTexture;
-        opaqueDepth = opaqueDepthTexture;
+            int renderDistanceBlocks, boolean isDistantHorizonsPath) {
+        depthTextureId = depthTexture;
+        opaqueDepthTextureId = opaqueDepthTexture;
         PROJECTION.set(projection);
         projection.invert(PROJECTION_INVERSE);
         PREVIOUS_PROJECTION.set(previousProjection);
-        renderDistance = renderDistanceBlocks;
-        nearPlane = projection.perspectiveNear();
-        farPlane = projection.perspectiveFar();
-        distantHorizons = distantHorizonsNames;
+        IrisFarState.renderDistanceBlocks = renderDistanceBlocks;
+        nearPlaneBlocks = projection.perspectiveNear();
+        farPlaneBlocks = projection.perspectiveFar();
+        isDistantHorizons = isDistantHorizonsPath;
     }
 
     static void writeMerged(int mergedDepthTexture, int mergedOpaqueDepthTexture, Matrix4fc mergedProjection) {
-        mergedDepth = mergedDepthTexture;
-        mergedOpaqueDepth = mergedOpaqueDepthTexture;
+        mergedDepthTextureId = mergedDepthTexture;
+        mergedOpaqueDepthTextureId = mergedOpaqueDepthTexture;
         MERGED_PREVIOUS_PROJECTION.set(MERGED_PROJECTION);
         MERGED_PROJECTION.set(mergedProjection);
         mergedProjection.invert(MERGED_PROJECTION_INVERSE);
     }
 
     static void clear() {
-        depth = NO_TEXTURE;
-        opaqueDepth = NO_TEXTURE;
-        mergedDepth = NO_TEXTURE;
-        mergedOpaqueDepth = NO_TEXTURE;
-        renderDistance = 0;
-        distantHorizons = false;
+        depthTextureId = NO_TEXTURE;
+        opaqueDepthTextureId = NO_TEXTURE;
+        mergedDepthTextureId = NO_TEXTURE;
+        mergedOpaqueDepthTextureId = NO_TEXTURE;
+        renderDistanceBlocks = 0;
+        isDistantHorizons = false;
     }
 
-    public static int depth() {
-        return depth;
+    public static int getDepthTextureId() {
+        return depthTextureId;
     }
 
-    public static int opaqueDepth() {
-        return opaqueDepth;
+    public static int getOpaqueDepthTextureId() {
+        return opaqueDepthTextureId;
     }
 
-    public static int mergedDepth() {
-        return mergedDepth;
+    public static int getMergedDepthTextureId() {
+        return mergedDepthTextureId;
     }
 
-    public static int mergedOpaqueDepth() {
-        return mergedOpaqueDepth;
+    public static int getMergedOpaqueDepthTextureId() {
+        return mergedOpaqueDepthTextureId;
     }
 
-    public static Matrix4fc mergedProjection() {
+    public static Matrix4fc getMergedProjection() {
         return MERGED_PROJECTION;
     }
 
-    public static Matrix4fc mergedProjectionInverse() {
+    public static Matrix4fc getMergedProjectionInverse() {
         return MERGED_PROJECTION_INVERSE;
     }
 
-    public static Matrix4fc mergedPreviousProjection() {
+    public static Matrix4fc getMergedPreviousProjection() {
         return MERGED_PREVIOUS_PROJECTION;
     }
 
-    public static int renderDistance() {
-        return renderDistance;
+    public static int getRenderDistanceBlocks() {
+        return renderDistanceBlocks;
     }
 
-    public static Matrix4fc projection() {
+    public static Matrix4fc getProjection() {
         return PROJECTION;
     }
 
-    public static Matrix4fc projectionInverse() {
+    public static Matrix4fc getProjectionInverse() {
         return PROJECTION_INVERSE;
     }
 
-    public static Matrix4fc previousProjection() {
+    public static Matrix4fc getPreviousProjection() {
         return PREVIOUS_PROJECTION;
     }
 
-    public static float nearPlane() {
-        return nearPlane;
+    public static float getNearPlaneBlocks() {
+        return nearPlaneBlocks;
     }
 
-    public static float farPlane() {
-        return farPlane;
+    public static float getFarPlaneBlocks() {
+        return farPlaneBlocks;
     }
 
-    public static boolean distantHorizons() {
-        return distantHorizons;
+    public static boolean isDistantHorizons() {
+        return isDistantHorizons;
     }
 }

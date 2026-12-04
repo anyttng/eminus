@@ -7,25 +7,25 @@ public final class Solidify {
     private static final int RGB_MASK = 0x00FF_FFFF;
     private static final int UNREACHED = -1;
 
-    public static void apply(int[] argb, int width, int height) {
-        int size = width * height;
-        int[] source = new int[size];
+    public static void apply(int[] argb, int widthTexels, int heightTexels) {
+        int texelCount = widthTexels * heightTexels;
+        int[] source = new int[texelCount];
         Arrays.fill(source, UNREACHED);
 
-        int[] queue = new int[size];
-        int seeded = seed(argb, width, source, queue);
-        if (seeded == 0 || seeded == size) {
+        int[] queue = new int[texelCount];
+        int seeded = seed(argb, widthTexels, source, queue);
+        if (seeded == 0 || seeded == texelCount) {
             return;
         }
 
-        reach(width, size, source, queue, seeded);
+        reach(widthTexels, texelCount, source, queue, seeded);
         recolor(argb, source);
     }
 
-    private static int seed(int[] argb, int width, int[] source, int[] queue) {
+    private static int seed(int[] argb, int widthTexels, int[] source, int[] queue) {
         int tail = 0;
-        for (int column = 0; column < width; column++) {
-            for (int index = column; index < source.length; index += width) {
+        for (int column = 0; column < widthTexels; column++) {
+            for (int index = column; index < source.length; index += widthTexels) {
                 if ((argb[index] & ALPHA_MASK) != 0) {
                     source[index] = index;
                     queue[tail++] = index;
@@ -36,14 +36,14 @@ public final class Solidify {
         return tail;
     }
 
-    private static void reach(int width, int size, int[] source, int[] queue, int seeded) {
+    private static void reach(int widthTexels, int texelCount, int[] source, int[] queue, int seeded) {
         int tail = seeded;
         for (int head = 0; head < tail; head++) {
             int index = queue[head];
             int drawn = source[index];
-            int x = index % width;
+            int x = index % widthTexels;
 
-            if (x < width - 1) {
+            if (x < widthTexels - 1) {
                 tail = spread(queue, tail, source, index + 1, drawn);
             }
 
@@ -51,12 +51,12 @@ public final class Solidify {
                 tail = spread(queue, tail, source, index - 1, drawn);
             }
 
-            if (index < size - width) {
-                tail = spread(queue, tail, source, index + width, drawn);
+            if (index < texelCount - widthTexels) {
+                tail = spread(queue, tail, source, index + widthTexels, drawn);
             }
 
-            if (index >= width) {
-                tail = spread(queue, tail, source, index - width, drawn);
+            if (index >= widthTexels) {
+                tail = spread(queue, tail, source, index - widthTexels, drawn);
             }
         }
     }

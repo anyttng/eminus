@@ -46,8 +46,8 @@ class StateTableTest {
         StateTable table = new StateTable(ids);
 
         assertEquals(StateTable.FULL_OPACITY, stone.getLightDampening());
-        assertEquals(stone.getLightDampening(), table.opacity(table.idOf(stone)));
-        assertEquals(glass.getLightDampening(), table.opacity(table.idOf(glass)));
+        assertEquals(stone.getLightDampening(), table.getOpacity(table.idOf(stone)));
+        assertEquals(glass.getLightDampening(), table.getOpacity(table.idOf(glass)));
     }
 
     @Test
@@ -56,7 +56,7 @@ class StateTableTest {
         StateTable table = new StateTable(ids);
 
         assertTrue(leaves.getLightDampening() < StateTable.FULL_OPACITY);
-        assertEquals(StateTable.FULL_OPACITY, table.opacity(table.idOf(leaves)));
+        assertEquals(StateTable.FULL_OPACITY, table.getOpacity(table.idOf(leaves)));
     }
 
     @Test
@@ -65,21 +65,21 @@ class StateTableTest {
         BlockState stone = Blocks.STONE.defaultBlockState();
         StateTable table = new StateTable(ids);
 
-        assertEquals(leaves.getLightDampening(), table.seeThroughLeaves().opacity(table.idOf(leaves)));
-        assertEquals(StateTable.FULL_OPACITY, table.seeThroughLeaves().opacity(table.idOf(stone)));
+        assertEquals(leaves.getLightDampening(), table.getSeeThroughLeaves().getOpacity(table.idOf(leaves)));
+        assertEquals(StateTable.FULL_OPACITY, table.getSeeThroughLeaves().getOpacity(table.idOf(stone)));
     }
 
     @Test
     void snowLayersAndCarpetsAreCoversAndFullOrRaisedBlocksAreNot() {
         StateTable table = new StateTable(ids);
 
-        assertTrue(table.cover(table.idOf(Blocks.SNOW.defaultBlockState())));
-        assertTrue(table.cover(table.idOf(Blocks.CARPET.pick(DyeColor.WHITE).defaultBlockState())));
-        assertTrue(table.cover(table.idOf(Blocks.MOSS_CARPET.defaultBlockState())));
-        assertFalse(table.cover(table.idOf(
+        assertTrue(table.isCover(table.idOf(Blocks.SNOW.defaultBlockState())));
+        assertTrue(table.isCover(table.idOf(Blocks.CARPET.pick(DyeColor.WHITE).defaultBlockState())));
+        assertTrue(table.isCover(table.idOf(Blocks.MOSS_CARPET.defaultBlockState())));
+        assertFalse(table.isCover(table.idOf(
                 Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, SnowLayerBlock.MAX_HEIGHT))));
-        assertFalse(table.cover(table.idOf(Blocks.STONE.defaultBlockState())));
-        assertFalse(table.cover(table.idOf(Blocks.STONE_SLAB.defaultBlockState())));
+        assertFalse(table.isCover(table.idOf(Blocks.STONE.defaultBlockState())));
+        assertFalse(table.isCover(table.idOf(Blocks.STONE_SLAB.defaultBlockState())));
     }
 
     @Test
@@ -99,8 +99,8 @@ class StateTableTest {
         StateTable table = new StateTable(ids);
 
         assertSame(glass, table.state(ID_PAST_CAPACITY));
-        assertEquals(glass.getLightDampening(), table.opacity(ID_PAST_CAPACITY));
-        assertEquals(glass.getLightDampening(), table.seeThroughLeaves().opacity(ID_PAST_CAPACITY));
+        assertEquals(glass.getLightDampening(), table.getOpacity(ID_PAST_CAPACITY));
+        assertEquals(glass.getLightDampening(), table.getSeeThroughLeaves().getOpacity(ID_PAST_CAPACITY));
     }
 
     @Test
@@ -111,13 +111,13 @@ class StateTableTest {
         int layered = table.layered(iceId, table.idOf(Blocks.SEAGRASS.defaultBlockState()), 2);
 
         assertSame(ice, table.state(layered));
-        assertEquals(table.opacity(iceId), table.opacity(layered));
-        assertEquals(2, table.layerBlocks(layered));
-        assertEquals(iceId, table.layerBlock(layered));
-        assertSame(Blocks.WATER.defaultBlockState(), table.state(table.layerFluid(layered)));
-        assertTrue(table.holdsFluid(layered));
-        assertFalse(table.holdsFluid(iceId));
-        assertEquals(StateLayers.NOT_LAYERED, table.layerBlocks(iceId));
+        assertEquals(table.getOpacity(iceId), table.getOpacity(layered));
+        assertEquals(2, table.getLayerBlocks(layered));
+        assertEquals(iceId, table.getLayerBlock(layered));
+        assertSame(Blocks.WATER.defaultBlockState(), table.state(table.getLayerFluid(layered)));
+        assertTrue(table.hasFluid(layered));
+        assertFalse(table.hasFluid(iceId));
+        assertEquals(StateLayers.NOT_LAYERED, table.getLayerBlocks(iceId));
     }
 
     @Test
@@ -138,9 +138,9 @@ class StateTableTest {
         StateTable reopened = new StateTable(ids);
 
         assertSame(ice, reopened.state(layered));
-        assertEquals(3, reopened.layerBlocks(layered));
-        assertSame(ice, reopened.state(reopened.layerBlock(layered)));
-        assertSame(Blocks.WATER.defaultBlockState(), reopened.state(reopened.layerFluid(layered)));
+        assertEquals(3, reopened.getLayerBlocks(layered));
+        assertSame(ice, reopened.state(reopened.getLayerBlock(layered)));
+        assertSame(Blocks.WATER.defaultBlockState(), reopened.state(reopened.getLayerFluid(layered)));
         assertEquals(layered, reopened.layered(reopened.idOf(ice),
                 reopened.idOf(Blocks.WATER.defaultBlockState()), 3));
     }

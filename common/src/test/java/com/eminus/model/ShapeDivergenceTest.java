@@ -24,10 +24,10 @@ class ShapeDivergenceTest {
     private static final float HALF = 0.5F;
     private static final float BLADE_FROM = 0.8F * SIXTEENTH;
     private static final float BLADE_TO = 15.2F * SIXTEENTH;
-    private static final int LOOSE_STEM_QUADS = 4;
+    private static final int LOOSE_STEM_QUAD_COUNT = 4;
     private static final QuadTexels OPAQUE_WHITE = (quad, u, v) -> 0xFFFF_FFFF;
     private static final ShapeDivergence.SpriteColumns SIXTEEN_COLUMNS =
-            (quad, uSpan) -> uSpan * BakedModel.FACE_SIDE;
+            (quad, uSpan) -> uSpan * BakedModel.FACE_SIDE_TEXELS;
 
     private static final float[][] CUBE = {
         {0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1},
@@ -52,7 +52,7 @@ class ShapeDivergenceTest {
         ShapeDivergence divergence = measure(slab, bake(slab));
 
         assertEquals(0.0F, divergence.deepest(), EPSILON);
-        assertEquals(1, divergence.planes());
+        assertEquals(1, divergence.planeCount());
         for (float axis : divergence.bounds()) {
             assertEquals(0.0F, axis, EPSILON);
         }
@@ -67,7 +67,7 @@ class ShapeDivergenceTest {
         ShapeDivergence divergence = measure(fence, bake(fence));
 
         assertEquals(6 * SIXTEENTH, divergence.depth()[Direction.NORTH.get3DDataValue()], EPSILON);
-        assertEquals(2, divergence.planes());
+        assertEquals(2, divergence.planeCount());
     }
 
     @Test
@@ -99,8 +99,8 @@ class ShapeDivergenceTest {
 
         ShapeDivergence divergence = measure(cross, bake(cross));
 
-        assertTrue(divergence.bladed());
-        assertEquals(2, divergence.blades());
+        assertTrue(divergence.isBladed());
+        assertEquals(2, divergence.bladeCount());
         assertEquals(ShapeDivergence.NO_BLADES, divergence.bladeScale(), EPSILON);
     }
 
@@ -112,7 +112,7 @@ class ShapeDivergenceTest {
 
         assertEquals(FlowerBedQuads.TOP_PETALS - FlowerBedQuads.LOW_PETALS,
                 divergence.depth()[Direction.UP.get3DDataValue()], EPSILON);
-        assertEquals(LOOSE_STEM_QUADS, divergence.looseBlades());
+        assertEquals(LOOSE_STEM_QUAD_COUNT, divergence.looseBladeCount());
     }
 
     @Test
@@ -128,7 +128,7 @@ class ShapeDivergenceTest {
 
         assertEquals(0.0F, divergence.deepest(), EPSILON);
         assertEquals(FaceMask.NONE, divergence.lostFaces());
-        assertEquals(0, divergence.looseBlades());
+        assertEquals(0, divergence.looseBladeCount());
         assertEquals(0.0F, divergence.bladeOffset(), EPSILON);
         for (float axis : divergence.bounds()) {
             assertEquals(0.0F, axis, EPSILON);
@@ -160,7 +160,7 @@ class ShapeDivergenceTest {
         for (float[] unit : CUBE) {
             float[] positions = new float[unit.length];
             for (int index = 0; index < unit.length; index++) {
-                int axis = index % ShapeDivergence.AXES;
+                int axis = index % ShapeDivergence.AXIS_COUNT;
                 positions[index] = unit[index] == 0 ? min[axis] : max[axis];
             }
 

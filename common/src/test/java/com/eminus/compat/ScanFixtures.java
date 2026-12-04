@@ -26,7 +26,7 @@ import com.eminus.compat.fixture.shared.mixin.FixtureSharedFirstMixin;
 import com.eminus.compat.fixture.shared.mixin.FixtureSharedSecondMixin;
 
 final class ScanFixtures {
-    static final String MOD_PACKAGE = internalName(FixtureModApi.class.getPackageName()) + "/";
+    static final String MOD_PACKAGE = toInternalName(FixtureModApi.class.getPackageName()) + "/";
     static final String SCAN_CONFIG = "fixture.scan.mixins.json";
     static final String NESTED_CONFIG = "fixture.nested.mixins.json";
     static final String SHARED_CONFIG = "fixture.shared.mixins.json";
@@ -61,34 +61,34 @@ final class ScanFixtures {
         return new FixtureModLoader(Map.of(), Set.of(), false);
     }
 
-    static String internalName(Class<?> type) {
-        return internalName(type.getName());
+    static String toInternalName(Class<?> type) {
+        return toInternalName(type.getName());
     }
 
-    private static String internalName(String name) {
+    private static String toInternalName(String name) {
         return name.replace('.', '/');
     }
 
     private static String resource(Class<?> type) {
-        return internalName(type) + CLASS_SUFFIX;
+        return toInternalName(type) + CLASS_SUFFIX;
     }
 
     private static final class FixtureModLoader extends ClassLoader {
         private final Map<String, String> swapped;
         private final Set<String> hidden;
-        private final boolean indexed;
+        private final boolean isIndexed;
 
-        private FixtureModLoader(Map<String, String> swapped, Set<String> hidden, boolean indexed) {
+        private FixtureModLoader(Map<String, String> swapped, Set<String> hidden, boolean isIndexed) {
             super(ScanFixtures.class.getClassLoader());
             this.swapped = swapped;
             this.hidden = hidden;
-            this.indexed = indexed;
+            this.isIndexed = isIndexed;
         }
 
         @Override
         public @Nullable InputStream getResourceAsStream(String name) {
             if (name.equals(ModPresence.CLASS_INDEX)) {
-                return this.indexed ? new ByteArrayInputStream(LISTED.stream().map(ScanFixtures::internalName)
+                return this.isIndexed ? new ByteArrayInputStream(LISTED.stream().map(ScanFixtures::toInternalName)
                         .collect(Collectors.joining("\n")).getBytes(StandardCharsets.UTF_8)) : null;
             }
 

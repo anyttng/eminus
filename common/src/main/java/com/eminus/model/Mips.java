@@ -5,30 +5,30 @@ public final class Mips {
     private static final int RED_SHIFT = 16;
     private static final int GREEN_SHIFT = 8;
     private static final int CHANNEL_MASK = 0xFF;
-    private static final int CORNERS = 4;
+    private static final int CORNER_COUNT = 4;
 
-    public static int levelCount(int side) {
-        return Integer.numberOfTrailingZeros(side) + 1;
+    public static int levelCount(int sideTexels) {
+        return Integer.numberOfTrailingZeros(sideTexels) + 1;
     }
 
-    public static int[][] maskChain(int[] face, int side) {
-        int[][] levels = new int[levelCount(side)][];
+    public static int[][] maskChain(int[] face, int sideTexels) {
+        int[][] levels = new int[levelCount(sideTexels)][];
         levels[0] = face;
 
         for (int level = 1; level < levels.length; level++) {
-            levels[level] = halve(levels[level - 1], side >> (level - 1), Mips::arithmeticMean);
+            levels[level] = halve(levels[level - 1], sideTexels >> (level - 1), Mips::arithmeticMean);
         }
 
         return levels;
     }
 
-    static int[] halve(int[] source, int side, Mean mean) {
-        int half = side >> 1;
+    static int[] halve(int[] source, int sideTexels, Mean mean) {
+        int half = sideTexels >> 1;
         int[] target = new int[half * half];
 
         for (int y = 0; y < half; y++) {
-            int top = y * 2 * side;
-            int bottom = top + side;
+            int top = y * 2 * sideTexels;
+            int bottom = top + sideTexels;
 
             for (int x = 0; x < half; x++) {
                 int left = x * 2;
@@ -53,7 +53,7 @@ public final class Mips {
                 + (second >>> shift & CHANNEL_MASK)
                 + (third >>> shift & CHANNEL_MASK)
                 + (fourth >>> shift & CHANNEL_MASK);
-        return (sum + CORNERS / 2) / CORNERS;
+        return (sum + CORNER_COUNT / 2) / CORNER_COUNT;
     }
 
     @FunctionalInterface

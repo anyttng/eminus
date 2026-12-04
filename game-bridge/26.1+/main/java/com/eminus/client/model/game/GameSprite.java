@@ -13,46 +13,46 @@ record GameSprite(TextureAtlasSprite sprite) implements Sprite {
     private static final int BASE_MIP_LEVEL = 0;
 
     @Override
-    public int width() {
+    public int getWidthTexels() {
         return sprite.contents().width();
     }
 
     @Override
-    public int height() {
+    public int getHeightTexels() {
         return sprite.contents().height();
     }
 
     @Override
-    public float u0() {
+    public float getU0() {
         return sprite.getU0();
     }
 
     @Override
-    public float u1() {
+    public float getU1() {
         return sprite.getU1();
     }
 
     @Override
-    public float v0() {
+    public float getV0() {
         return sprite.getV0();
     }
 
     @Override
-    public float v1() {
+    public float getV1() {
         return sprite.getV1();
     }
 
     @Override
-    public int[] argb() {
+    public int[] readArgb() {
         SpriteContents contents = sprite.contents();
         NativeImage image = ((SpriteContentsAccessor) contents).eminus$byMipLevel()[BASE_MIP_LEVEL];
-        int width = contents.width();
-        int height = contents.height();
-        int[] texels = new int[width * height];
+        int widthTexels = contents.width();
+        int heightTexels = contents.height();
+        int[] texels = new int[widthTexels * heightTexels];
 
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                texels[y * width + x] = image.getPixel(x, y);
+        for (int y = 0; y < heightTexels; y++) {
+            for (int x = 0; x < widthTexels; x++) {
+                texels[y * widthTexels + x] = image.getPixel(x, y);
             }
         }
 

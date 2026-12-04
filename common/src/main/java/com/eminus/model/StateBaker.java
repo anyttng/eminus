@@ -15,7 +15,7 @@ public interface StateBaker {
         return null;
     }
 
-    default boolean fluidOverlaid(BlockState state) {
+    default boolean isFluidOverlaid(BlockState state) {
         return false;
     }
 

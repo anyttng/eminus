@@ -23,7 +23,7 @@ public final class FarTarget implements AutoCloseable {
     private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED);
     private static final Set<TextureUsage> DEPTH_USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED,
             TextureUsage.COPY_SRC);
-    private static final int MIPS = 1;
+    private static final int MIP_COUNT = 1;
 
     private final Gpu gpu;
     private final Format depthFormat;
@@ -37,78 +37,78 @@ public final class FarTarget implements AutoCloseable {
     private @Nullable Texture mergedOpaqueDepth;
     private @Nullable Texture mergedDepth;
 
-    private FarTarget(Gpu gpu, Format depthFormat, int width, int height) {
+    private FarTarget(Gpu gpu, Format depthFormat, int widthPixels, int heightPixels) {
         this.gpu = gpu;
         this.depthFormat = depthFormat;
-        allocate(width, height);
+        allocate(widthPixels, heightPixels);
     }
 
-    public static FarTarget create(Gpu gpu, Format depthFormat, int width, int height) {
+    public static FarTarget create(Gpu gpu, Format depthFormat, int widthPixels, int heightPixels) {
         gpu.assertRenderThread();
-        return new FarTarget(gpu, depthFormat, width, height);
+        return new FarTarget(gpu, depthFormat, widthPixels, heightPixels);
     }
 
-    public int width() {
-        return color.width();
+    public int getWidthPixels() {
+        return color.getWidthTexels();
     }
 
-    public int height() {
-        return color.height();
+    public int getHeightPixels() {
+        return color.getHeightTexels();
     }
 
-    public Texture color() {
+    public Texture getColor() {
         return color;
     }
 
-    public Texture depth() {
+    public Texture getDepth() {
         return depth;
     }
 
-    public Texture frontDepth() {
+    public Texture getFrontDepth() {
         return frontDepth;
     }
 
-    public Texture secondDepth() {
+    public Texture getSecondDepth() {
         return secondDepth;
     }
 
     public Texture opaqueDepth() {
         if (opaqueDepth == null) {
-            opaqueDepth = gpu.texture(OPAQUE_DEPTH_LABEL, USAGE, depthFormat, width(), height(), MIPS);
+            opaqueDepth = gpu.texture(OPAQUE_DEPTH_LABEL, USAGE, depthFormat, getWidthPixels(), getHeightPixels(), MIP_COUNT);
         }
         return opaqueDepth;
     }
 
     public Texture occluderDepth() {
         if (occluderDepth == null) {
-            occluderDepth = gpu.texture(OCCLUDER_DEPTH_LABEL, DEPTH_USAGE, depthFormat, width(), height(), MIPS);
+            occluderDepth = gpu.texture(OCCLUDER_DEPTH_LABEL, DEPTH_USAGE, depthFormat, getWidthPixels(), getHeightPixels(), MIP_COUNT);
         }
         return occluderDepth;
     }
 
     public Texture mergedOpaqueDepth() {
         if (mergedOpaqueDepth == null) {
-            mergedOpaqueDepth = gpu.texture(MERGED_OPAQUE_DEPTH_LABEL, USAGE, MergedDepthPass.FORMAT, width(),
-                    height(), MIPS);
+            mergedOpaqueDepth = gpu.texture(MERGED_OPAQUE_DEPTH_LABEL, USAGE, MergedDepthPass.FORMAT, getWidthPixels(),
+                    getHeightPixels(), MIP_COUNT);
         }
         return mergedOpaqueDepth;
     }
 
     public Texture mergedDepth() {
         if (mergedDepth == null) {
-            mergedDepth = gpu.texture(MERGED_DEPTH_LABEL, USAGE, MergedDepthPass.FORMAT, width(), height(), MIPS);
+            mergedDepth = gpu.texture(MERGED_DEPTH_LABEL, USAGE, MergedDepthPass.FORMAT, getWidthPixels(), getHeightPixels(), MIP_COUNT);
         }
         return mergedDepth;
     }
 
-    public void resize(int width, int height) {
+    public void resize(int widthPixels, int heightPixels) {
         gpu.assertRenderThread();
-        if (width == width() && height == height()) {
+        if (widthPixels == getWidthPixels() && heightPixels == getHeightPixels()) {
             return;
         }
 
         free();
-        allocate(width, height);
+        allocate(widthPixels, heightPixels);
     }
 
     @Override
@@ -116,11 +116,11 @@ public final class FarTarget implements AutoCloseable {
         free();
     }
 
-    private void allocate(int width, int height) {
-        color = gpu.texture(COLOR_LABEL, USAGE, COLOR_FORMAT, width, height, MIPS);
-        depth = gpu.texture(DEPTH_LABEL, DEPTH_USAGE, depthFormat, width, height, MIPS);
-        frontDepth = gpu.texture(FRONT_DEPTH_LABEL, USAGE, depthFormat, width, height, MIPS);
-        secondDepth = gpu.texture(SECOND_DEPTH_LABEL, USAGE, depthFormat, width, height, MIPS);
+    private void allocate(int widthPixels, int heightPixels) {
+        color = gpu.texture(COLOR_LABEL, USAGE, COLOR_FORMAT, widthPixels, heightPixels, MIP_COUNT);
+        depth = gpu.texture(DEPTH_LABEL, DEPTH_USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
+        frontDepth = gpu.texture(FRONT_DEPTH_LABEL, USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
+        secondDepth = gpu.texture(SECOND_DEPTH_LABEL, USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
     }
 
     private void free() {

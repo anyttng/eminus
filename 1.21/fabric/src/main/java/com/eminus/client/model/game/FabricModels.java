@@ -24,7 +24,7 @@ public final class FabricModels implements LoaderModels {
     }
 
     @Override
-    public TextureAtlasSprite stillSprite(FluidState fluid) {
+    public TextureAtlasSprite getStillSprite(FluidState fluid) {
         return handler(fluid).getFluidSprites(null, null, fluid)[STILL_SPRITE];
     }
 

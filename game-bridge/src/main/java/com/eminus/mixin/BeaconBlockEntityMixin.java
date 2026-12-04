@@ -34,13 +34,13 @@ public class BeaconBlockEntityMixin implements BeaconScan {
 
     @Unique
     @Override
-    public int eminus$lastCheckY() {
+    public int eminus$getLastCheckY() {
         return lastCheckY;
     }
 
     @Unique
     @Override
-    public BeamWatch eminus$beamWatch() {
+    public BeamWatch eminus$getBeamWatch() {
         return eminus$watch;
     }
 }

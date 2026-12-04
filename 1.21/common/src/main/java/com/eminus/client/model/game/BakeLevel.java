@@ -20,7 +20,7 @@ import net.minecraft.world.level.material.Fluids;
 
 import org.jspecify.annotations.Nullable;
 
-public record BakeLevel(Biome biome, String name, boolean positional) implements BlockAndTintGetter, TintBiome {
+public record BakeLevel(Biome biome, String name, boolean isPositional) implements BlockAndTintGetter, TintBiome {
     private static final float UNSHADED = 1.0F;
     private static final float DOWN_SHADE = 0.5F;
     private static final float NORTH_SOUTH_SHADE = 0.8F;

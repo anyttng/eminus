@@ -21,12 +21,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ModelBakerTest {
-    private static final float[] NO_UV = new float[ModelQuad.CORNERS * 2];
+    private static final float[] NO_UV = new float[ModelQuad.CORNER_COUNT * 2];
     private static final float PIXEL = 1.0F / 16.0F;
-    private static final float LITTER_HEIGHT = 0.25F * PIXEL;
-    private static final float PETALS_HEIGHT = 2.99F * PIXEL;
-    private static final float RAIL_HEIGHT = PIXEL;
-    private static final float STEM_SIDE = PIXEL;
+    private static final float LITTER_HEIGHT_VOXELS = 0.25F * PIXEL;
+    private static final float PETALS_HEIGHT_VOXELS = 2.99F * PIXEL;
+    private static final float RAIL_HEIGHT_VOXELS = PIXEL;
+    private static final float STEM_SIDE_VOXELS = PIXEL;
     private static final float HALF = 0.5F;
     private static final int FULL_BED = 4;
 
@@ -37,32 +37,32 @@ class ModelBakerTest {
 
     @Test
     void fallenLeavesAndPetalsAreGroundCovers() {
-        assertTrue(groundCover(Blocks.LEAF_LITTER, plane(LITTER_HEIGHT, HALF)));
-        assertTrue(groundCover(Blocks.PINK_PETALS, flowerBed()));
-        assertTrue(groundCover(Blocks.WILDFLOWERS, flowerBed()));
+        assertTrue(isGroundCover(Blocks.LEAF_LITTER, plane(LITTER_HEIGHT_VOXELS, HALF)));
+        assertTrue(isGroundCover(Blocks.PINK_PETALS, flowerBed()));
+        assertTrue(isGroundCover(Blocks.WILDFLOWERS, flowerBed()));
     }
 
     @Test
     void aFlatModelOutsideVegetationIsNoGroundCover() {
-        assertFalse(groundCover(Blocks.RAIL, plane(RAIL_HEIGHT, 1.0F)));
+        assertFalse(isGroundCover(Blocks.RAIL, plane(RAIL_HEIGHT_VOXELS, 1.0F)));
     }
 
     @Test
     void aFlatVegetationWithCollisionIsNoGroundCover() {
-        assertFalse(groundCover(Blocks.LILY_PAD, plane(LITTER_HEIGHT, 1.0F)));
+        assertFalse(isGroundCover(Blocks.LILY_PAD, plane(LITTER_HEIGHT_VOXELS, 1.0F)));
     }
 
     @Test
     void aThinBoxIsNoGroundCover() {
-        assertFalse(groundCover(Blocks.MOSS_CARPET, box(0.0F, 1.0F, PIXEL)));
-        assertFalse(groundCover(Blocks.SNOW, box(0.0F, 1.0F, 2.0F * PIXEL)));
-        assertFalse(groundCover(Blocks.STONE_PRESSURE_PLATE, box(PIXEL, 1.0F - PIXEL, PIXEL)));
-        assertFalse(groundCover(Blocks.PINK_PETALS, box(0.0F, 1.0F, PIXEL)));
+        assertFalse(isGroundCover(Blocks.MOSS_CARPET, box(0.0F, 1.0F, PIXEL)));
+        assertFalse(isGroundCover(Blocks.SNOW, box(0.0F, 1.0F, 2.0F * PIXEL)));
+        assertFalse(isGroundCover(Blocks.STONE_PRESSURE_PLATE, box(PIXEL, 1.0F - PIXEL, PIXEL)));
+        assertFalse(isGroundCover(Blocks.PINK_PETALS, box(0.0F, 1.0F, PIXEL)));
     }
 
     @Test
     void aCrossIsNoGroundCover() {
-        assertFalse(groundCover(Blocks.SHORT_GRASS, List.of(stem(0.0F, 0.0F, 1.0F, 1.0F))));
+        assertFalse(isGroundCover(Blocks.SHORT_GRASS, List.of(stem(0.0F, 0.0F, 1.0F, 1.0F))));
     }
 
     @Test
@@ -86,25 +86,25 @@ class ModelBakerTest {
         return Blocks.PINK_PETALS.defaultBlockState().setValue(FlowerBedBlock.AMOUNT, FULL_BED);
     }
 
-    private static boolean groundCover(Block block, List<ModelQuad> quads) {
-        return ModelBaker.groundCover(block.defaultBlockState(), quads);
+    private static boolean isGroundCover(Block block, List<ModelQuad> quads) {
+        return ModelBaker.isGroundCover(block.defaultBlockState(), quads);
     }
 
     private static List<ModelQuad> flowerBed() {
-        List<ModelQuad> quads = new ArrayList<>(plane(PETALS_HEIGHT, HALF));
-        quads.add(stem(HALF * HALF, HALF * HALF, STEM_SIDE, PETALS_HEIGHT));
+        List<ModelQuad> quads = new ArrayList<>(plane(PETALS_HEIGHT_VOXELS, HALF));
+        quads.add(stem(HALF * HALF, HALF * HALF, STEM_SIDE_VOXELS, PETALS_HEIGHT_VOXELS));
         return quads;
     }
 
-    private static List<ModelQuad> plane(float y, float side) {
+    private static List<ModelQuad> plane(float y, float sideVoxels) {
         return List.of(
-                quad(Direction.UP, new float[] {0, y, side, side, y, side, side, y, 0, 0, y, 0}),
-                quad(Direction.DOWN, new float[] {0, y, 0, side, y, 0, side, y, side, 0, y, side}));
+                quad(Direction.UP, new float[] {0, y, sideVoxels, sideVoxels, y, sideVoxels, sideVoxels, y, 0, 0, y, 0}),
+                quad(Direction.DOWN, new float[] {0, y, 0, sideVoxels, y, 0, sideVoxels, y, sideVoxels, 0, y, sideVoxels}));
     }
 
-    private static ModelQuad stem(float x, float z, float side, float top) {
+    private static ModelQuad stem(float x, float z, float sideVoxels, float top) {
         return quad(Direction.NORTH, new float[] {
-            x, 0, z, x + side, 0, z + side, x + side, top, z + side, x, top, z});
+            x, 0, z, x + sideVoxels, 0, z + sideVoxels, x + sideVoxels, top, z + sideVoxels, x, top, z});
     }
 
     private static List<ModelQuad> box(float from, float to, float top) {

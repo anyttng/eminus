@@ -20,7 +20,7 @@ final class LegacyRecords {
             plain.putLong(entry);
         }
 
-        plain.asShortBuffer().put(cell.indices());
+        plain.asShortBuffer().put(cell.getIndices());
         byte[] plainBytes = plain.array();
 
         ZstdCompressor compressor = new ZstdCompressor();

@@ -7,10 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class CompositeFogTest {
-    private static final boolean FOG = true;
-    private static final boolean NO_FOG = false;
-    private static final boolean FADE = true;
-    private static final boolean NO_FADE = false;
+    private static final boolean HAS_FOG = true;
+    private static final boolean HAS_FADE = true;
     private static final float OVERWORLD_FOG_START = 0.0F;
     private static final float OVERWORLD_FOG_END = 1024.0F;
     private static final float NETHER_FOG_START = 10.0F;
@@ -31,10 +29,10 @@ class CompositeFogTest {
 
     @Test
     void fogReachesFullAtTheFarRenderDistanceAndTheGameValueAtTheReach() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
                 REACH_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
-        assertEquals(FAR_BLOCKS, fog.fogEnd());
+        assertEquals(FAR_BLOCKS, fog.fogEndBlocks());
         assertEquals(REACH_12_CHUNKS / OVERWORLD_FOG_END, fog.valueAt(REACH_12_CHUNKS), TOLERANCE);
         assertEquals(REACH_12_CHUNKS / OVERWORLD_FOG_END, fog.valueAt(Math.nextUp(REACH_12_CHUNKS)), TOLERANCE);
         assertEquals(1.0F, fog.valueAt(FAR_BLOCKS), TOLERANCE);
@@ -42,7 +40,7 @@ class CompositeFogTest {
 
     @Test
     void everyDistanceTheNearFieldCanDrawTakesTheGameFog() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
                 REACH_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
         assertEquals(NEAR_12_CHUNKS / OVERWORLD_FOG_END, fog.valueAt(NEAR_12_CHUNKS), TOLERANCE);
@@ -51,7 +49,7 @@ class CompositeFogTest {
 
     @Test
     void pastTheReachTheFogClimbsMoreSlowlyThanTheGames() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, NEAR_12_CHUNKS,
                 REACH_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
         float atReach = REACH_12_CHUNKS / OVERWORLD_FOG_END;
@@ -62,108 +60,108 @@ class CompositeFogTest {
 
     @Test
     void aGameFogStartAboveZeroKeepsItsValueAtTheNearEdge() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, NETHER_FOG_START, NETHER_FOG_END,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, NETHER_FOG_START, NETHER_FOG_END,
                 NEAR_2_CHUNKS, NEAR_2_CHUNKS, HORIZONTAL_REACH_2_CHUNKS, FAR_CELLS);
 
         float atNear = (NEAR_2_CHUNKS - NETHER_FOG_START) / (NETHER_FOG_END - NETHER_FOG_START);
         assertEquals(atNear, fog.valueAt(NEAR_2_CHUNKS), TOLERANCE);
-        assertEquals(FAR_BLOCKS, fog.fogEnd());
-        assertFalse(fog.skip());
+        assertEquals(FAR_BLOCKS, fog.fogEndBlocks());
+        assertFalse(fog.shouldSkip());
     }
 
     @Test
     void theOuterBandFadesWithTheFogOn() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
-        assertEquals(FAR_BLOCKS - CompositeFog.FADE_BAND_BLOCKS, fog.fadeStart());
-        assertEquals(FAR_BLOCKS, fog.fadeEnd());
+        assertEquals(FAR_BLOCKS - CompositeFog.FADE_BAND_BLOCKS, fog.fadeStartBlocks());
+        assertEquals(FAR_BLOCKS, fog.fadeEndBlocks());
     }
 
     @Test
     void theFogOffLeavesTheFogOutAndTheOuterBandFading() {
-        CompositeFog fog = CompositeFog.of(NO_FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog fog = CompositeFog.of(!HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
-        assertEquals(CompositeFog.NONE, fog.fogStart());
-        assertEquals(CompositeFog.NONE, fog.fogEnd());
-        assertEquals(FAR_BLOCKS - CompositeFog.FADE_BAND_BLOCKS, fog.fadeStart());
-        assertEquals(FAR_BLOCKS, fog.fadeEnd());
+        assertEquals(CompositeFog.NONE, fog.fogStartBlocks());
+        assertEquals(CompositeFog.NONE, fog.fogEndBlocks());
+        assertEquals(FAR_BLOCKS - CompositeFog.FADE_BAND_BLOCKS, fog.fadeStartBlocks());
+        assertEquals(FAR_BLOCKS, fog.fadeEndBlocks());
     }
 
     @Test
     void theFadeOffLeavesTheOuterBandOutAndTheFogOn() {
-        CompositeFog fog = CompositeFog.of(FOG, NO_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, !HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
-        assertEquals(CompositeFog.NONE, fog.fadeStart());
-        assertEquals(CompositeFog.NONE, fog.fadeEnd());
-        assertEquals(FAR_BLOCKS, fog.fogEnd());
+        assertEquals(CompositeFog.NONE, fog.fadeStartBlocks());
+        assertEquals(CompositeFog.NONE, fog.fadeEndBlocks());
+        assertEquals(FAR_BLOCKS, fog.fogEndBlocks());
     }
 
     @Test
     void bothOffLeaveEverythingOutAndStillSkipUnderANearFogEnd() {
-        CompositeFog open = CompositeFog.of(NO_FOG, NO_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog open = CompositeFog.of(!HAS_FOG, !HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
-        CompositeFog nether = CompositeFog.of(NO_FOG, NO_FADE, NETHER_FOG_START, NETHER_FOG_END,
+        CompositeFog nether = CompositeFog.of(!HAS_FOG, !HAS_FADE, NETHER_FOG_START, NETHER_FOG_END,
                 NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS);
 
-        assertEquals(CompositeFog.NONE, open.fogStart());
-        assertEquals(CompositeFog.NONE, open.fogEnd());
-        assertEquals(CompositeFog.NONE, open.fadeStart());
-        assertEquals(CompositeFog.NONE, open.fadeEnd());
-        assertFalse(open.skip());
-        assertTrue(nether.skip());
+        assertEquals(CompositeFog.NONE, open.fogStartBlocks());
+        assertEquals(CompositeFog.NONE, open.fogEndBlocks());
+        assertEquals(CompositeFog.NONE, open.fadeStartBlocks());
+        assertEquals(CompositeFog.NONE, open.fadeEndBlocks());
+        assertFalse(open.shouldSkip());
+        assertTrue(nether.shouldSkip());
     }
 
     @Test
     void aFogEndAtOrNearerThanTheRenderDistanceSkipsWhateverTheFogSetting() {
-        assertTrue(CompositeFog.of(FOG, FADE, NETHER_FOG_START, NETHER_FOG_END,
-                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).skip());
-        assertTrue(CompositeFog.of(FOG, FADE, NETHER_FOG_START,
-                NEAR_12_CHUNKS, NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).skip());
-        assertTrue(CompositeFog.of(NO_FOG, FADE, NETHER_FOG_START, NETHER_FOG_END,
-                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).skip());
+        assertTrue(CompositeFog.of(HAS_FOG, HAS_FADE, NETHER_FOG_START, NETHER_FOG_END,
+                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).shouldSkip());
+        assertTrue(CompositeFog.of(HAS_FOG, HAS_FADE, NETHER_FOG_START,
+                NEAR_12_CHUNKS, NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).shouldSkip());
+        assertTrue(CompositeFog.of(!HAS_FOG, HAS_FADE, NETHER_FOG_START, NETHER_FOG_END,
+                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).shouldSkip());
     }
 
     @Test
     void aFogEndBeyondTheRenderDistanceDoesNotSkip() {
-        assertFalse(CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
-                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).skip());
-        assertFalse(CompositeFog.of(NO_FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
-                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).skip());
+        assertFalse(CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).shouldSkip());
+        assertFalse(CompositeFog.of(!HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+                NEAR_12_CHUNKS, NEAR_12_CHUNKS, HORIZONTAL_REACH_12_CHUNKS, FAR_CELLS).shouldSkip());
     }
 
     @Test
     void aFarDistanceInsideTheNearFieldKeepsTheGameFog() {
-        CompositeFog fog = CompositeFog.of(FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, 1024.0F, 1024.0F, 1024.0F,
+        CompositeFog fog = CompositeFog.of(HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END, 1024.0F, 1024.0F, 1024.0F,
                 1);
 
-        assertEquals(OVERWORLD_FOG_START, fog.fogStart());
-        assertEquals(OVERWORLD_FOG_END, fog.fogEnd());
+        assertEquals(OVERWORLD_FOG_START, fog.fogStartBlocks());
+        assertEquals(OVERWORLD_FOG_END, fog.fogEndBlocks());
     }
 
     @Test
     void oneCellOfFarDistanceFadesFromTheNearReach() {
-        CompositeFog fog = CompositeFog.of(NO_FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog fog = CompositeFog.of(!HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_16_CHUNKS, NEAR_16_CHUNKS, HORIZONTAL_REACH_16_CHUNKS, 1);
 
-        assertEquals(HORIZONTAL_REACH_16_CHUNKS, fog.fadeStart());
-        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeEnd());
+        assertEquals(HORIZONTAL_REACH_16_CHUNKS, fog.fadeStartBlocks());
+        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeEndBlocks());
     }
 
     @Test
     void aNearReachPastTheFarDistanceEndsTheFadeInAHardLine() {
-        CompositeFog fog = CompositeFog.of(NO_FOG, FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
+        CompositeFog fog = CompositeFog.of(!HAS_FOG, HAS_FADE, OVERWORLD_FOG_START, OVERWORLD_FOG_END,
                 NEAR_32_CHUNKS, NEAR_32_CHUNKS, HORIZONTAL_REACH_32_CHUNKS, 1);
 
-        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeStart());
-        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeEnd());
+        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeStartBlocks());
+        assertEquals(CompositeFog.FADE_BAND_BLOCKS, fog.fadeEndBlocks());
     }
 
     @Test
     void theSkipPredicateAnswersForTheFogEnd() {
-        assertTrue(CompositeFog.skipped(NETHER_FOG_END, NEAR_12_CHUNKS));
-        assertFalse(CompositeFog.skipped(OVERWORLD_FOG_END, NEAR_12_CHUNKS));
+        assertTrue(CompositeFog.isSkipped(NETHER_FOG_END, NEAR_12_CHUNKS));
+        assertFalse(CompositeFog.isSkipped(OVERWORLD_FOG_END, NEAR_12_CHUNKS));
     }
 }

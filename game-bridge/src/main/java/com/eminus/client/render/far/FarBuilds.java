@@ -16,23 +16,23 @@ final class FarBuilds implements TreeBuilds {
     }
 
     @Override
-    public void build(long key, @Nullable CellHandle handle, int references, long request, float priority,
-            boolean fills) {
-        meshes.get().request(key, handle, references, request, priority, fills);
+    public void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
+            boolean isFirstMesh) {
+        meshes.get().request(key, handle, referenceCount, request, priority, isFirstMesh);
     }
 
     @Override
-    public void release(CellHandle handle, int references) {
-        meshes.get().release(handle, references);
+    public void release(CellHandle handle, int referenceCount) {
+        meshes.get().release(handle, referenceCount);
     }
 
     @Override
-    public int backlog() {
-        return meshes.get().backlog();
+    public int getBacklog() {
+        return meshes.get().getBacklog();
     }
 
     @Override
-    public void urgent(boolean urgent) {
-        meshes.get().urgent(urgent);
+    public void urgent(boolean isUrgent) {
+        meshes.get().urgent(isUrgent);
     }
 }

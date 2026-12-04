@@ -16,9 +16,9 @@ public final class VanillaMipBlend {
             Method blend = MipmapGenerator.class.getDeclaredMethod(GAME_BLEND,
                     int.class, int.class, int.class, int.class, boolean.class);
             blend.setAccessible(true);
-            return (first, second, third, fourth, cutout) -> {
+            return (first, second, third, fourth, isCutout) -> {
                 try {
-                    return (int) blend.invoke(null, first, second, third, fourth, cutout);
+                    return (int) blend.invoke(null, first, second, third, fourth, isCutout);
                 } catch (ReflectiveOperationException unreachable) {
                     throw new IllegalStateException(unreachable);
                 }

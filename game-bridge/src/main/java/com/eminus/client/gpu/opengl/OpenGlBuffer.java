@@ -13,21 +13,21 @@ class OpenGlBuffer implements Buffer {
     static final int UNBOUND = 0;
 
     private final OpenGlName name;
-    private final long size;
+    private final long sizeBytes;
 
-    OpenGlBuffer(OpenGlName name, long size) {
+    OpenGlBuffer(OpenGlName name, long sizeBytes) {
         this.name = name;
-        this.size = size;
+        this.sizeBytes = sizeBytes;
     }
 
-    static OpenGlBuffer create(OpenGlObjects objects, boolean immutableStorage, String label, long bytes) {
-        return create(objects, label, bytes, immutableStorage
+    static OpenGlBuffer create(OpenGlObjects objects, boolean isImmutableStorage, String label, long bytes) {
+        return create(objects, label, bytes, isImmutableStorage
                 ? () -> ARBBufferStorage.glBufferStorage(TARGET, bytes, ARBBufferStorage.GL_DYNAMIC_STORAGE_BIT)
                 : () -> GL15C.glBufferData(TARGET, bytes, GL15C.GL_DYNAMIC_DRAW));
     }
 
-    static OpenGlBuffer create(OpenGlObjects objects, boolean immutableStorage, String label, ByteBuffer data) {
-        return create(objects, label, data.remaining(), immutableStorage
+    static OpenGlBuffer create(OpenGlObjects objects, boolean isImmutableStorage, String label, ByteBuffer data) {
+        return create(objects, label, data.remaining(), isImmutableStorage
                 ? () -> ARBBufferStorage.glBufferStorage(TARGET, data, ARBBufferStorage.GL_DYNAMIC_STORAGE_BIT)
                 : () -> GL15C.glBufferData(TARGET, data, GL15C.GL_DYNAMIC_DRAW));
     }
@@ -50,19 +50,19 @@ class OpenGlBuffer implements Buffer {
         });
     }
 
-    int handle() {
-        return name.id();
+    int getHandle() {
+        return name.getId();
     }
 
     void write(long offset, ByteBuffer data) {
-        GL15C.glBindBuffer(TARGET, name.id());
+        GL15C.glBindBuffer(TARGET, name.getId());
         GL15C.glBufferSubData(TARGET, offset, data);
         GL15C.glBindBuffer(TARGET, UNBOUND);
     }
 
     @Override
-    public long size() {
-        return size;
+    public long getSizeBytes() {
+        return sizeBytes;
     }
 
     @Override

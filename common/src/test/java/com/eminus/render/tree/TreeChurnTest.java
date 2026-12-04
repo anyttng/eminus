@@ -61,11 +61,11 @@ class TreeChurnTest {
 
     private TreeNode meshedChild(int octant) {
         TreeNode child = nodes.child(root, octant);
-        child.meshed(TestMeshes.summary(child.key(), OccupancyMask.EMPTY));
+        child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
         return child;
     }
 
     private Map<String, Long> reading() {
-        return churn.reading(nodes.size(), nodes.capacity(), new TreeHorizon());
+        return churn.reading(nodes.getSize(), nodes.getCapacity(), new TreeHorizon());
     }
 }

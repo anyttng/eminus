@@ -16,7 +16,7 @@ import com.mojang.blaze3d.systems.RenderPassDescriptor;
 import com.mojang.blaze3d.PrimitiveTopology;
 
 final class GamePass implements Pass {
-    private static final int INSTANCES = 1;
+    private static final int INSTANCE_COUNT = 1;
     private static final int FIRST_VERTEX = 0;
     private static final int FIRST_INSTANCE = 0;
 
@@ -29,11 +29,11 @@ final class GamePass implements Pass {
     static GamePass open(PassSpec spec) {
         GameTexture color = (GameTexture) spec.color();
         RenderPassDescriptor descriptor = RenderPassDescriptor.create(spec::label)
-                .withColorAttachment(color.view(), Optional.ofNullable(spec.clearColor()));
+                .withColorAttachment(color.getView(), Optional.ofNullable(spec.clearColor()));
         if (spec.depth() != null) {
-            descriptor.withDepthAttachment(((GameTexture) spec.depth()).view(), spec.clearDepth());
+            descriptor.withDepthAttachment(((GameTexture) spec.depth()).getView(), spec.clearDepth());
         }
-        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, color.width(), color.height()));
+        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels()));
 
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor));
     }
@@ -55,18 +55,18 @@ final class GamePass implements Pass {
 
     @Override
     public void bind(String name, Texture texture, Sampler sampler) {
-        pass.bindTexture(name, ((GameTexture) texture).view(), GameTypes.sampler(sampler));
+        pass.bindTexture(name, ((GameTexture) texture).getView(), GameTypes.sampler(sampler));
     }
 
     @Override
-    public void quadIndices(int maxIndices) {
+    public void quadIndices(int maxIndexCount) {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        pass.setIndexBuffer(indices.getBuffer(maxIndices), indices.type());
+        pass.setIndexBuffer(indices.getBuffer(maxIndexCount), indices.type());
     }
 
     @Override
-    public void draw(int vertices) {
-        pass.draw(vertices, INSTANCES, FIRST_VERTEX, FIRST_INSTANCE);
+    public void draw(int vertexCount) {
+        pass.draw(vertexCount, INSTANCE_COUNT, FIRST_VERTEX, FIRST_INSTANCE);
     }
 
     @Override

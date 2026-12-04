@@ -24,9 +24,9 @@ class ObjWriterTest {
     private static final int WATER = 2;
     private static final int COARSE_LEVEL = 2;
     private static final int FINEST_LEVEL = 0;
-    private static final int LOW_GAP = 1;
-    private static final int HIGH_GAP = 2;
-    private static final int GAPS = HIGH_GAP << VoxelEntry.HIGH_GAP_SHIFT | LOW_GAP << VoxelEntry.LOW_GAP_SHIFT;
+    private static final int LOW_GAP_BLOCKS = 1;
+    private static final int HIGH_GAP_BLOCKS = 2;
+    private static final int GAPS = HIGH_GAP_BLOCKS << VoxelEntry.HIGH_GAP_SHIFT | LOW_GAP_BLOCKS << VoxelEntry.LOW_GAP_SHIFT;
     private static final int NORTH_WEST = 204;
     private static final int NORTH_EAST = 102;
     private static final int SOUTH_WEST = 51;
@@ -66,8 +66,8 @@ class ObjWriterTest {
         List<float[]> corners = written(FINEST_LEVEL, Direction.UP, WATER, CORNERS, 4, 6, 8);
 
         assertCorners(corners, new float[][] {
-            {4, 6 + height(NORTH_WEST), 8}, {5, 6 + height(NORTH_EAST), 8}, {5, 6 + height(SOUTH_EAST), 9},
-            {4, 6 + height(SOUTH_WEST), 9}});
+            {4, 6 + heightVoxels(NORTH_WEST), 8}, {5, 6 + heightVoxels(NORTH_EAST), 8}, {5, 6 + heightVoxels(SOUTH_EAST), 9},
+            {4, 6 + heightVoxels(SOUTH_WEST), 9}});
     }
 
     @Test
@@ -75,7 +75,7 @@ class ObjWriterTest {
         List<float[]> corners = written(FINEST_LEVEL, Direction.NORTH, WATER, CORNERS, 4, 6, 8);
 
         assertCorners(corners, new float[][] {
-            {4, 6, 8}, {5, 6, 8}, {5, 6 + height(NORTH_EAST), 8}, {4, 6 + height(NORTH_WEST), 8}});
+            {4, 6, 8}, {5, 6, 8}, {5, 6 + heightVoxels(NORTH_EAST), 8}, {4, 6 + heightVoxels(NORTH_WEST), 8}});
     }
 
     private List<float[]> written(int level, Direction face, int modelId, int placement, int x, int y, int z)
@@ -101,7 +101,7 @@ class ObjWriterTest {
         return corners;
     }
 
-    private static float height(int steps) {
+    private static float heightVoxels(int steps) {
         return steps / (float) FluidCorners.STEPS;
     }
 

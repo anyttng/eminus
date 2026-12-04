@@ -9,26 +9,26 @@ import com.eminus.cell.VoxelEntry;
 import net.minecraft.core.Direction;
 
 public final class RowMasks {
-    public static final int ROWS = DetailLevel.VOXELS_PER_SIDE * DetailLevel.VOXELS_PER_SIDE;
+    public static final int ROW_COUNT = DetailLevel.VOXELS_PER_SIDE * DetailLevel.VOXELS_PER_SIDE;
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int FIRST_VOXEL_BIT = 1;
 
-    private final long[] opaque = new long[ROWS];
-    private final long[] nonAir = new long[ROWS];
-    private final long[] positive = new long[ROWS];
-    private final long[] negative = new long[ROWS];
+    private final long[] opaque = new long[ROW_COUNT];
+    private final long[] nonAir = new long[ROW_COUNT];
+    private final long[] positive = new long[ROW_COUNT];
+    private final long[] negative = new long[ROW_COUNT];
 
     public void build(CellVoxels voxels, StateOpacity opacity, MeshModels models, int voxelBlocks,
             Direction.Axis axis) {
-        for (int row = 0; row < ROWS; row++) {
-            int v = row / SIDE;
-            int u = row % SIDE;
+        for (int row = 0; row < ROW_COUNT; row++) {
+            int v = row / SIDE_VOXELS;
+            int u = row % SIDE_VOXELS;
             long occupiedBits = 0L;
             long opaqueBits = 0L;
             long coverBits = 0L;
 
-            for (int at = -1; at <= SIDE; at++) {
+            for (int at = -1; at <= SIDE_VOXELS; at++) {
                 long entry = entryAt(voxels, axis, u, v, at);
                 if (VoxelEntry.isAir(entry)) {
                     continue;
@@ -38,16 +38,16 @@ public final class RowMasks {
                 occupiedBits |= bit;
                 int state = VoxelEntry.state(entry);
                 if (VoxelEntry.gaps(entry) != VoxelEntry.NO_GAPS
-                        || models.layerBlocks(state) != StateLayers.NOT_LAYERED) {
+                        || models.getLayerBlocks(state) != StateLayers.NOT_LAYERED) {
                     continue;
                 }
 
-                if (opacity.opacity(state) >= StateTable.FULL_OPACITY) {
+                if (opacity.getOpacity(state) >= StateTable.FULL_OPACITY) {
                     opaqueBits |= bit;
                     continue;
                 }
 
-                if (!opacity.coversGround(entry, voxelBlocks)) {
+                if (!opacity.isCoveringGround(entry, voxelBlocks)) {
                     continue;
                 }
 
@@ -65,24 +65,24 @@ public final class RowMasks {
         }
     }
 
-    public boolean occupied(int row, int voxel) {
+    public boolean isOccupied(int row, int voxel) {
         return isSet(nonAir[row], voxel);
     }
 
-    public boolean opaque(int row, int voxel) {
+    public boolean isOpaque(int row, int voxel) {
         return isSet(opaque[row], voxel);
     }
 
-    public boolean facesPositive(int row, int voxel) {
+    public boolean isFacingPositive(int row, int voxel) {
         return isSet(positive[row], voxel);
     }
 
-    public boolean facesNegative(int row, int voxel) {
+    public boolean isFacingNegative(int row, int voxel) {
         return isSet(negative[row], voxel);
     }
 
     private static long entryAt(CellVoxels voxels, Direction.Axis axis, int u, int v, int at) {
-        return voxels.entry(PlaneAxes.x(axis, u, v, at), PlaneAxes.y(axis, u, v, at), PlaneAxes.z(axis, u, v, at));
+        return voxels.getEntry(PlaneAxes.x(axis, u, v, at), PlaneAxes.y(axis, u, v, at), PlaneAxes.z(axis, u, v, at));
     }
 
     private static boolean isSet(long mask, int voxel) {

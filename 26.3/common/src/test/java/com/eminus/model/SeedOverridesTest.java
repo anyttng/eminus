@@ -23,19 +23,19 @@ class SeedOverridesTest {
 
     @Test
     void aDoorsTopABedsFootAndATallPlantsTopSeedTheirOwnWay() {
-        assertTrue(SeedOverrides.overridden(
+        assertTrue(SeedOverrides.isOverridden(
                 Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)));
-        assertTrue(SeedOverrides.overridden(
+        assertTrue(SeedOverrides.isOverridden(
                 Blocks.STRAW_BED.defaultBlockState().setValue(BlockStateProperties.BED_PART, BedPart.FOOT)));
-        assertTrue(SeedOverrides.overridden(
+        assertTrue(SeedOverrides.isOverridden(
                 Blocks.TALL_GRASS.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER)));
     }
 
     @Test
     void aDoorsBottomStoneAndAFlowerSeedFromTheirPosition() {
-        assertFalse(SeedOverrides.overridden(
+        assertFalse(SeedOverrides.isOverridden(
                 Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER)));
-        assertFalse(SeedOverrides.overridden(Blocks.STONE.defaultBlockState()));
-        assertFalse(SeedOverrides.overridden(Blocks.POPPY.defaultBlockState()));
+        assertFalse(SeedOverrides.isOverridden(Blocks.STONE.defaultBlockState()));
+        assertFalse(SeedOverrides.isOverridden(Blocks.POPPY.defaultBlockState()));
     }
 }

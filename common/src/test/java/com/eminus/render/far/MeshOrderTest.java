@@ -16,7 +16,7 @@ class MeshOrderTest {
     private static final int ONE_QUAD = 1;
     private static final int NO_QUADS = 0;
     private static final int NO_OCCUPANCY = 0;
-    private static final boolean NO_MISSING_COLUMNS = false;
+    private static final boolean HAS_MISSING_COLUMNS = true;
     private static final double CAMERA_X = 16.0;
     private static final double CAMERA_Y = 16.0;
     private static final double CAMERA_Z = 16.0;
@@ -32,8 +32,8 @@ class MeshOrderTest {
     void nearCellsAreOrderedBeforeFarOnes() {
         update(list(middle, far, near));
 
-        assertEquals(List.of(near, middle, far), order.meshes());
-        assertEquals(1, order.takeSorts());
+        assertEquals(List.of(near, middle, far), order.getMeshes());
+        assertEquals(1, order.takeSortCount());
     }
 
     @Test
@@ -42,7 +42,7 @@ class MeshOrderTest {
 
         update(list(far, opaque, near));
 
-        assertEquals(List.of(near, opaque, far), order.meshes());
+        assertEquals(List.of(near, opaque, far), order.getMeshes());
     }
 
     @Test
@@ -51,7 +51,7 @@ class MeshOrderTest {
 
         update(list(near, opaque, far));
 
-        assertEquals(List.of(far, near), order.translucent());
+        assertEquals(List.of(far, near), order.getTranslucent());
     }
 
     @Test
@@ -60,7 +60,7 @@ class MeshOrderTest {
 
         update(list(coarse, far));
 
-        assertEquals(List.of(far, coarse), order.meshes());
+        assertEquals(List.of(far, coarse), order.getMeshes());
     }
 
     @Test
@@ -68,10 +68,10 @@ class MeshOrderTest {
         RenderList walked = list(near, far);
 
         update(walked);
-        assertEquals(1, order.takeSorts());
+        assertEquals(1, order.takeSortCount());
 
         update(walked);
-        assertEquals(0, order.takeSorts());
+        assertEquals(0, order.takeSortCount());
     }
 
     @Test
@@ -79,11 +79,11 @@ class MeshOrderTest {
         RenderList walked = list(near, far);
 
         update(walked);
-        order.takeSorts();
+        order.takeSortCount();
 
         order.update(walked, frame, NEXT_CELL_X, CAMERA_Y, CAMERA_Z);
 
-        assertEquals(1, order.takeSorts());
+        assertEquals(1, order.takeSortCount());
     }
 
     @Test
@@ -91,44 +91,44 @@ class MeshOrderTest {
         RenderList walked = list(near, far);
 
         update(walked);
-        order.takeSorts();
+        order.takeSortCount();
 
         order.update(walked, frame, CAMERA_X + 1.0, CAMERA_Y, CAMERA_Z);
 
-        assertEquals(0, order.takeSorts());
+        assertEquals(0, order.takeSortCount());
     }
 
     @Test
     void aRenderListWithNewMembersResorts() {
         update(list(near, far));
-        order.takeSorts();
+        order.takeSortCount();
 
         update(list(near, far, middle));
 
-        assertEquals(1, order.takeSorts());
-        assertEquals(List.of(near, middle, far), order.meshes());
+        assertEquals(1, order.takeSortCount());
+        assertEquals(List.of(near, middle, far), order.getMeshes());
     }
 
     @Test
     void aNewRenderListOverTheSameMembersDoesNotResort() {
         update(list(near, far));
-        order.takeSorts();
+        order.takeSortCount();
 
         update(list(near, far));
 
-        assertEquals(0, order.takeSorts());
+        assertEquals(0, order.takeSortCount());
     }
 
     @Test
     void aRenderListEmptiedOfItsMembersOrdersNothing() {
         update(list(near, far));
-        order.takeSorts();
+        order.takeSortCount();
 
         update(list());
 
-        assertEquals(1, order.takeSorts());
-        assertEquals(List.of(), order.meshes());
-        assertEquals(List.of(), order.translucent());
+        assertEquals(1, order.takeSortCount());
+        assertEquals(List.of(), order.getMeshes());
+        assertEquals(List.of(), order.getTranslucent());
     }
 
     private void update(RenderList walked) {
@@ -140,10 +140,10 @@ class MeshOrderTest {
     }
 
     private static MeshSummary translucent(long key) {
-        return new MeshSummary(key, NO_OCCUPANCY, ONE_QUAD, ONE_QUAD, NO_MISSING_COLUMNS);
+        return new MeshSummary(key, NO_OCCUPANCY, ONE_QUAD, ONE_QUAD, !HAS_MISSING_COLUMNS);
     }
 
     private static MeshSummary opaque(long key) {
-        return new MeshSummary(key, NO_OCCUPANCY, ONE_QUAD, NO_QUADS, NO_MISSING_COLUMNS);
+        return new MeshSummary(key, NO_OCCUPANCY, ONE_QUAD, NO_QUADS, !HAS_MISSING_COLUMNS);
     }
 }

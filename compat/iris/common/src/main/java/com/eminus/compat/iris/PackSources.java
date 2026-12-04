@@ -22,7 +22,7 @@ public final class PackSources {
     public static String header(String preprocessed) {
         StringBuilder header = new StringBuilder();
         for (String line : preprocessed.split(LINE, -1)) {
-            if (!directive(line)) {
+            if (!isDirective(line)) {
                 header.append(line).append(LINE);
             }
         }
@@ -54,7 +54,7 @@ public final class PackSources {
         int insertAt = -1;
         for (int index = 0; index < lines.length; index++) {
             String line = lines[index].strip();
-            if (directive(line)) {
+            if (isDirective(line)) {
                 insertAt = index + 1;
             } else if (!line.isEmpty()) {
                 break;
@@ -100,7 +100,7 @@ public final class PackSources {
         return packSource.substring(0, start) + RENAMED_SIGNATURE + packSource.substring(end);
     }
 
-    private static boolean directive(String line) {
+    private static boolean isDirective(String line) {
         String stripped = line.strip();
         return stripped.startsWith(VERSION) || stripped.startsWith(EXTENSION);
     }

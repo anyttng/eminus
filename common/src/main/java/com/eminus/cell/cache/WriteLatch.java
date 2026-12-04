@@ -12,7 +12,7 @@ public final class WriteLatch {
     public interface Report {
         void firstFailure(long key, StoreException failure);
 
-        void latched(int failures);
+        void latched(int failureCount);
 
         void dropping(int cap);
 
@@ -24,77 +24,77 @@ public final class WriteLatch {
     private final LongSupplier clock;
     private final Report report;
 
-    private volatile boolean latched;
-    private int failures;
-    private long probeAt;
+    private volatile boolean isLatched;
+    private int failureCount;
+    private long probeAtMillis;
     private int dropped;
-    private boolean everDropped;
-    private boolean recovered;
+    private boolean hasEverDropped;
+    private boolean isRecovered;
 
     WriteLatch(LongSupplier clock, Report report) {
         this.clock = clock;
         this.report = report;
     }
 
-    boolean latched() {
-        return latched;
+    boolean isLatched() {
+        return isLatched;
     }
 
-    synchronized boolean claimWrite() {
-        if (!latched) {
+    synchronized boolean tryClaimWrite() {
+        if (!isLatched) {
             return true;
         }
 
         long now = clock.getAsLong();
-        if (now < probeAt) {
+        if (now < probeAtMillis) {
             return false;
         }
 
-        probeAt = now + PROBE_MILLIS;
+        probeAtMillis = now + PROBE_MILLIS;
         return true;
     }
 
     synchronized void succeeded() {
-        failures = 0;
-        if (!latched) {
+        failureCount = 0;
+        if (!isLatched) {
             return;
         }
 
-        latched = false;
-        recovered = true;
+        isLatched = false;
+        isRecovered = true;
         report.recovered(dropped);
         dropped = 0;
     }
 
     synchronized void failed(long key, StoreException failure) {
-        if (latched) {
+        if (isLatched) {
             return;
         }
 
-        failures++;
-        if (failures == 1) {
+        failureCount++;
+        if (failureCount == 1) {
             report.firstFailure(key, failure);
         }
 
-        if (failures >= FAILURE_THRESHOLD) {
-            latched = true;
-            probeAt = clock.getAsLong() + PROBE_MILLIS;
-            report.latched(failures);
+        if (failureCount >= FAILURE_THRESHOLD) {
+            isLatched = true;
+            probeAtMillis = clock.getAsLong() + PROBE_MILLIS;
+            report.latched(failureCount);
         }
     }
 
-    synchronized boolean probeDue() {
-        return latched && clock.getAsLong() >= probeAt;
+    synchronized boolean isProbeDue() {
+        return isLatched && clock.getAsLong() >= probeAtMillis;
     }
 
     synchronized void probeNow() {
-        probeAt = clock.getAsLong();
+        probeAtMillis = clock.getAsLong();
     }
 
-    synchronized boolean takeRecovered() {
-        boolean taken = recovered;
-        recovered = false;
-        return taken;
+    synchronized boolean tryTakeRecovered() {
+        boolean isTaken = isRecovered;
+        isRecovered = false;
+        return isTaken;
     }
 
     synchronized void dropped(int count) {
@@ -103,14 +103,14 @@ public final class WriteLatch {
         }
 
         dropped += count;
-        everDropped = true;
+        hasEverDropped = true;
     }
 
-    synchronized boolean flushed() {
-        if (latched) {
+    synchronized boolean tryFinishFlush() {
+        if (isLatched) {
             report.stillFailing(dropped);
         }
 
-        return !everDropped;
+        return !hasEverDropped;
     }
 }

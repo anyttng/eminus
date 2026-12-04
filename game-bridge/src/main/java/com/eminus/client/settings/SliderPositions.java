@@ -13,7 +13,7 @@ public final class SliderPositions {
 
     public static final int LAST_LOD_CHOICE = LOD_CHOICES.length - 1;
 
-    public static LodChoice lodChoice(int position) {
+    public static LodChoice getLodChoice(int position) {
         return LOD_CHOICES[position];
     }
 
@@ -27,7 +27,7 @@ public final class SliderPositions {
         throw new IllegalArgumentException("LOD choice " + choice + " has no slider position");
     }
 
-    public static DetailDistance detailDistance(int position) {
+    public static DetailDistance getDetailDistance(int position) {
         return DETAIL_DISTANCES[LAST_DETAIL_DISTANCE - position];
     }
 

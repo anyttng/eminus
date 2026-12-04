@@ -26,10 +26,10 @@ import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.MemoryStack;
 
 final class GameHandles {
-    static final int GAME_TRACKED_TEXTURE_UNITS = 12;
+    static final int GAME_TRACKED_TEXTURE_UNIT_COUNT = 12;
 
-    private static final boolean DEPTH_REVERSED = false;
-    private static final boolean LIGHTMAP_HALF_TEXEL = false;
+    private static final boolean IS_DEPTH_REVERSED = false;
+    private static final boolean IS_LIGHTMAP_HALF_TEXEL = false;
     private static final Format COLOR_FORMAT = Format.RGBA8_UNORM;
     private static final Format DEPTH_FORMAT = Format.D32_FLOAT;
     private static final Format LIGHTMAP_FORMAT = Format.RGBA8_UNORM;
@@ -58,24 +58,24 @@ final class GameHandles {
 
     @SuppressWarnings("ArrayRecordComponent")
     record Bindings(int drawFramebuffer, int readFramebuffer, int program, int vertexArray, int[] viewport,
-            boolean scissor, int[] scissorBox, PipelineState pipeline) {
+            boolean isScissorEnabled, int[] scissorBox, PipelineState pipeline) {
     }
 
-    record PipelineState(boolean cull, boolean blend, int sourceRgb, int destinationRgb, int sourceAlpha,
-            int destinationAlpha, int equationRgb, int equationAlpha, boolean depthTest, int depthFunction,
-            boolean depthMask, int colorMask, boolean polygonOffset, int polygonMode, int activeTexture) {
+    record PipelineState(boolean isCullEnabled, boolean isBlendEnabled, int sourceRgb, int destinationRgb, int sourceAlpha,
+            int destinationAlpha, int equationRgb, int equationAlpha, boolean isDepthTestEnabled, int depthFunction,
+            boolean isDepthWriting, int colorMask, boolean isPolygonOffsetEnabled, int polygonMode, int activeTexture) {
     }
 
     private record Allocation(RenderTarget target, int generation) {
     }
 
     static Handle mainColor() {
-        RenderTarget target = target();
+        RenderTarget target = getTarget();
         return new Handle(allocation(target), target.getColorTextureId(), COLOR_FORMAT);
     }
 
     static Handle mainDepth() {
-        RenderTarget target = target();
+        RenderTarget target = getTarget();
         return new Handle(allocation(target), target.getDepthTextureId(), DEPTH_FORMAT);
     }
 
@@ -85,12 +85,12 @@ final class GameHandles {
         return new Handle(texture, texture.getId(), LIGHTMAP_FORMAT);
     }
 
-    static boolean depthReversed() {
-        return DEPTH_REVERSED;
+    static boolean isDepthReversed() {
+        return IS_DEPTH_REVERSED;
     }
 
-    static boolean lightmapHalfTexel() {
-        return LIGHTMAP_HALF_TEXEL;
+    static boolean isLightmapHalfTexel() {
+        return IS_LIGHTMAP_HALF_TEXEL;
     }
 
     static Optional<String> resource(Location file) throws IOException {
@@ -108,12 +108,12 @@ final class GameHandles {
         return new IllegalStateException(message);
     }
 
-    private static RenderTarget target() {
+    private static RenderTarget getTarget() {
         return Minecraft.getInstance().getMainRenderTarget();
     }
 
     private static Allocation allocation(RenderTarget target) {
-        return new Allocation(target, ((RenderTargetGeneration) target).eminus$generation());
+        return new Allocation(target, ((RenderTargetGeneration) target).eminus$getGeneration());
     }
 
     static Bindings bindings() {
@@ -151,12 +151,12 @@ final class GameHandles {
     }
 
     private static void restore(PipelineState state) {
-        if (state.cull()) {
+        if (state.isCullEnabled()) {
             GlStateManager._enableCull();
         } else {
             GlStateManager._disableCull();
         }
-        if (state.blend()) {
+        if (state.isBlendEnabled()) {
             GlStateManager._enableBlend();
         } else {
             GlStateManager._disableBlend();
@@ -164,15 +164,15 @@ final class GameHandles {
         GlStateManager._blendFuncSeparate(state.sourceRgb(), state.destinationRgb(), state.sourceAlpha(),
                 state.destinationAlpha());
         GL20C.glBlendEquationSeparate(state.equationRgb(), state.equationAlpha());
-        if (state.depthTest()) {
+        if (state.isDepthTestEnabled()) {
             GlStateManager._enableDepthTest();
         } else {
             GlStateManager._disableDepthTest();
         }
         GlStateManager._depthFunc(state.depthFunction());
-        GlStateManager._depthMask(state.depthMask());
+        GlStateManager._depthMask(state.isDepthWriting());
         colorMask(state.colorMask());
-        if (state.polygonOffset()) {
+        if (state.isPolygonOffsetEnabled()) {
             GlStateManager._enablePolygonOffset();
         } else {
             GlStateManager._disablePolygonOffset();
@@ -190,7 +190,7 @@ final class GameHandles {
         GlStateManager._viewport(viewport[X], viewport[Y], viewport[WIDTH], viewport[HEIGHT]);
         int[] box = bindings.scissorBox();
         GlStateManager._scissorBox(box[X], box[Y], box[WIDTH], box[HEIGHT]);
-        if (bindings.scissor()) {
+        if (bindings.isScissorEnabled()) {
             GlStateManager._enableScissorTest();
         } else {
             GlStateManager._disableScissorTest();
@@ -253,13 +253,13 @@ final class GameHandles {
         GlStateManager._glDeleteFramebuffers(framebuffer);
     }
 
-    static void viewport(int x, int y, int width, int height) {
-        GlStateManager._viewport(x, y, width, height);
+    static void viewport(int x, int y, int widthPixels, int heightPixels) {
+        GlStateManager._viewport(x, y, widthPixels, heightPixels);
     }
 
-    static void scissor(int x, int y, int width, int height) {
+    static void scissor(int x, int y, int widthPixels, int heightPixels) {
         GlStateManager._enableScissorTest();
-        GlStateManager._scissorBox(x, y, width, height);
+        GlStateManager._scissorBox(x, y, widthPixels, heightPixels);
     }
 
     static void colorMask(int index, int mask) {
@@ -271,10 +271,10 @@ final class GameHandles {
                 (mask & ALPHA_BIT) != 0);
     }
 
-    static void depthTest(int function, boolean writes) {
+    static void depthTest(int function, boolean isWriting) {
         GlStateManager._enableDepthTest();
         GlStateManager._depthFunc(function);
-        GlStateManager._depthMask(writes);
+        GlStateManager._depthMask(isWriting);
     }
 
     static void noDepthTest() {
@@ -282,8 +282,8 @@ final class GameHandles {
         GlStateManager._depthMask(false);
     }
 
-    static void depthMask(boolean writes) {
-        GlStateManager._depthMask(writes);
+    static void depthMask(boolean isWriting) {
+        GlStateManager._depthMask(isWriting);
     }
 
     static void blend(int index, int sourceRgb, int destinationRgb, int sourceAlpha, int destinationAlpha) {

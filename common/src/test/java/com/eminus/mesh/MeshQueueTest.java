@@ -124,10 +124,10 @@ class MeshQueueTest {
         assertNull(queue.poll());
 
         queue.add(MeshTask.fresh(CellKey.pack(0, 0, 0, 0)));
-        assertEquals(1, queue.size());
+        assertEquals(1, queue.getSize());
 
         queue.poll();
-        assertEquals(0, queue.size());
+        assertEquals(0, queue.getSize());
         assertNull(queue.poll());
     }
 
@@ -139,7 +139,7 @@ class MeshQueueTest {
         return queuedAt(key, priority, true, queued);
     }
 
-    private static MeshTask queuedAt(long key, float priority, boolean fills, long queued) {
-        return new MeshTask(key, false, null, 0, MeshTask.NO_REQUEST, priority, fills, queued);
+    private static MeshTask queuedAt(long key, float priority, boolean isFirstMesh, long queued) {
+        return new MeshTask(key, false, null, 0, MeshTask.NO_REQUEST, priority, isFirstMesh, queued);
     }
 }

@@ -20,6 +20,6 @@ public class RenderRegionManagerMixin {
     @ModifyArg(method = UPLOAD_REGION_RESULTS, at = @At(value = "INVOKE", target = WRITE_MESH_TIMES),
             index = BUILT_TIME_ARG)
     private int eminus$cancelSectionFade(int relativeBuiltTime) {
-        return NearFieldOverride.applied() ? NO_FADE : relativeBuiltTime;
+        return NearFieldOverride.isApplied() ? NO_FADE : relativeBuiltTime;
     }
 }

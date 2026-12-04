@@ -14,9 +14,9 @@ final class WriteFailureLog implements WriteLatch.Report {
     }
 
     @Override
-    public void latched(int failures) {
+    public void latched(int failureCount) {
         Eminus.LOGGER.warn("{} cell writes in a row failed; saving is paused and one write is tried every {} seconds.",
-                failures, TimeUnit.MILLISECONDS.toSeconds(WriteLatch.PROBE_MILLIS));
+                failureCount, TimeUnit.MILLISECONDS.toSeconds(WriteLatch.PROBE_MILLIS));
     }
 
     @Override

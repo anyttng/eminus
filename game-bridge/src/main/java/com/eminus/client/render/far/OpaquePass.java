@@ -51,7 +51,7 @@ public final class OpaquePass implements AutoCloseable {
 
     public static OpaquePass create(Gpu gpu, DepthConvention depth, VariantDraw variantDraw) {
         gpu.assertRenderThread();
-        Capabilities capabilities = gpu.capabilities();
+        Capabilities capabilities = gpu.getCapabilities();
         return new OpaquePass(gpu,
                 gpu.pipeline(target(FarQuads.solidPipeline(SOLID_PIPELINE, capabilities, variantDraw), depth)),
                 gpu.pipeline(target(FarQuads.pipeline(PIPELINE, capabilities, variantDraw)
@@ -65,15 +65,15 @@ public final class OpaquePass implements AutoCloseable {
     }
 
     public List<Pipeline> pipelines() {
-        return List.of(solid, pipeline, occluders, pyramid.pipeline());
+        return List.of(solid, pipeline, occluders, pyramid.getPipeline());
     }
 
     public void draw(FarTarget target, GeometryArena arena, ModelPublisher models, Texture lightmap, Sampler atlas,
             Buffer commands, int solidCount, int drawCount, Buffer frame, TexelView nearSections) {
         gpu.assertRenderThread();
 
-        try (Pass pass = gpu.pass(PassSpec.of(PASS_LABEL, target.color(), CLEAR_COLOR)
-                .withDepth(target.depth(), OptionalDouble.empty()))) {
+        try (Pass pass = gpu.pass(PassSpec.of(PASS_LABEL, target.getColor(), CLEAR_COLOR)
+                .withDepth(target.getDepth(), OptionalDouble.empty()))) {
             if (solidCount > 0) {
                 pass.pipeline(solid);
                 FarQuads.bind(pass, arena, models, lightmap, atlas, frame, null);
@@ -95,7 +95,7 @@ public final class OpaquePass implements AutoCloseable {
             return;
         }
 
-        try (Pass pass = gpu.pass(PassSpec.of(OCCLUDER_LABEL, target.color(), null)
+        try (Pass pass = gpu.pass(PassSpec.of(OCCLUDER_LABEL, target.getColor(), null)
                 .withDepth(depth, OptionalDouble.empty()))) {
             pass.pipeline(occluders);
             FarQuads.bind(pass, arena, models, lightmap, atlas, frame, null);

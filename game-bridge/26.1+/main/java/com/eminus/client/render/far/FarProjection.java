@@ -6,7 +6,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 public final class FarProjection {
-    public static final float FAR = 48_000.0F;
+    public static final float FAR_BLOCKS = 48_000.0F;
 
     private static final double HALF = 0.5;
     private static final double WIDEST_HALF_ANGLE = Math.toRadians(85.0);
@@ -17,38 +17,38 @@ public final class FarProjection {
     private final Projection projection = new Projection();
     private final Projection walkProjection = new Projection();
 
-    public Matrix4f viewProjection(float near, float fov, Matrix4fc fold, Matrix4fc rotation, float width,
-            float height, Matrix4f target) {
-        return projection(near, fov, fold, width, height, target).mul(rotation);
+    public Matrix4f viewProjection(float nearBlocks, float fovDegrees, Matrix4fc fold, Matrix4fc rotation, float widthPixels,
+            float heightPixels, Matrix4f target) {
+        return projection(nearBlocks, fovDegrees, fold, widthPixels, heightPixels, target).mul(rotation);
     }
 
-    public Matrix4f projection(float near, float fov, Matrix4fc fold, float width, float height, Matrix4f target) {
-        projection.setupPerspective(near, FAR, fov, width, height);
+    public Matrix4f projection(float nearBlocks, float fovDegrees, Matrix4fc fold, float widthPixels, float heightPixels, Matrix4f target) {
+        projection.setupPerspective(nearBlocks, FAR_BLOCKS, fovDegrees, widthPixels, heightPixels);
         projection.getMatrix(target);
         return target.mul(fold);
     }
 
-    public Matrix4f walkViewProjection(float near, float fov, float turnMargin, Matrix4fc fold, Matrix4fc rotation,
-            float width, float height, Matrix4f target) {
-        float aspect = width / height;
-        walkProjection.setupPerspective(near, FAR, widenedFov(fov, aspect, turnMargin),
-                widenedAspect(fov, aspect, turnMargin), UNIT_HEIGHT);
+    public Matrix4f walkViewProjection(float nearBlocks, float fovDegrees, float turnMarginRadians, Matrix4fc fold, Matrix4fc rotation,
+            float widthPixels, float heightPixels, Matrix4f target) {
+        float aspect = widthPixels / heightPixels;
+        walkProjection.setupPerspective(nearBlocks, FAR_BLOCKS, widenedFov(fovDegrees, aspect, turnMarginRadians),
+                widenedAspect(fovDegrees, aspect, turnMarginRadians), UNIT_HEIGHT);
         walkProjection.getMatrix(target);
         return target.mul(fold).mul(rotation);
     }
 
-    static float widenedFov(float fovDegrees, float aspect, float turnMargin) {
+    static float widenedFov(float fovDegrees, float aspect, float turnMarginRadians) {
         double halfVertical = halfVertical(fovDegrees);
         double corner = cornerLength(halfVertical, aspect);
-        return (float) Math.toDegrees(widened(halfVertical, corner, turnMargin) / HALF);
+        return (float) Math.toDegrees(widened(halfVertical, corner, turnMarginRadians) / HALF);
     }
 
-    static float widenedAspect(float fovDegrees, float aspect, float turnMargin) {
+    static float widenedAspect(float fovDegrees, float aspect, float turnMarginRadians) {
         double halfVertical = halfVertical(fovDegrees);
         double halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect);
         double corner = cornerLength(halfVertical, aspect);
-        return (float) (Math.tan(widened(halfHorizontal, corner, turnMargin))
-                / Math.tan(widened(halfVertical, corner, turnMargin)));
+        return (float) (Math.tan(widened(halfHorizontal, corner, turnMarginRadians))
+                / Math.tan(widened(halfVertical, corner, turnMarginRadians)));
     }
 
     private static double halfVertical(float fovDegrees) {
@@ -61,8 +61,8 @@ public final class FarProjection {
         return Math.sqrt(UNIT_DEPTH + tanVertical * tanVertical + tanHorizontal * tanHorizontal);
     }
 
-    private static double widened(double halfAngle, double cornerLength, float turnMargin) {
-        double outward = Math.asin(Math.min(MAX_SINE, cornerLength * Math.sin(turnMargin) * Math.cos(halfAngle)));
+    private static double widened(double halfAngle, double cornerLength, float turnMarginRadians) {
+        double outward = Math.asin(Math.min(MAX_SINE, cornerLength * Math.sin(turnMarginRadians) * Math.cos(halfAngle)));
         return Math.min(halfAngle + outward, Math.max(halfAngle, WIDEST_HALF_ANGLE));
     }
 
@@ -82,7 +82,7 @@ public final class FarProjection {
         return farViewProjection.mul(gameInverse, target);
     }
 
-    public static float focalPixels(float fovDegrees, float height) {
-        return (float) (height * HALF / Math.tan(Math.toRadians(fovDegrees) * HALF));
+    public static float focalPixels(float fovDegrees, float heightPixels) {
+        return (float) (heightPixels * HALF / Math.tan(Math.toRadians(fovDegrees) * HALF));
     }
 }

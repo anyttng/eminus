@@ -16,8 +16,8 @@ import com.eminus.render.arena.MeshSlot;
 
 public final class MeshRecords implements AutoCloseable {
     public static final int TEXEL_INTS = 4;
-    public static final int PIECE_ENTRIES = ArenaAllocator.QUADS_PER_SEGMENT / QuadPieces.QUADS_PER_ENTRY;
-    public static final int TEXELS = 1 + PIECE_ENTRIES / TEXEL_INTS;
+    public static final int PIECE_ENTRY_COUNT = ArenaAllocator.QUADS_PER_SEGMENT / QuadPieces.QUADS_PER_ENTRY;
+    public static final int TEXELS = 1 + PIECE_ENTRY_COUNT / TEXEL_INTS;
     public static final int BYTES = TEXELS * TEXEL_INTS * Integer.BYTES;
     public static final Format TEXEL_FORMAT = Format.RGBA32_UINT;
     public static final int UNOCCLUDED_SHIFT = Integer.SIZE - 1;
@@ -56,29 +56,29 @@ public final class MeshRecords implements AutoCloseable {
         return grown;
     }
 
-    public TexelView texels() {
+    public TexelView getTexels() {
         return texels;
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
     // Every segment of the mesh carries the record, so the vertex stage reads it by the quad's own segment.
     public void write(MeshSlot mesh) {
         gpu.assertRenderThread();
-        int segments = ArenaAllocator.segmentsFor(mesh.slots());
-        int quads = mesh.quads() | (mesh.occluded() ? 0 : 1 << UNOCCLUDED_SHIFT)
-                | (mesh.innerOccluded() ? 1 << INNER_OCCLUDED_SHIFT : 0);
+        int segmentCount = ArenaAllocator.segmentsFor(mesh.getSlotCount());
+        int quads = mesh.quadCount() | (mesh.isOccluded() ? 0 : 1 << UNOCCLUDED_SHIFT)
+                | (mesh.isInnerOccluded() ? 1 << INNER_OCCLUDED_SHIFT : 0);
         scratch.clear();
 
-        for (int segment = 0; segment < segments; segment++) {
+        for (int segment = 0; segment < segmentCount; segment++) {
             scratch.putInt((int) mesh.key())
                     .putInt((int) (mesh.key() >>> KEY_SHIFT))
-                    .putInt(mesh.baseQuad())
+                    .putInt(mesh.getBaseQuad())
                     .putInt(quads);
-            for (int entry = 0; entry < PIECE_ENTRIES; entry++) {
-                scratch.putInt(mesh.piecesBefore(segment * PIECE_ENTRIES + entry));
+            for (int entry = 0; entry < PIECE_ENTRY_COUNT; entry++) {
+                scratch.putInt(mesh.getPiecesBefore(segment * PIECE_ENTRY_COUNT + entry));
             }
         }
 

@@ -21,7 +21,7 @@ public final class DeviceQueries {
     public static final String FREE_MEMORY = "free video memory";
 
     private static final long BYTES_PER_KIB = 1024L;
-    private static final int ATI_MEMINFO_VALUES = 4;
+    private static final int ATI_MEMINFO_VALUE_COUNT = 4;
     private static final int ATI_TOTAL_FREE = 0;
 
     private DeviceQueries() {
@@ -57,7 +57,7 @@ public final class DeviceQueries {
 
         if (capabilities.GL_ATI_meminfo) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer values = stack.mallocInt(ATI_MEMINFO_VALUES);
+                IntBuffer values = stack.mallocInt(ATI_MEMINFO_VALUE_COUNT);
                 GL11C.glGetIntegerv(ATIMeminfo.GL_VBO_FREE_MEMORY_ATI, values);
                 return OptionalLong.of(Integer.toUnsignedLong(values.get(ATI_TOTAL_FREE)) * BYTES_PER_KIB);
             }

@@ -11,14 +11,14 @@ import com.eminus.api.v1.FarBox;
 import org.junit.jupiter.api.Test;
 
 class BoxRecordsTest {
-    private static final double WORLD_EDGE = 30_000_000.0;
+    private static final double WORLD_EDGE_BLOCKS = 30_000_000.0;
 
     @Test
     void aCoordinateAtTheWorldEdgeSplitsExactly() {
-        assertEquals(29_999_999, BoxRecords.block(WORLD_EDGE - 0.25));
-        assertEquals(0.75F, BoxRecords.fraction(WORLD_EDGE - 0.25));
-        assertEquals(-30_000_000, BoxRecords.block(-WORLD_EDGE + 0.75));
-        assertEquals(0.75F, BoxRecords.fraction(-WORLD_EDGE + 0.75));
+        assertEquals(29_999_999, BoxRecords.block(WORLD_EDGE_BLOCKS - 0.25));
+        assertEquals(0.75F, BoxRecords.fraction(WORLD_EDGE_BLOCKS - 0.25));
+        assertEquals(-30_000_000, BoxRecords.block(-WORLD_EDGE_BLOCKS + 0.75));
+        assertEquals(0.75F, BoxRecords.fraction(-WORLD_EDGE_BLOCKS + 0.75));
     }
 
     @Test
@@ -29,7 +29,7 @@ class BoxRecordsTest {
 
     @Test
     void aRecordCarriesBothCornersTheColorAndTheFlag() {
-        FarBox box = new FarBox(-WORLD_EDGE + 0.5, -64.0, 12.25, WORLD_EDGE - 0.5, 320.0, 13.0, 0x80FF8000, true);
+        FarBox box = new FarBox(-WORLD_EDGE_BLOCKS + 0.5, -64.0, 12.25, WORLD_EDGE_BLOCKS - 0.5, 320.0, 13.0, 0x80FF8000, true);
         ByteBuffer written = ByteBuffer.allocate((int) BoxRecords.bytes(1)).order(ByteOrder.nativeOrder());
 
         BoxRecords.write(List.of(box), written);

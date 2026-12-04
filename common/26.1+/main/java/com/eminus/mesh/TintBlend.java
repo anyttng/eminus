@@ -13,22 +13,22 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 public final class TintBlend {
-    public static final int MAX_RADIUS = 7;
+    public static final int MAX_RADIUS_VOXELS = 7;
     public static final int NO_COLOR = BiomeTints.NO_COLOR;
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int MAX_WINDOW = SIDE + 2 * MAX_RADIUS;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int MAX_WINDOW_VOXELS = SIDE_VOXELS + 2 * MAX_RADIUS_VOXELS;
     private static final int RED_SHIFT = 16;
     private static final int GREEN_SHIFT = 8;
     private static final int CHANNEL_MASK = 0xFF;
 
     private static final class RowLayers {
-        private final int[][] colors = new int[SIDE][SIDE * SIDE];
+        private final int[][] colors = new int[SIDE_VOXELS][SIDE_VOXELS * SIDE_VOXELS];
         private long built;
     }
 
     private final Int2ObjectMap<RowLayers> rows = new Int2ObjectOpenHashMap<>();
-    private final int[] red = new int[(MAX_WINDOW + 1) * (MAX_WINDOW + 1)];
+    private final int[] red = new int[(MAX_WINDOW_VOXELS + 1) * (MAX_WINDOW_VOXELS + 1)];
     private final int[] green = new int[red.length];
     private final int[] blue = new int[red.length];
     private final int[] count = new int[red.length];
@@ -38,20 +38,20 @@ public final class TintBlend {
     private int level;
     private int originX;
     private int originZ;
-    private int radius;
+    private int radiusVoxels;
 
-    public static int columns(int blendRadius, int level) {
-        return (blendRadius + DetailLevel.blocksPerVoxel(level) - 1) >> level;
+    public static int radiusVoxels(int blendRadiusBlocks, int level) {
+        return (blendRadiusBlocks + DetailLevel.blocksPerVoxel(level) - 1) >> level;
     }
 
     @Initializer
-    public void begin(CellVoxels voxels, BiomeTints tints, long key, int blendRadius) {
+    public void begin(CellVoxels voxels, BiomeTints tints, long key, int blendRadiusBlocks) {
         this.voxels = voxels;
         this.tints = tints;
         level = CellKey.level(key);
         originX = CellFrame.originXOf(key);
         originZ = CellFrame.originZOf(key);
-        radius = columns(blendRadius, level);
+        radiusVoxels = radiusVoxels(blendRadiusBlocks, level);
 
         for (RowLayers layers : rows.values()) {
             layers.built = 0L;
@@ -59,7 +59,7 @@ public final class TintBlend {
     }
 
     public int color(int row, int x, int y, int z) {
-        int constant = tints.constant(row);
+        int constant = tints.getConstant(row);
         if (constant != NO_COLOR) {
             return constant;
         }
@@ -71,42 +71,42 @@ public final class TintBlend {
             layers.built |= bit;
         }
 
-        return layers.colors[y][z * SIDE + x];
+        return layers.colors[y][z * SIDE_VOXELS + x];
     }
 
     private void build(int row, int y, int[] into) {
-        int window = SIDE + 2 * radius;
-        int stride = window + 1;
-        clearBorders(stride, window);
-        sumWindow(row, y, window, stride);
+        int windowVoxels = SIDE_VOXELS + 2 * radiusVoxels;
+        int stride = windowVoxels + 1;
+        clearBorders(stride, windowVoxels);
+        sumWindow(row, y, windowVoxels, stride);
         average(stride, into);
     }
 
-    private void sumWindow(int row, int y, int window, int stride) {
+    private void sumWindow(int row, int y, int windowVoxels, int stride) {
         int lastBiome = VoxelEntry.UNKNOWN_BIOME;
         int lastColor = NO_COLOR;
-        boolean lastPositional = false;
+        boolean isLastPositional = false;
 
-        for (int wz = 0; wz < window; wz++) {
+        for (int wz = 0; wz < windowVoxels; wz++) {
             int rowRed = 0;
             int rowGreen = 0;
             int rowBlue = 0;
             int rowCount = 0;
 
-            for (int wx = 0; wx < window; wx++) {
-                int x = wx - radius;
-                int z = wz - radius;
-                int biome = voxels.biome(x, y, z);
+            for (int wx = 0; wx < windowVoxels; wx++) {
+                int x = wx - radiusVoxels;
+                int z = wz - radiusVoxels;
+                int biome = voxels.getBiome(x, y, z);
                 int color = NO_COLOR;
 
                 if (biome != VoxelEntry.UNKNOWN_BIOME && biome != lastBiome) {
                     lastBiome = biome;
-                    lastPositional = tints.positional(biome);
-                    lastColor = lastPositional ? NO_COLOR : sample(row, biome, x, z);
+                    isLastPositional = tints.isPositional(biome);
+                    lastColor = isLastPositional ? NO_COLOR : sample(row, biome, x, z);
                 }
 
                 if (biome != VoxelEntry.UNKNOWN_BIOME) {
-                    color = lastPositional ? sample(row, biome, x, z) : lastColor;
+                    color = isLastPositional ? sample(row, biome, x, z) : lastColor;
                 }
 
                 if (color != NO_COLOR) {
@@ -126,23 +126,23 @@ public final class TintBlend {
     }
 
     private void average(int stride, int[] into) {
-        int span = 2 * radius + 1;
-        for (int z = 0; z < SIDE; z++) {
-            for (int x = 0; x < SIDE; x++) {
-                int samples = sum(count, stride, x, z, span);
-                into[z * SIDE + x] = samples == 0
+        int spanVoxels = 2 * radiusVoxels + 1;
+        for (int z = 0; z < SIDE_VOXELS; z++) {
+            for (int x = 0; x < SIDE_VOXELS; x++) {
+                int sampleCount = sum(count, stride, x, z, spanVoxels);
+                into[z * SIDE_VOXELS + x] = sampleCount == 0
                         ? NO_COLOR
-                        : (sum(red, stride, x, z, span) / samples) << RED_SHIFT
-                                | (sum(green, stride, x, z, span) / samples) << GREEN_SHIFT
-                                | sum(blue, stride, x, z, span) / samples;
+                        : (sum(red, stride, x, z, spanVoxels) / sampleCount) << RED_SHIFT
+                                | (sum(green, stride, x, z, spanVoxels) / sampleCount) << GREEN_SHIFT
+                                | sum(blue, stride, x, z, spanVoxels) / sampleCount;
             }
         }
     }
 
-    private void clearBorders(int stride, int window) {
+    private void clearBorders(int stride, int windowVoxels) {
         for (int[] table : new int[][] {red, green, blue, count}) {
             Arrays.fill(table, 0, stride, 0);
-            for (int wz = 1; wz <= window; wz++) {
+            for (int wz = 1; wz <= windowVoxels; wz++) {
                 table[wz * stride] = 0;
             }
         }
@@ -152,9 +152,9 @@ public final class TintBlend {
         return tints.color(row, biome, originX + (x << level), originZ + (z << level));
     }
 
-    private static int sum(int[] table, int stride, int x, int z, int span) {
-        int x1 = x + span;
-        int z1 = z + span;
+    private static int sum(int[] table, int stride, int x, int z, int spanVoxels) {
+        int x1 = x + spanVoxels;
+        int z1 = z + spanVoxels;
         return table[z1 * stride + x1] - table[z * stride + x1] - table[z1 * stride + x] + table[z * stride + x];
     }
 }

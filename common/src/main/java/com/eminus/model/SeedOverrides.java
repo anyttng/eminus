@@ -12,7 +12,7 @@ final class SeedOverrides {
     };
 
     @SuppressWarnings("deprecation")
-    static boolean overridden(BlockState state) {
+    static boolean isOverridden(BlockState state) {
         for (BlockPos probe : PROBES) {
             if (state.getSeed(probe) != Mth.getSeed(probe)) {
                 return true;

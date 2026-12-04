@@ -33,7 +33,7 @@ class TreeDispatchTest {
 
     @Test
     void aRebuildOfAChildAlreadyDrawnLeavesTheBudgetWhole() {
-        child.meshed(TestMeshes.summary(child.key(), OccupancyMask.EMPTY));
+        child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
 
         dispatch.build(child, PRIORITY, false);
         assertEquals(RequestBudget.MAX_PER_WALK, dispatch.budget(FREE));

@@ -13,25 +13,25 @@ public final class ArenaDemand {
         return Math.max(1, Math.ceilDiv(TERRAIN_BAND_BLOCKS, DetailLevel.blocksPerCell(level)));
     }
 
-    public static double subdivisionRadius(int level, float focalPixels, int subdivisionPixels) {
+    public static double subdivisionRadiusBlocks(int level, float focalPixels, int subdivisionPixels) {
         return (double) DetailLevel.blocksPerCell(level) * focalPixels / subdivisionPixels;
     }
 
-    public static int columns(int level, float focalPixels, int subdivisionPixels, int farRenderCells) {
-        double far = (double) farRenderCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
-        double reach = level >= DetailLevel.MAX
-                ? far
-                : Math.min(2.0 * subdivisionRadius(level, focalPixels, subdivisionPixels), far);
-        double side = DetailLevel.blocksPerCell(level);
+    public static int columnCount(int level, float focalPixels, int subdivisionPixels, int farRenderCells) {
+        double farBlocks = (double) farRenderCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
+        double reachBlocks = level >= DetailLevel.MAX
+                ? farBlocks
+                : Math.min(2.0 * subdivisionRadiusBlocks(level, focalPixels, subdivisionPixels), farBlocks);
+        double sideBlocks = DetailLevel.blocksPerCell(level);
 
-        return (int) Math.round(Math.PI * reach * reach / (side * side));
+        return (int) Math.round(Math.PI * reachBlocks * reachBlocks / (sideBlocks * sideBlocks));
     }
 
     public static int totalColumns(int lowestLevel, float focalPixels, int subdivisionPixels, int farRenderCells) {
         int total = 0;
 
         for (int level = Math.max(lowestLevel, DetailLevel.MIN); level <= DetailLevel.MAX; level++) {
-            total += columns(level, focalPixels, subdivisionPixels, farRenderCells);
+            total += columnCount(level, focalPixels, subdivisionPixels, farRenderCells);
         }
 
         return total;

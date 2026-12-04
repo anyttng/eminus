@@ -21,7 +21,7 @@ class TreeTraversalTargetLevelTest {
     private static final int FIRST_OCTANT = 0b1;
     private static final long FIRST_TWO_GRANDCHILDREN = 0b11L;
     private static final int TOP_OCTANT = 4;
-    private static final double PREFETCH_DISTANCE = 1_000.0;
+    private static final double PREFETCH_DISTANCE_BLOCKS = 1_000.0;
     private static final float PREFETCH_PIXELS_PER_BLOCK = 112.5F;
     private static final float FRONT_PIXELS_PER_BLOCK = 0.01F;
     private static final long FAR_ROOT = CellKey.pack(DetailLevel.MAX, 3, 0, 0);
@@ -48,14 +48,14 @@ class TreeTraversalTargetLevelTest {
         root.meshed(TestMeshes.summary(rootKey, FIRST_OCTANT));
 
         assertTrue(listed(WALK).meshes().isEmpty());
-        TreeNode child = only(traversal.requested());
+        TreeNode child = only(traversal.getRequested());
 
-        child.meshed(TestMeshes.summary(child.key(), FIRST_OCTANT));
+        child.meshed(TestMeshes.summary(child.getKey(), FIRST_OCTANT));
         assertTrue(listed(WALK + 1).meshes().isEmpty());
-        TreeNode grandchild = only(traversal.requested());
-        assertEquals(CellKey.child(child.key(), 0), grandchild.key());
+        TreeNode grandchild = only(traversal.getRequested());
+        assertEquals(CellKey.child(child.getKey(), 0), grandchild.getKey());
 
-        MeshSummary finest = TestMeshes.summary(grandchild.key(), FIRST_OCTANT);
+        MeshSummary finest = TestMeshes.summary(grandchild.getKey(), FIRST_OCTANT);
         grandchild.meshed(finest);
         assertEquals(List.of(finest), listed(WALK + 2).meshes());
     }
@@ -69,7 +69,7 @@ class TreeTraversalTargetLevelTest {
 
         long child = CellKey.child(rootKey, 0);
         assertEquals(List.of(child, CellKey.child(child, 0), CellKey.child(child, 1)),
-                traversal.requested().stream().map(TreeNode::key).toList());
+                traversal.getRequested().stream().map(TreeNode::getKey).toList());
     }
 
     @Test
@@ -77,18 +77,18 @@ class TreeTraversalTargetLevelTest {
         TreeNode root = nodes.root(rootKey);
         root.meshed(TestMeshes.summary(rootKey, BOTTOM_AND_TOP));
         CameraFrame camera = inside();
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
-        TreeNode bottom = root.child(0);
-        TreeNode top = root.child(TOP_OCTANT);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        TreeNode bottom = root.getChild(0);
+        TreeNode top = root.getChild(TOP_OCTANT);
 
-        MeshSummary below = TestMeshes.summary(bottom.key(), FIRST_OCTANT);
+        MeshSummary below = TestMeshes.summary(bottom.getKey(), FIRST_OCTANT);
         bottom.meshed(below);
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
         assertTrue(leaves.list(camera).meshes().isEmpty());
 
-        MeshSummary above = TestMeshes.summary(top.key(), FIRST_OCTANT);
+        MeshSummary above = TestMeshes.summary(top.getKey(), FIRST_OCTANT);
         top.meshed(above);
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 2);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 2);
         assertEquals(List.of(below, above), leaves.list(camera).meshes());
     }
 
@@ -96,27 +96,27 @@ class TreeTraversalTargetLevelTest {
     void aNodeNearingTheSizeRuleRequestsItsChildrenAndStillDrawsItself() {
         TreeNode root = nodes.root(rootKey);
         root.meshed(TestMeshes.summary(rootKey, FIRST_OCTANT));
-        CameraFrame camera = FakeCameras.everything(-PREFETCH_DISTANCE, INSIDE, INSIDE, FAR_CELLS,
+        CameraFrame camera = FakeCameras.everything(-PREFETCH_DISTANCE_BLOCKS, INSIDE, INSIDE, FAR_CELLS,
                 PREFETCH_PIXELS_PER_BLOCK);
 
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
 
-        assertEquals(List.of(root.mesh()), traversal.list(camera).meshes());
-        assertEquals(List.of(CellKey.child(rootKey, 0)), traversal.requested().stream().map(TreeNode::key).toList());
+        assertEquals(List.of(root.getMesh()), traversal.list(camera).meshes());
+        assertEquals(List.of(CellKey.child(rootKey, 0)), traversal.getRequested().stream().map(TreeNode::getKey).toList());
     }
 
     @Test
     void aChildRequestedAheadOfTheSizeRuleIsSeenByEveryWalkThatKeepsItsParentNearTheRule() {
         TreeNode root = nodes.root(rootKey);
         root.meshed(TestMeshes.summary(rootKey, FIRST_OCTANT));
-        CameraFrame camera = FakeCameras.everything(-PREFETCH_DISTANCE, INSIDE, INSIDE, FAR_CELLS,
+        CameraFrame camera = FakeCameras.everything(-PREFETCH_DISTANCE_BLOCKS, INSIDE, INSIDE, FAR_CELLS,
                 PREFETCH_PIXELS_PER_BLOCK);
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
-        TreeNode child = only(traversal.requested());
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        TreeNode child = only(traversal.getRequested());
 
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
 
-        assertEquals(WALK + 1, child.lastSeen());
+        assertEquals(WALK + 1, child.getLastSeen());
     }
 
     @Test
@@ -127,18 +127,18 @@ class TreeTraversalTargetLevelTest {
         far.meshed(TestMeshes.summary(FAR_ROOT, FIRST_OCTANT));
         CameraFrame camera = FakeCameras.everything(INSIDE, INSIDE, INSIDE, FAR_CELLS, FRONT_PIXELS_PER_BLOCK);
 
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
         assertTrue(leaves.list(camera).meshes().isEmpty());
 
-        TreeNode child = near.child(0);
-        MeshSummary landed = TestMeshes.summary(child.key(), FIRST_OCTANT);
+        TreeNode child = near.getChild(0);
+        MeshSummary landed = TestMeshes.summary(child.getKey(), FIRST_OCTANT);
         child.meshed(landed);
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
-        assertEquals(List.of(far.mesh(), landed), leaves.list(camera).meshes());
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+        assertEquals(List.of(far.getMesh(), landed), leaves.list(camera).meshes());
 
         nodes.remove(child, removed -> { });
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 2);
-        assertEquals(List.of(far.mesh()), leaves.list(camera).meshes());
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 2);
+        assertEquals(List.of(far.getMesh()), leaves.list(camera).meshes());
     }
 
     @Test
@@ -151,14 +151,14 @@ class TreeTraversalTargetLevelTest {
         CameraFrame camera = FakeCameras.looking(BEFORE_THE_SECOND_ROOT, INSIDE, INSIDE, -1.0F, 0.0F, 0.0F,
                 FAR_CELLS, BEHIND_PIXELS_PER_BLOCK);
 
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
         assertTrue(leaves.list(camera).meshes().isEmpty());
 
         TreeNode child = nodes.child(behind, 0);
-        MeshSummary landed = TestMeshes.summary(child.key(), FIRST_OCTANT);
+        MeshSummary landed = TestMeshes.summary(child.getKey(), FIRST_OCTANT);
         child.meshed(landed);
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
-        assertEquals(List.of(far.mesh(), landed), leaves.list(camera).meshes());
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+        assertEquals(List.of(far.getMesh(), landed), leaves.list(camera).meshes());
     }
 
     @Test
@@ -169,17 +169,17 @@ class TreeTraversalTargetLevelTest {
         far.meshed(TestMeshes.summary(FAR_ROOT, FIRST_OCTANT));
         CameraFrame camera = FakeCameras.everything(INSIDE, INSIDE, INSIDE, FAR_CELLS, FRONT_PIXELS_PER_BLOCK);
 
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
         leaves.list(camera);
         assertEquals(new FrontState(0, DetailLevel.MAX - 1, 0, 0, 0, FrontState.UNREQUESTED, 0L, 1, 0, 0),
                 leaves.front(0L));
 
-        TreeNode child = near.child(0);
+        TreeNode child = near.getChild(0);
         child.startBuild(WALK, false, true);
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK + 1);
         leaves.list(camera);
         assertEquals(new FrontState(0, DetailLevel.MAX - 1, 0, 0, 0, FrontState.BUILDING, BUILD_MILLIS, 1, 0, 0),
-                leaves.front(child.dispatchedAt() + BUILD_MILLIS * NANOS_PER_MILLI));
+                leaves.front(child.getDispatchedAtNanos() + BUILD_MILLIS * NANOS_PER_MILLI));
     }
 
     @Test
@@ -189,12 +189,12 @@ class TreeTraversalTargetLevelTest {
         TreeNode above = nodes.root(ABOVE_ROOT);
         above.meshed(TestMeshes.summary(ABOVE_ROOT, AHEAD_OCTANT));
         TreeNode ground = nodes.child(below, AHEAD);
-        MeshSummary landed = TestMeshes.summary(ground.key(), FIRST_OCTANT);
+        MeshSummary landed = TestMeshes.summary(ground.getKey(), FIRST_OCTANT);
         ground.meshed(landed);
         CameraFrame camera = FakeCameras.looking(INSIDE, INSIDE, INSIDE, 1.0F, 0.0F, 0.0F, FAR_CELLS,
                 FakeCameras.CLOSE_PIXELS_PER_BLOCK);
 
-        leaves.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
+        leaves.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, WALK);
         RenderList listed = leaves.list(camera);
 
         assertTrue(listed.meshes().isEmpty());
@@ -207,7 +207,7 @@ class TreeTraversalTargetLevelTest {
         TreeNode root = nodes.root(rootKey);
         root.meshed(TestMeshes.summary(rootKey, FIRST_OCTANT));
 
-        assertEquals(List.of(root.mesh()), listed(FakeCameras.underPressure(inside()), WALK).meshes());
+        assertEquals(List.of(root.getMesh()), listed(FakeCameras.underPressure(inside()), WALK).meshes());
     }
 
     private RenderList listed(long walk) {
@@ -215,7 +215,7 @@ class TreeTraversalTargetLevelTest {
     }
 
     private RenderList listed(CameraFrame camera, long walk) {
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
         return traversal.list(camera);
     }
 

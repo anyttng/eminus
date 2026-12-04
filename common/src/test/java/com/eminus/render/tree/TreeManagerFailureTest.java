@@ -49,10 +49,10 @@ class TreeManagerFailureTest {
     @Test
     void aFailedBuildFreesItsNodeAndBudgetAndIsRequestedAgain() {
         FakeBuilds.Call child = requestTheChild();
-        await(builds::urgent);
+        await(builds::isUrgent);
 
         manager.failed(child.key(), child.request());
-        await(() -> !builds.urgent());
+        await(() -> !builds.isUrgent());
 
         FakeBuilds.Call again = keepWalkingUntilACall(close(EYE));
         assertEquals(child.key(), again.key());
@@ -68,10 +68,10 @@ class TreeManagerFailureTest {
         manager.failed(child.key(), child.request());
         walkFor(PAST_THE_RETRY_MILLIS, close(EYE));
 
-        assertTrue(builds.idle());
-        assertTrue(builds.urgent());
+        assertTrue(builds.isIdle());
+        assertTrue(builds.isUrgent());
         manager.meshed(TestMeshes.of(again.key(), ONE_OCTANT), again.request());
-        await(() -> !builds.urgent());
+        await(() -> !builds.isUrgent());
     }
 
     @Test
@@ -86,14 +86,14 @@ class TreeManagerFailureTest {
         manager.frame(close(EYE));
         FakeBuilds.Call child = builds.take();
         manager.frame(close(EYE + ONE_BLOCK));
-        await(() -> manager.walks() >= THIRD_WALK);
+        await(() -> manager.getWalkCount() >= THIRD_WALK);
         TreeState before = awaitQuietState();
-        assertEquals(ONE_BUILDING, before.buildingNodes());
+        assertEquals(ONE_BUILDING, before.buildingNodeCount());
 
         manager.failed(child.key(), child.request());
         TreeState during = awaitQuietState();
-        assertEquals(NONE_BUILDING, during.buildingNodes());
-        assertFalse(during.settled());
+        assertEquals(NONE_BUILDING, during.buildingNodeCount());
+        assertFalse(during.isSettled());
     }
 
     @Test
@@ -111,14 +111,14 @@ class TreeManagerFailureTest {
         assertEquals(behind.key(), again.key());
 
         walkFor(A_FEW_FRAMES_MILLIS, east());
-        assertFalse(builds.urgent());
+        assertFalse(builds.isUrgent());
     }
 
     private FakeBuilds.Call requestTheChild() {
         manager.frame(close(EYE));
         Map<Long, Long> roots = takeRoots();
 
-        assertFalse(builds.urgent());
+        assertFalse(builds.isUrgent());
         manager.meshed(TestMeshes.of(KEY, ONE_OCTANT), roots.get(KEY));
         manager.frame(close(EYE));
         return builds.take();
@@ -135,8 +135,8 @@ class TreeManagerFailureTest {
     }
 
     private FakeBuilds.Call keepWalkingUntilACall(CameraFrame camera) {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (builds.idle() && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (builds.isIdle() && System.currentTimeMillis() < deadlineMillis) {
             manager.frame(camera);
             sleep();
         }
@@ -145,25 +145,25 @@ class TreeManagerFailureTest {
     }
 
     private void walkFor(long millis, CameraFrame camera) {
-        long until = System.currentTimeMillis() + millis;
-        while (System.currentTimeMillis() < until) {
+        long untilMillis = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < untilMillis) {
             manager.frame(camera);
             sleep();
         }
     }
 
     private TreeState awaitQuietState() throws Exception {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
         TreeState state = snapshot();
-        while ((state.batchWaiting() || state.walkPending() || state.lastRequested() != NONE_REQUESTED)
-                && System.currentTimeMillis() < deadline) {
-            manager.batches().take();
+        while ((state.isBatchWaiting() || state.isWalkPending() || state.lastRequested() != NONE_REQUESTED)
+                && System.currentTimeMillis() < deadlineMillis) {
+            manager.getBatches().take();
             sleep();
             state = snapshot();
         }
 
-        assertFalse(state.batchWaiting());
-        assertFalse(state.walkPending());
+        assertFalse(state.isBatchWaiting());
+        assertFalse(state.isWalkPending());
         assertEquals(NONE_REQUESTED, state.lastRequested());
         return state;
     }
@@ -181,8 +181,8 @@ class TreeManagerFailureTest {
     }
 
     private static void await(BooleanSupplier condition) {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadlineMillis) {
             sleep();
         }
 

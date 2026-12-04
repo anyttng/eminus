@@ -41,7 +41,7 @@ public final class EminusInstance {
     private final Set<WorldIdentity> closing = new HashSet<>();
     private final WorldCleaner cleaner = new WorldCleaner(this);
 
-    private boolean running = true;
+    private boolean isRunning = true;
 
     private EminusInstance(Path storeBase, int lowestStoredLevel, LongSupplier clock, WorkerPool pool) {
         this.storeBase = storeBase;
@@ -62,7 +62,7 @@ public final class EminusInstance {
         return instance;
     }
 
-    public Path storeBase() {
+    public Path getStoreBase() {
         return storeBase;
     }
 
@@ -70,20 +70,20 @@ public final class EminusInstance {
         return build;
     }
 
-    public WorkService<SectionPyramid> imports() {
+    public WorkService<SectionPyramid> getImports() {
         return imports;
     }
 
-    public int lowestStoredLevel() {
+    public int getLowestStoredLevel() {
         return lowestStoredLevel;
     }
 
-    public int workerThreads() {
-        return pool.size();
+    public int getWorkerThreadCount() {
+        return pool.getSize();
     }
 
     public synchronized void resizeWorkers(int threadCount) {
-        if (!running) {
+        if (!isRunning) {
             throw new IllegalStateException("The session is already stopped.");
         }
 
@@ -92,7 +92,7 @@ public final class EminusInstance {
     }
 
     public synchronized DimensionRuntime acquire(WorldIdentity identity, int minBlockY) {
-        while (running && closing.contains(identity)) {
+        while (isRunning && closing.contains(identity)) {
             try {
                 wait();
             } catch (InterruptedException interrupted) {
@@ -102,7 +102,7 @@ public final class EminusInstance {
             }
         }
 
-        if (!running) {
+        if (!isRunning) {
             throw new IllegalStateException("The session is already stopped.");
         }
 
@@ -117,11 +117,11 @@ public final class EminusInstance {
 
     public void shutdown() {
         synchronized (this) {
-            if (!running) {
+            if (!isRunning) {
                 return;
             }
 
-            running = false;
+            isRunning = false;
         }
 
         cleaner.stop();
@@ -141,8 +141,8 @@ public final class EminusInstance {
         }
 
         for (DimensionRuntime runtime : open) {
-            if (!runtime.closed()) {
-                runtime.cells().sweep();
+            if (!runtime.isClosed()) {
+                runtime.getCells().sweep();
             }
         }
     }
@@ -153,7 +153,7 @@ public final class EminusInstance {
         try {
             for (DimensionRuntime runtime : idle) {
                 runtime.close();
-                Eminus.LOGGER.info("Dimension runtime closed after idle: {}", runtime.identity().dimension());
+                Eminus.LOGGER.info("Dimension runtime closed after idle: {}", runtime.getIdentity().dimension());
                 finishClosing(List.of(runtime));
             }
         } finally {
@@ -165,23 +165,23 @@ public final class EminusInstance {
         long now = clock.getAsLong();
         List<DimensionRuntime> idle = new ArrayList<>();
         runtimes.values().removeIf(runtime -> {
-            if (runtime.references() > 0 || now - runtime.idleSince() < WorldCleaner.IDLE_CLOSE_MILLIS) {
+            if (runtime.getReferenceCount() > 0 || now - runtime.getIdleSinceMillis() < WorldCleaner.IDLE_CLOSE_MILLIS) {
                 return false;
             }
 
             idle.add(runtime);
-            closing.add(runtime.identity());
+            closing.add(runtime.getIdentity());
             return true;
         });
         return idle;
     }
 
     private synchronized void finishClosing(List<DimensionRuntime> closed) {
-        closed.forEach(runtime -> closing.remove(runtime.identity()));
+        closed.forEach(runtime -> closing.remove(runtime.getIdentity()));
         notifyAll();
     }
 
-    synchronized int runtimeCount() {
+    synchronized int getRuntimeCount() {
         return runtimes.size();
     }
 
@@ -196,7 +196,7 @@ public final class EminusInstance {
         runtime.createFolder();
         runtime.openStore(clock);
         runtime.openCells(save, ingest, clock);
-        Eminus.LOGGER.info("Dimension runtime opened for {} at {}", identity.dimension(), runtime.folder());
+        Eminus.LOGGER.info("Dimension runtime opened for {} at {}", identity.dimension(), runtime.getFolder());
         return runtime;
     }
 }

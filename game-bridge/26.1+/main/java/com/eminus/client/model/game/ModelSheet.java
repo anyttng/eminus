@@ -14,12 +14,12 @@ public final class ModelSheet {
             return;
         }
 
-        int width = BakedModel.FACE_COUNT * BakedModel.FACE_SIDE;
-        int height = models.size() * BakedModel.FACE_SIDE;
+        int widthPixels = BakedModel.FACE_COUNT * BakedModel.FACE_SIDE_TEXELS;
+        int heightPixels = models.size() * BakedModel.FACE_SIDE_TEXELS;
 
-        try (NativeImage sheet = new NativeImage(width, height, true)) {
+        try (NativeImage sheet = new NativeImage(widthPixels, heightPixels, true)) {
             for (int row = 0; row < models.size(); row++) {
-                paint(sheet, models.get(row), row * BakedModel.FACE_SIDE);
+                paint(sheet, models.get(row), row * BakedModel.FACE_SIDE_TEXELS);
             }
 
             sheet.writeToFile(file);
@@ -28,12 +28,12 @@ public final class ModelSheet {
 
     private static void paint(NativeImage sheet, BakedModel model, int top) {
         for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
-            int left = face * BakedModel.FACE_SIDE;
+            int left = face * BakedModel.FACE_SIDE_TEXELS;
 
-            for (int y = 0; y < BakedModel.FACE_SIDE; y++) {
-                int row = BakedModel.FACE_SIDE - 1 - y;
-                for (int x = 0; x < BakedModel.FACE_SIDE; x++) {
-                    sheet.setPixel(left + x, top + y, model.argb(face, row * BakedModel.FACE_SIDE + x));
+            for (int y = 0; y < BakedModel.FACE_SIDE_TEXELS; y++) {
+                int row = BakedModel.FACE_SIDE_TEXELS - 1 - y;
+                for (int x = 0; x < BakedModel.FACE_SIDE_TEXELS; x++) {
+                    sheet.setPixel(left + x, top + y, model.argb(face, row * BakedModel.FACE_SIDE_TEXELS + x));
                 }
             }
         }

@@ -56,17 +56,17 @@ class TurnMarginTest {
         Quaternionf turned = new Quaternionf().rotateY((float) Math.toRadians(30.0)).rotateX(STEP);
         Quaternionf flipped = new Quaternionf(-turned.x, -turned.y, -turned.z, -turned.w);
 
-        assertEquals(TurnMargin.NO_TURN, TurnMargin.angle(turned, flipped), DELTA);
-        assertEquals(Math.toRadians(30.0), TurnMargin.angle(new Quaternionf(), new Quaternionf()
+        assertEquals(TurnMargin.NO_TURN, TurnMargin.angleRadians(turned, flipped), DELTA);
+        assertEquals(Math.toRadians(30.0), TurnMargin.angleRadians(new Quaternionf(), new Quaternionf()
                 .rotateY((float) Math.toRadians(30.0))), DELTA);
     }
 
-    private static Quaternionfc yaw(int steps) {
-        return new Quaternionf().rotateY(steps * STEP);
+    private static Quaternionfc yaw(int stepCount) {
+        return new Quaternionf().rotateY(stepCount * STEP);
     }
 
-    private static CameraFrame walked(long frame, int steps) {
+    private static CameraFrame walked(long frame, int stepCount) {
         return new CameraFrame(0.0, 0.0, 0.0, new Matrix4f(), PIXELS_PER_BLOCK, PIXELS_PER_BLOCK, FAR_CELLS,
-                THRESHOLD_PIXELS, false, frame, yaw(steps), TurnMargin.NO_TURN);
+                THRESHOLD_PIXELS, false, frame, yaw(stepCount), TurnMargin.NO_TURN);
     }
 }

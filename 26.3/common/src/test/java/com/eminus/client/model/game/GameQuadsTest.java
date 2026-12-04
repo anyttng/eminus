@@ -40,15 +40,15 @@ class GameQuadsTest {
 
         ModelQuad quad = GameQuads.of(game, true);
 
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
-            assertEquals(game.position(corner), quad.corner(corner), "corner " + corner);
-            assertEquals(UVS[corner * 2], quad.u(corner), "u " + corner);
-            assertEquals(UVS[corner * 2 + 1], quad.v(corner), "v " + corner);
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
+            assertEquals(game.position(corner), quad.getCorner(corner), "corner " + corner);
+            assertEquals(UVS[corner * 2], quad.getU(corner), "u " + corner);
+            assertEquals(UVS[corner * 2 + 1], quad.getV(corner), "v " + corner);
         }
 
         assertEquals(TINT_LAYER, quad.tintLayer());
-        assertTrue(quad.tinted());
-        assertTrue(quad.translucent());
+        assertTrue(quad.isTinted());
+        assertTrue(quad.isTranslucent());
         assertEquals(EMISSION, quad.emission());
         assertSame(Direction.EAST, quad.face());
         assertEquals(new GameSprite(null), quad.sprite());
@@ -61,8 +61,8 @@ class GameQuadsTest {
                 true);
 
         assertEquals(ModelQuad.NO_TINT, quad.tintLayer());
-        assertFalse(quad.tinted());
-        assertFalse(quad.translucent());
+        assertFalse(quad.isTinted());
+        assertFalse(quad.isTranslucent());
     }
 
     @Test

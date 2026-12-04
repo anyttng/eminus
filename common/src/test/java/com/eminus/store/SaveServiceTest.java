@@ -23,18 +23,18 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
 class SaveServiceTest {
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final long KEY = CellKey.pack(0, 4, 5, 6);
     private static final String PARKED_SERVICE = "save";
     private static final int REFUSED_CELLS = 32;
-    private static final int SWEEPS = 3;
+    private static final int SWEEP_COUNT = 3;
     private static final int CELLS_OVER_THE_CAP = 16;
 
     private final AtomicLong clock = new AtomicLong();
     private final FakeCellStore store = new FakeCellStore();
     private final RecordedWrites report = new RecordedWrites();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
-    private final SaveService saves = new SaveService(store, harness.service());
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
+    private final SaveService saves = new SaveService(store, harness.getService());
     private final CellCache cache = new CellCache(store, saves, clock::get);
     private final WorkerPool idlePool = WorkerPool.start(0);
 
@@ -50,9 +50,9 @@ class SaveServiceTest {
         harness.run(() -> cache.release(handle));
         harness.close();
 
-        assertEquals(1, store.writes());
-        assertFalse(handle.dirty());
-        assertEquals(0, saves.pending());
+        assertEquals(1, store.getWriteCount());
+        assertFalse(handle.isDirty());
+        assertEquals(0, saves.getPendingCount());
     }
 
     @Test
@@ -63,7 +63,7 @@ class SaveServiceTest {
         clock.addAndGet(CellHandle.DIRTY_CAP_MILLIS);
         parkedCache.sweep();
 
-        assertEquals(1, parked.pending());
+        assertEquals(1, parked.getPendingCount());
     }
 
     @Test
@@ -75,21 +75,21 @@ class SaveServiceTest {
         harness.run(() -> parkedCache.release(handle));
         parked.flush();
 
-        assertTrue(handle.dirty());
-        assertEquals(0, store.writes());
+        assertTrue(handle.isDirty());
+        assertEquals(0, store.getWriteCount());
 
         parkedCache.sweep();
-        assertEquals(0, parked.pending());
+        assertEquals(0, parked.getPendingCount());
 
         clock.addAndGet(CellHandle.RETRY_MILLIS);
         store.refuseWrites(false);
         parkedCache.sweep();
         parked.flush();
 
-        assertFalse(handle.dirty());
-        assertEquals(1, store.writes());
-        assertEquals(1, report.firstFailures());
-        assertEquals(0, report.latches());
+        assertFalse(handle.isDirty());
+        assertEquals(1, store.getWriteCount());
+        assertEquals(1, report.getFirstFailureCount());
+        assertEquals(0, report.getLatchCount());
     }
 
     @Test
@@ -101,8 +101,8 @@ class SaveServiceTest {
             releaseDirty(cappedCache, CellKey.pack(0, index, 0, 0));
         }
 
-        assertEquals(SaveService.SOFT_CAP, capped.pending());
-        assertEquals(1, store.writes());
+        assertEquals(SaveService.SOFT_CAP, capped.getPendingCount());
+        assertEquals(1, store.getWriteCount());
     }
 
     @Test
@@ -113,21 +113,21 @@ class SaveServiceTest {
         releaseDirtyCells(parkedCache, REFUSED_CELLS);
         parked.flush();
 
-        assertEquals(WriteLatch.FAILURE_THRESHOLD, store.writeAttempts());
+        assertEquals(WriteLatch.FAILURE_THRESHOLD, store.getWriteAttemptCount());
 
-        for (int sweep = 0; sweep < SWEEPS; sweep++) {
+        for (int sweep = 0; sweep < SWEEP_COUNT; sweep++) {
             clock.addAndGet(CellHandle.RETRY_MILLIS);
             parkedCache.sweep();
             parked.flush();
         }
 
-        assertEquals(WriteLatch.FAILURE_THRESHOLD, store.writeAttempts());
-        assertEquals(1, report.firstFailures());
-        assertEquals(1, report.latches());
+        assertEquals(WriteLatch.FAILURE_THRESHOLD, store.getWriteAttemptCount());
+        assertEquals(1, report.getFirstFailureCount());
+        assertEquals(1, report.getLatchCount());
 
-        assertFalse(parkedCache.flush());
-        assertEquals(WriteLatch.FAILURE_THRESHOLD + 1, store.writeAttempts());
-        assertEquals(1, report.failingCloses());
+        assertFalse(parkedCache.tryFlush());
+        assertEquals(WriteLatch.FAILURE_THRESHOLD + 1, store.getWriteAttemptCount());
+        assertEquals(1, report.getFailingCloseCount());
     }
 
     @Test
@@ -141,16 +141,16 @@ class SaveServiceTest {
         parkedCache.sweep();
 
         assertEquals(WriteLatch.MAX_HELD_DIRTY, parkedCache.liveCount());
-        assertEquals(1, report.dropAnnouncements());
+        assertEquals(1, report.getDropAnnouncementCount());
 
         recover(parkedCache, parked);
 
-        assertEquals(1, report.recoveries());
-        assertEquals(CELLS_OVER_THE_CAP, report.droppedCells());
-        assertEquals(WriteLatch.MAX_HELD_DIRTY, store.writes());
+        assertEquals(1, report.getRecoveryCount());
+        assertEquals(CELLS_OVER_THE_CAP, report.getDroppedCellCount());
+        assertEquals(WriteLatch.MAX_HELD_DIRTY, store.getWriteCount());
         assertNull(store.read(cellKey(CELLS_OVER_THE_CAP - 1)));
         assertNotNull(store.read(cellKey(CELLS_OVER_THE_CAP)));
-        assertFalse(parkedCache.flush());
+        assertFalse(parkedCache.tryFlush());
     }
 
     @Test
@@ -163,10 +163,10 @@ class SaveServiceTest {
 
         recover(parkedCache, parked);
 
-        assertEquals(REFUSED_CELLS, store.writes());
-        assertEquals(1, report.recoveries());
-        assertEquals(0, report.droppedCells());
-        assertTrue(parkedCache.flush());
+        assertEquals(REFUSED_CELLS, store.getWriteCount());
+        assertEquals(1, report.getRecoveryCount());
+        assertEquals(0, report.getDroppedCellCount());
+        assertTrue(parkedCache.tryFlush());
     }
 
     private CellHandle openDirty(CellCache target) {

@@ -29,46 +29,46 @@ class TreeRootsTest {
 
     @Test
     void theFirstUpdateFillsTheDiscNearestColumnFirst() {
-        assertTrue(roots.update(MID_CELL, MID_CELL, ONE_CELL, columns));
+        assertTrue(roots.tryUpdate(MID_CELL, MID_CELL, ONE_CELL, columns));
 
         assertEquals(UNIT_DISC, columns.added.size());
         assertEquals(TreeRoots.column(0, 0), columns.added.get(0));
         assertTrue(columns.removed.isEmpty());
-        assertEquals(UNIT_DISC, roots.columns());
-        assertFalse(roots.pending());
+        assertEquals(UNIT_DISC, roots.getColumnCount());
+        assertFalse(roots.isPending());
     }
 
     @Test
     void aMoveOf127BlocksChangesNothing() {
-        roots.update(NEAR_THE_EDGE, MID_CELL, ONE_CELL, columns);
+        roots.tryUpdate(NEAR_THE_EDGE, MID_CELL, ONE_CELL, columns);
         columns.clear();
 
-        assertFalse(roots.update(NEAR_THE_EDGE + TreeRoots.MOVE_BLOCKS - 1, MID_CELL, ONE_CELL, columns));
+        assertFalse(roots.tryUpdate(NEAR_THE_EDGE + TreeRoots.MOVE_BLOCKS - 1, MID_CELL, ONE_CELL, columns));
         assertTrue(columns.added.isEmpty());
         assertTrue(columns.removed.isEmpty());
     }
 
     @Test
     void aMoveOf128BlocksAddsAndRemovesTheCrescentsOnly() {
-        roots.update(NEAR_THE_EDGE, MID_CELL, ONE_CELL, columns);
+        roots.tryUpdate(NEAR_THE_EDGE, MID_CELL, ONE_CELL, columns);
         columns.clear();
 
-        assertTrue(roots.update(NEAR_THE_EDGE + TreeRoots.MOVE_BLOCKS, MID_CELL, ONE_CELL, columns));
+        assertTrue(roots.tryUpdate(NEAR_THE_EDGE + TreeRoots.MOVE_BLOCKS, MID_CELL, ONE_CELL, columns));
 
         assertEquals(Set.of(TreeRoots.column(-1, 0), TreeRoots.column(0, 1), TreeRoots.column(0, -1)),
                 new HashSet<>(columns.removed));
         assertEquals(Set.of(TreeRoots.column(2, 0), TreeRoots.column(1, 1), TreeRoots.column(1, -1)),
                 new HashSet<>(columns.added));
-        assertEquals(UNIT_DISC, roots.columns());
+        assertEquals(UNIT_DISC, roots.getColumnCount());
     }
 
     @Test
     void aTeleportReplacesTheDisc() {
-        roots.update(MID_CELL, MID_CELL, ONE_CELL, columns);
+        roots.tryUpdate(MID_CELL, MID_CELL, ONE_CELL, columns);
         Set<Long> before = new HashSet<>(columns.added);
         columns.clear();
 
-        assertTrue(roots.update(MID_CELL + TELEPORT, MID_CELL, ONE_CELL, columns));
+        assertTrue(roots.tryUpdate(MID_CELL + TELEPORT, MID_CELL, ONE_CELL, columns));
 
         assertEquals(before, new HashSet<>(columns.removed));
         assertEquals(UNIT_DISC, columns.added.size());
@@ -79,37 +79,37 @@ class TreeRootsTest {
 
     @Test
     void columnsArriveWithinThePerUpdateBudget() {
-        int updates = 0;
+        int updateCount = 0;
 
         do {
             columns.clear();
-            roots.update(MID_CELL, MID_CELL, WIDE, columns);
-            updates++;
+            roots.tryUpdate(MID_CELL, MID_CELL, WIDE, columns);
+            updateCount++;
             assertTrue(columns.added.size() <= TreeRoots.COLUMNS_PER_UPDATE);
-        } while (roots.pending());
+        } while (roots.isPending());
 
-        assertEquals(discSize(WIDE), roots.columns());
-        assertEquals(Math.ceilDiv(discSize(WIDE), TreeRoots.COLUMNS_PER_UPDATE), updates);
+        assertEquals(discColumnCount(WIDE), roots.getColumnCount());
+        assertEquals(Math.ceilDiv(discColumnCount(WIDE), TreeRoots.COLUMNS_PER_UPDATE), updateCount);
     }
 
     @Test
     void aWiderRadiusAddsTheOuterRingWithoutMoving() {
-        roots.update(MID_CELL, MID_CELL, ONE_CELL, columns);
+        roots.tryUpdate(MID_CELL, MID_CELL, ONE_CELL, columns);
         columns.clear();
 
-        assertTrue(roots.update(MID_CELL, MID_CELL, TWO_CELLS, columns));
+        assertTrue(roots.tryUpdate(MID_CELL, MID_CELL, TWO_CELLS, columns));
 
         assertEquals(TWO_CELL_DISC - UNIT_DISC, columns.added.size());
         assertTrue(columns.removed.isEmpty());
-        assertEquals(TWO_CELL_DISC, roots.columns());
+        assertEquals(TWO_CELL_DISC, roots.getColumnCount());
     }
 
-    private static int discSize(int radius) {
+    private static int discColumnCount(int radiusColumns) {
         int count = 0;
 
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                if (dx * dx + dz * dz <= radius * radius) {
+        for (int dx = -radiusColumns; dx <= radiusColumns; dx++) {
+            for (int dz = -radiusColumns; dz <= radiusColumns; dz++) {
+                if (dx * dx + dz * dz <= radiusColumns * radiusColumns) {
                     count++;
                 }
             }

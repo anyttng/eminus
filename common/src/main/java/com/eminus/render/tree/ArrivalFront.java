@@ -16,65 +16,65 @@ final class ArrivalFront {
     private LongOpenHashSet shownAncestors = new LongOpenHashSet();
     private LongOpenHashSet nextShown = new LongOpenHashSet();
     private LongOpenHashSet nextAncestors = new LongOpenHashSet();
-    private double front = NO_FRONT;
-    private double outsideFront = NO_FRONT;
+    private double frontBlocks = NO_FRONT;
+    private double outsideFrontBlocks = NO_FRONT;
     private double eyeX;
     private double eyeZ;
-    private double nearLimit;
-    private int waitingNear;
+    private double nearLimitBlocks;
+    private int waitingNearCount;
     private long holderKey;
     private @Nullable TreeNode holder;
 
-    void begin(double x, double z, double near) {
+    void begin(double x, double z, double nearBlocks) {
         eyeX = x;
         eyeZ = z;
-        nearLimit = near;
-        front = NO_FRONT;
-        outsideFront = NO_FRONT;
-        waitingNear = 0;
+        nearLimitBlocks = nearBlocks;
+        frontBlocks = NO_FRONT;
+        outsideFrontBlocks = NO_FRONT;
+        waitingNearCount = 0;
         holder = null;
     }
 
-    int waitingNear() {
-        return waitingNear;
+    int getWaitingNearCount() {
+        return waitingNearCount;
     }
 
     void waiting(long key, @Nullable TreeNode node) {
-        double distance = horizontalDistance(key);
-        if (distance < front) {
-            front = distance;
+        double distanceBlocks = horizontalDistanceBlocks(key);
+        if (distanceBlocks < frontBlocks) {
+            frontBlocks = distanceBlocks;
             holderKey = key;
             holder = node;
         }
 
-        if (distance < nearLimit) {
-            waitingNear++;
+        if (distanceBlocks < nearLimitBlocks) {
+            waitingNearCount++;
         }
     }
 
     void waitingOutside(long key) {
-        outsideFront = Math.min(outsideFront, horizontalDistance(key));
+        outsideFrontBlocks = Math.min(outsideFrontBlocks, horizontalDistanceBlocks(key));
     }
 
     FrontState state(CellFrame frame, int hiddenBehind, int hiddenUnder, int hiddenUnderOutOfView, long now) {
-        if (front == NO_FRONT) {
+        if (frontBlocks == NO_FRONT) {
             return FrontState.none(hiddenBehind, hiddenUnder, hiddenUnderOutOfView);
         }
 
         String place = holder == null ? FrontState.UNREQUESTED
-                : holder.building() ? FrontState.BUILDING : FrontState.FAILED;
-        long buildMillis = holder != null && holder.building() ? (now - holder.dispatchedAt()) / NANOS_PER_MILLI : 0L;
-        return new FrontState((int) front, CellKey.level(holderKey), CellFrame.originXOf(holderKey),
+                : holder.isBuilding() ? FrontState.BUILDING : FrontState.FAILED;
+        long buildMillis = holder != null && holder.isBuilding() ? (now - holder.getDispatchedAtNanos()) / NANOS_PER_MILLI : 0L;
+        return new FrontState((int) frontBlocks, CellKey.level(holderKey), CellFrame.originXOf(holderKey),
                 frame.originYOf(holderKey), CellFrame.originZOf(holderKey), place, buildMillis, hiddenBehind,
                 hiddenUnder, hiddenUnderOutOfView);
     }
 
-    boolean holds(long key, boolean inView) {
-        double nearest = inView ? front : outsideFront;
-        return nearest != NO_FRONT && horizontalDistance(key) > nearest && !shownNear(key);
+    boolean isHeldBack(long key, boolean isInView) {
+        double nearestBlocks = isInView ? frontBlocks : outsideFrontBlocks;
+        return nearestBlocks != NO_FRONT && horizontalDistanceBlocks(key) > nearestBlocks && !isShownNear(key);
     }
 
-    boolean wasShown(long key) {
+    boolean isShownLastWalk(long key) {
         return shown.contains(key);
     }
 
@@ -100,7 +100,7 @@ final class ArrivalFront {
         nextAncestors.clear();
     }
 
-    private boolean shownNear(long key) {
+    private boolean isShownNear(long key) {
         if (shown.contains(key) || shownAncestors.contains(key)) {
             return true;
         }
@@ -116,14 +116,14 @@ final class ArrivalFront {
         return false;
     }
 
-    private double horizontalDistance(long key) {
-        int side = DetailLevel.blocksPerCell(CellKey.level(key));
-        double dx = axis(CellFrame.originXOf(key), side, eyeX);
-        double dz = axis(CellFrame.originZOf(key), side, eyeZ);
+    private double horizontalDistanceBlocks(long key) {
+        int sideBlocks = DetailLevel.blocksPerCell(CellKey.level(key));
+        double dx = axisDistanceBlocks(CellFrame.originXOf(key), sideBlocks, eyeX);
+        double dz = axisDistanceBlocks(CellFrame.originZOf(key), sideBlocks, eyeZ);
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    private static double axis(int origin, int side, double eye) {
-        return Math.max(origin - eye, Math.max(0.0, eye - (origin + side)));
+    private static double axisDistanceBlocks(int origin, int sideBlocks, double eye) {
+        return Math.max(origin - eye, Math.max(0.0, eye - (origin + sideBlocks)));
     }
 }

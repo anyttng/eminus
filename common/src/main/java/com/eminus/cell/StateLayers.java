@@ -5,11 +5,11 @@ public interface StateLayers {
 
     int layered(int blockStateId, int fluidStateId, int blocks);
 
-    int layerBlocks(int stateId);
+    int getLayerBlocks(int stateId);
 
-    int layerBlock(int stateId);
+    int getLayerBlock(int stateId);
 
-    int layerFluid(int stateId);
+    int getLayerFluid(int stateId);
 
-    boolean holdsFluid(int stateId);
+    boolean hasFluid(int stateId);
 }

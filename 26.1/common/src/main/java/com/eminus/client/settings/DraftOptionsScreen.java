@@ -20,21 +20,20 @@ import org.jspecify.annotations.Nullable;
 
 abstract class DraftOptionsScreen extends OptionsSubScreen {
     private static final Component APPLY_CHANGES = Component.translatable(SettingsText.APPLY_CHANGES_KEY);
-    private static final int FOOTER_SPACING = 8;
-    static final boolean HOLDS_DRAFT = true;
-    static final boolean SHARES_DRAFT = false;
+    private static final int FOOTER_SPACING_PIXELS = 8;
+    static final boolean IS_HOLDING_DRAFT = true;
 
     protected final SettingsDraft draft;
-    private final boolean holdsDraft;
+    private final boolean isHoldingDraft;
     private final Consumer<Screen> back;
     private @Nullable Button applyChanges;
     private @Nullable HeaderedOptionsList headeredList;
 
-    DraftOptionsScreen(Screen lastScreen, Component title, SettingsDraft draft, boolean holdsDraft,
+    DraftOptionsScreen(Screen lastScreen, Component title, SettingsDraft draft, boolean isHoldingDraft,
             Consumer<Screen> back) {
         super(lastScreen, Minecraft.getInstance().options, title);
         this.draft = draft;
-        this.holdsDraft = holdsDraft;
+        this.isHoldingDraft = isHoldingDraft;
         this.back = back;
     }
 
@@ -62,8 +61,8 @@ abstract class DraftOptionsScreen extends OptionsSubScreen {
 
     @Override
     protected void addFooter() {
-        LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(FOOTER_SPACING));
-        if (this.holdsDraft) {
+        LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(FOOTER_SPACING_PIXELS));
+        if (this.isHoldingDraft) {
             this.applyChanges = footer.addChild(Button.builder(APPLY_CHANGES, button -> this.write()).build());
             footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).build());
         } else {
@@ -79,7 +78,7 @@ abstract class DraftOptionsScreen extends OptionsSubScreen {
 
     protected void draftChanged() {
         if (this.applyChanges != null) {
-            this.applyChanges.active = this.draft.changed();
+            this.applyChanges.active = this.draft.isChanged();
         }
     }
 
@@ -96,7 +95,7 @@ abstract class DraftOptionsScreen extends OptionsSubScreen {
 
     @Override
     public void onClose() {
-        if (!this.holdsDraft) {
+        if (!this.isHoldingDraft) {
             this.applyUnsavedChanges();
         }
 

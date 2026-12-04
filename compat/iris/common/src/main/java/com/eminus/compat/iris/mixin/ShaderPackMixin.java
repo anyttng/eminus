@@ -51,7 +51,7 @@ public abstract class ShaderPackMixin implements DistantHorizonsPack, DeclaredCo
     private ShaderPackOptions shaderPackOptions;
 
     @Unique
-    private boolean eminus$distantHorizons;
+    private boolean eminus$isDistantHorizons;
 
     @Unique
     private ContractDeclarations eminus$contractDeclarations;
@@ -59,17 +59,17 @@ public abstract class ShaderPackMixin implements DistantHorizonsPack, DeclaredCo
     @ModifyVariable(method = CONSTRUCTOR, at = @At(value = "STORE", ordinal = 0), argsOnly = true)
     private ImmutableList<StringPair> eminus$defineDistantHorizons(ImmutableList<StringPair> defines,
             @Local(argsOnly = true) Path root) {
-        eminus$distantHorizons = DhPackFiles.takesDhPath(root, IrisShaderPack.distantHorizonsChosen(),
+        eminus$isDistantHorizons = DhPackFiles.shouldTakeDhPath(root, IrisShaderPack.isDistantHorizonsChosen(),
                 IrisPlatformHelpers.getInstance().isModLoaded(DISTANT_HORIZONS_ID));
-        return !eminus$distantHorizons ? defines
+        return !eminus$isDistantHorizons ? defines
                 : ImmutableList.<StringPair>builder().addAll(defines).add(new StringPair(DhPackFiles.MACRO, DEFINED))
                         .build();
     }
 
     @Unique
     @Override
-    public boolean eminus$distantHorizons() {
-        return eminus$distantHorizons;
+    public boolean eminus$isDistantHorizons() {
+        return eminus$isDistantHorizons;
     }
 
     @ModifyArg(method = CONSTRUCTOR, at = @At(value = "INVOKE", target = INCLUDE_GRAPH), index = STARTS)
@@ -94,7 +94,7 @@ public abstract class ShaderPackMixin implements DistantHorizonsPack, DeclaredCo
 
     @Unique
     @Override
-    public ContractDeclarations eminus$contractDeclarations() {
+    public ContractDeclarations eminus$getContractDeclarations() {
         return eminus$contractDeclarations;
     }
 }

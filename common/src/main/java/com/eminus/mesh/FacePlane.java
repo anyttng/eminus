@@ -5,11 +5,11 @@ import java.util.Arrays;
 import com.eminus.cell.DetailLevel;
 
 public final class FacePlane {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
 
-    private final long[] data = new long[SIDE * SIDE];
-    private final int[] occlusion = new int[SIDE * SIDE];
-    private final int[] rows = new int[SIDE];
+    private final long[] data = new long[SIDE_VOXELS * SIDE_VOXELS];
+    private final int[] occlusion = new int[SIDE_VOXELS * SIDE_VOXELS];
+    private final int[] rows = new int[SIDE_VOXELS];
 
     private int count;
 
@@ -19,21 +19,21 @@ public final class FacePlane {
     }
 
     public void set(int u, int v, long value, int word) {
-        data[v * SIDE + u] = value;
-        occlusion[v * SIDE + u] = word;
+        data[v * SIDE_VOXELS + u] = value;
+        occlusion[v * SIDE_VOXELS + u] = word;
         rows[v] |= 1 << u;
         count++;
     }
 
     public long data(int u, int v) {
-        return data[v * SIDE + u];
+        return data[v * SIDE_VOXELS + u];
     }
 
     public int occlusion(int u, int v) {
-        return occlusion[v * SIDE + u];
+        return occlusion[v * SIDE_VOXELS + u];
     }
 
-    public int row(int v) {
+    public int getRow(int v) {
         return rows[v];
     }
 

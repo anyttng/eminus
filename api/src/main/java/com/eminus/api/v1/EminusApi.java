@@ -20,11 +20,11 @@ public final class EminusApi {
      * Whether a far renderer runs for the dimension the client holds. Call on the render thread.
      */
     public static FarLayerStatus status() {
-        if (ClientSession.renderer() != null) {
+        if (ClientSession.getRenderer() != null) {
             return FarLayerStatus.RUNNING;
         }
 
-        return ClientSession.refusal() == null ? FarLayerStatus.NO_LEVEL : FarLayerStatus.REFUSED;
+        return ClientSession.getRefusal() == null ? FarLayerStatus.NO_LEVEL : FarLayerStatus.REFUSED;
     }
 
     /**
@@ -32,7 +32,7 @@ public final class EminusApi {
      * answers {@link FarLayerStatus#REFUSED}. Call on the render thread.
      */
     public static @Nullable String refusal() {
-        return ClientSession.refusal();
+        return ClientSession.getRefusal();
     }
 
     /**
@@ -41,7 +41,7 @@ public final class EminusApi {
      * any thread, once mod loading has finished.
      */
     public static int farDistanceBlocks() {
-        return FarDistance.cellsToBlocks(SettingsService.get().settings().farRenderCells());
+        return FarDistance.cellsToBlocks(SettingsService.get().getSettings().farRenderCells());
     }
 
     /**
@@ -50,9 +50,9 @@ public final class EminusApi {
      * completes once that thread has taken the request, and completes exceptionally when the renderer stops first.
      */
     public static @Nullable CompletableFuture<FarLayerState> farLayer() {
-        FarRenderer renderer = ClientSession.renderer();
+        FarRenderer renderer = ClientSession.getRenderer();
         return renderer == null ? null
-                : renderer.state().thenApply(state -> new FarLayerState(state.dimension(), state.settled()));
+                : renderer.state().thenApply(state -> new FarLayerState(state.dimension(), state.isSettled()));
     }
 
     /**

@@ -51,10 +51,10 @@ final class FakeModels implements MeshModels {
     private final Set<List<Integer>> overlaid = new HashSet<>();
     private final Map<Integer, Integer> layers = new HashMap<>();
 
-    private int requests;
+    private int requestCount;
     private int nextDerived = FIRST_DERIVED_MODEL;
-    private boolean throwOnMetadata;
-    private boolean errorOnMetadata;
+    private boolean shouldThrowOnMetadata;
+    private boolean shouldErrorOnMetadata;
 
     void define(int stateId, int modelId, int metadata) {
         ids.put(stateId, modelId);
@@ -105,13 +105,13 @@ final class FakeModels implements MeshModels {
         words.put(overlayModelId, metadata);
     }
 
-    void holds(int stateId, int fluid, float height) {
+    void holds(int stateId, int fluid, float heightVoxels) {
         fluidKinds.put(stateId, fluid);
-        fluidHeights.put(stateId, height);
+        fluidHeights.put(stateId, heightVoxels);
     }
 
-    void water(int stateId, float height) {
-        holds(stateId, 0, height);
+    void water(int stateId, float heightVoxels) {
+        holds(stateId, 0, heightVoxels);
         waters.add(stateId);
     }
 
@@ -140,8 +140,8 @@ final class FakeModels implements MeshModels {
         partialHeights.add(modelId);
     }
 
-    void inset(int modelId, Direction face, float inset) {
-        insets.put(List.of(modelId, face.get3DDataValue()), inset);
+    void inset(int modelId, Direction face, float insetVoxels) {
+        insets.put(List.of(modelId, face.get3DDataValue()), insetVoxels);
     }
 
     void unbake(int stateId) {
@@ -153,15 +153,15 @@ final class FakeModels implements MeshModels {
     }
 
     void throwOnMetadata() {
-        throwOnMetadata = true;
+        shouldThrowOnMetadata = true;
     }
 
     void errorOnMetadata() {
-        errorOnMetadata = true;
+        shouldErrorOnMetadata = true;
     }
 
-    int requests() {
-        return requests;
+    int getRequestCount() {
+        return requestCount;
     }
 
     private int derive(int metadata, int heightFrom) {
@@ -174,7 +174,7 @@ final class FakeModels implements MeshModels {
         return id;
     }
 
-    int waiting() {
+    int getWaitingCount() {
         return waiters.size();
     }
 
@@ -195,7 +195,7 @@ final class FakeModels implements MeshModels {
     @Override
     public int modelId(int stateId, Runnable whenBaked) {
         if (unbaked.contains(stateId)) {
-            requests++;
+            requestCount++;
             waiters.add(whenBaked);
             return MISSING;
         }
@@ -216,7 +216,7 @@ final class FakeModels implements MeshModels {
     @Override
     public int fluidModelId(int stateId, Runnable whenBaked) {
         if (unbakedFluids.contains(stateId)) {
-            requests++;
+            requestCount++;
             waiters.add(whenBaked);
             return MISSING;
         }
@@ -226,27 +226,27 @@ final class FakeModels implements MeshModels {
     }
 
     @Override
-    public int submergedModelId(int modelId) {
+    public int getSubmergedModelId(int modelId) {
         return submergedIds.getOrDefault(modelId, modelId);
     }
 
     @Override
-    public int opaqueModelId(int modelId) {
+    public int getOpaqueModelId(int modelId) {
         return opaqueIds.getOrDefault(modelId, modelId);
     }
 
     @Override
-    public int[] pieceIds(int modelId) {
+    public int[] getPieceIds(int modelId) {
         return pieceIds.getOrDefault(modelId, new int[0]);
     }
 
     @Override
-    public int overlayModelId(int modelId) {
+    public int getOverlayModelId(int modelId) {
         return overlayIds.getOrDefault(modelId, NO_OVERLAY);
     }
 
     @Override
-    public int oneSidedModelId(int modelId) {
+    public int getOneSidedModelId(int modelId) {
         return oneSidedIds.computeIfAbsent(modelId,
                 id -> derive(words.getOrDefault(id, 0) | ModelMetadata.ONE_SIDED, id));
     }
@@ -256,18 +256,18 @@ final class FakeModels implements MeshModels {
         return inwardIds.computeIfAbsent(List.of(seabedModelId, fluidModelId), pair -> {
             int id = derive(ModelMetadata.pack(FaceMask.ALL, FaceMask.NONE, FaceMask.NONE, 0,
                     ModelMetadata.FLUID | ModelMetadata.ONE_SIDED | ModelMetadata.INWARD), fluidModelId);
-            tintRows.put(id, tintRow(seabedModelId));
+            tintRows.put(id, getTintRow(seabedModelId));
             return id;
         });
     }
 
     @Override
-    public int metadata(int modelId) {
-        if (throwOnMetadata) {
+    public int getMetadata(int modelId) {
+        if (shouldThrowOnMetadata) {
             throw new IllegalStateException("The fake model table refuses to answer.");
         }
 
-        if (errorOnMetadata) {
+        if (shouldErrorOnMetadata) {
             throw new LinkageError("The fake model table fails to link.");
         }
 
@@ -275,32 +275,32 @@ final class FakeModels implements MeshModels {
     }
 
     @Override
-    public float inset(int modelId, int face) {
+    public float getInsetVoxels(int modelId, int face) {
         return insets.getOrDefault(List.of(modelId, face), FLUSH);
     }
 
     @Override
-    public int solidFaces(int modelId) {
+    public int getSolidFaces(int modelId) {
         return solidFaces.getOrDefault(modelId, FaceMask.NONE);
     }
 
     @Override
-    public boolean skipsFace(int stateId, int facingStateId, Direction face) {
+    public boolean shouldSkipFace(int stateId, int facingStateId, Direction face) {
         return skipped.contains(List.of(stateId, facingStateId));
     }
 
     @Override
-    public boolean overlaysFluid(int stateId, int facingStateId) {
+    public boolean isOverlayingFluid(int stateId, int facingStateId) {
         return overlaid.contains(List.of(stateId, facingStateId));
     }
 
     @Override
-    public int tintRow(int modelId) {
+    public int getTintRow(int modelId) {
         return tintRows.getOrDefault(modelId, BiomeColors.NO_ROW);
     }
 
     @Override
-    public boolean fillsHeight(int modelId) {
+    public boolean isFillingHeight(int modelId) {
         return !partialHeights.contains(modelId);
     }
 
@@ -311,38 +311,38 @@ final class FakeModels implements MeshModels {
     }
 
     @Override
-    public boolean holdsFluid(int stateId) {
+    public boolean hasFluid(int stateId) {
         return fluidKinds.containsKey(stateId);
     }
 
     @Override
-    public boolean sameFluid(int stateId, int otherStateId) {
+    public boolean isSameFluid(int stateId, int otherStateId) {
         Integer fluid = fluidKinds.get(stateId);
         return fluid != null && fluid.equals(fluidKinds.get(otherStateId));
     }
 
     @Override
-    public boolean water(int stateId) {
+    public boolean isWater(int stateId) {
         return waters.contains(stateId);
     }
 
     @Override
-    public float fluidHeight(int stateId) {
+    public float getFluidHeightVoxels(int stateId) {
         return fluidHeights.getOrDefault(stateId, 0.0F);
     }
 
     @Override
-    public int layerBlocks(int stateId) {
+    public int getLayerBlocks(int stateId) {
         return layers.getOrDefault(stateId, StateLayers.NOT_LAYERED);
     }
 
     @Override
-    public boolean solid(int stateId) {
+    public boolean isSolid(int stateId) {
         return solids.contains(stateId);
     }
 
     @Override
-    public int shade(int stateId) {
+    public int getShade(int stateId) {
         return shades.getOrDefault(stateId, StateShade.PERMEABLE);
     }
 }

@@ -23,7 +23,7 @@ class CellRecordTest {
     private static final long GRASS = VoxelEntry.pack(9, 4, VoxelEntry.light(15, 0));
     private static final int VERSION_OFFSET = 0;
     private static final int LENGTH_OFFSET = Byte.BYTES;
-    private static final int BIOMES = 64;
+    private static final int BIOME_COUNT = 64;
     private static final int LIGHT_LEVELS = 16;
     private static final int INDEX_STRIDE = 3;
     private static final byte FLIPPED_BITS = 0x5A;
@@ -43,14 +43,14 @@ class CellRecordTest {
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
             long key = CellKey.pack(level, 5, -2, -9);
             Cell cell = Cell.blank(key);
-            cell.set(0, 0, 0, STONE);
-            cell.set(31, 31, 31, GRASS);
-            cell.set(16, 7, 3, STONE);
+            cell.trySet(0, 0, 0, STONE);
+            cell.trySet(31, 31, 31, GRASS);
+            cell.trySet(16, 7, 3, STONE);
 
             Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
             assertSameCell(cell, decoded);
-            assertEquals(3, decoded.paletteSize());
+            assertEquals(3, decoded.getPaletteEntryCount());
         }
     }
 
@@ -62,30 +62,30 @@ class CellRecordTest {
         Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
         assertSameCell(cell, decoded);
-        assertEquals(DetailLevel.VOXELS_PER_CELL + 1, decoded.paletteSize());
+        assertEquals(DetailLevel.VOXELS_PER_CELL + 1, decoded.getPaletteEntryCount());
     }
 
     @Test
     void aRecordIsSmallerThanTheCellItCarries() {
         long key = CellKey.pack(0, 0, 0, 0);
         Cell cell = Cell.blank(key);
-        cell.set(1, 2, 3, STONE);
+        cell.trySet(1, 2, 3, STONE);
 
         assertTrue(CellRecord.encode(cell).length < DetailLevel.VOXELS_PER_CELL * Short.BYTES);
     }
 
     @ParameterizedTest
     @ValueSource(ints = {1, 200, 300, Cell.MAX_PALETTE})
-    void aCellSurvivesTheRoundTripWhateverItsPaletteSize(int paletteSize) {
+    void aCellSurvivesTheRoundTripWhateverItsPaletteSize(int paletteEntryCount) {
         long key = CellKey.pack(0, 1, -1, 2);
-        long[] palette = new long[paletteSize];
-        for (int entry = 0; entry < paletteSize; entry++) {
-            palette[entry] = VoxelEntry.pack(entry + 1, entry % BIOMES, VoxelEntry.light(entry % LIGHT_LEVELS, 0));
+        long[] palette = new long[paletteEntryCount];
+        for (int entry = 0; entry < paletteEntryCount; entry++) {
+            palette[entry] = VoxelEntry.pack(entry + 1, entry % BIOME_COUNT, VoxelEntry.light(entry % LIGHT_LEVELS, 0));
         }
 
         short[] indices = new short[DetailLevel.VOXELS_PER_CELL];
         for (int voxel = 0; voxel < indices.length; voxel++) {
-            indices[voxel] = (short) ((voxel * INDEX_STRIDE + 1) % paletteSize);
+            indices[voxel] = (short) ((voxel * INDEX_STRIDE + 1) % paletteEntryCount);
         }
 
         Cell cell = Cell.of(key, palette, indices);
@@ -93,8 +93,8 @@ class CellRecordTest {
         Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
         assertArrayEquals(cell.copyPalette(), decoded.copyPalette());
-        assertArrayEquals(cell.indices(), decoded.indices());
-        assertEquals(cell.occupancy(), decoded.occupancy());
+        assertArrayEquals(cell.getIndices(), decoded.getIndices());
+        assertEquals(cell.getOccupancy(), decoded.getOccupancy());
     }
 
     @Test
@@ -108,8 +108,8 @@ class CellRecordTest {
     void aZstdRecordOfStoreFormatThreeStillDecodes() {
         long key = CellKey.pack(0, 2, 1, -4);
         Cell few = Cell.blank(key);
-        few.set(16, 7, 3, STONE);
-        few.set(0, 0, 0, GRASS);
+        few.trySet(16, 7, 3, STONE);
+        few.trySet(0, 0, 0, GRASS);
 
         for (Cell cell : List.of(few, distinctPerVoxel(key))) {
             byte[] record = LegacyRecords.zstd(cell);
@@ -171,7 +171,7 @@ class CellRecordTest {
         for (int y = 0; y < DetailLevel.VOXELS_PER_SIDE; y++) {
             for (int z = 0; z < DetailLevel.VOXELS_PER_SIDE; z++) {
                 for (int x = 0; x < DetailLevel.VOXELS_PER_SIDE; x++) {
-                    cell.set(x, y, z, VoxelEntry.pack(++voxel, 4, VoxelEntry.light(0, 0)));
+                    cell.trySet(x, y, z, VoxelEntry.pack(++voxel, 4, VoxelEntry.light(0, 0)));
                 }
             }
         }
@@ -180,9 +180,9 @@ class CellRecordTest {
     }
 
     private static void assertSameCell(Cell expected, Cell actual) {
-        assertEquals(expected.key(), actual.key());
-        assertEquals(expected.occupancy(), actual.occupancy());
-        assertEquals(expected.paletteSize(), actual.paletteSize());
+        assertEquals(expected.getKey(), actual.getKey());
+        assertEquals(expected.getOccupancy(), actual.getOccupancy());
+        assertEquals(expected.getPaletteEntryCount(), actual.getPaletteEntryCount());
 
         for (int y = 0; y < DetailLevel.VOXELS_PER_SIDE; y++) {
             for (int z = 0; z < DetailLevel.VOXELS_PER_SIDE; z++) {

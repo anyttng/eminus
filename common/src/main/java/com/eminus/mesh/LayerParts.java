@@ -9,13 +9,13 @@ final class LayerParts {
             return entry;
         }
 
-        int highGap = VoxelEntry.highGap(entry);
-        return VoxelEntry.withGaps(entry, voxelBlocks - highGap - blocks, highGap);
+        int highGapBlocks = VoxelEntry.highGapBlocks(entry);
+        return VoxelEntry.withGaps(entry, voxelBlocks - highGapBlocks - blocks, highGapBlocks);
     }
 
     static long fluid(long entry, int blocks) {
         return blocks == StateLayers.NOT_LAYERED ? entry
-                : VoxelEntry.withGaps(entry, VoxelEntry.lowGap(entry), VoxelEntry.highGap(entry) + blocks);
+                : VoxelEntry.withGaps(entry, VoxelEntry.lowGapBlocks(entry), VoxelEntry.highGapBlocks(entry) + blocks);
     }
 
     private LayerParts() {

@@ -56,10 +56,10 @@ public final class ClientSession {
     private static final String WITH_LEVEL = "a renderer starts only with a runtime and a level";
     private static final String TESTED = "hasSingleplayerServer tests it";
 
-    private static boolean heldChunksPending;
-    private static boolean overShaderPack;
-    private static boolean inShaderPack;
-    private static boolean throughDhPrograms;
+    private static boolean areHeldChunksPending;
+    private static boolean isOverShaderPack;
+    private static boolean isInShaderPack;
+    private static boolean isThroughDhPrograms;
     private static int renderedBiomeBlend;
     private static @Nullable ToIntFunction<BlockState> renderedPackIds;
     private static PackBlocks renderedPackBlocks = PackBlocks.NONE;
@@ -79,10 +79,10 @@ public final class ClientSession {
         IrisShaderPack.listenToShadowPass();
         Minecraft minecraft = Minecraft.getInstance();
         world = worldName(minecraft);
-        Settings settings = SettingsService.get().settings();
+        Settings settings = SettingsService.get().getSettings();
         instance = EminusInstance.start(
                 storeBase(minecraft),
-                settings.workerThreads(),
+                settings.workerThreadCount(),
                 settings.lodQuality().storedLevel(),
                 System::currentTimeMillis);
     }
@@ -118,28 +118,28 @@ public final class ClientSession {
             return;
         }
 
-        if (!updated.ingestion() && level != null) {
-            heldChunksPending = true;
+        if (!updated.isIngestionOn() && level != null) {
+            areHeldChunksPending = true;
         }
 
-        if (updated.lodQuality().storedLevel() != instance.lowestStoredLevel()) {
+        if (updated.lodQuality().storedLevel() != instance.getLowestStoredLevel()) {
             restartSession();
             return;
         }
 
-        if (updated.workerThreads() != instance.workerThreads()) {
-            instance.resizeWorkers(updated.workerThreads());
+        if (updated.workerThreadCount() != instance.getWorkerThreadCount()) {
+            instance.resizeWorkers(updated.workerThreadCount());
         }
 
         if (runtime == null || rendered == null) {
             return;
         }
 
-        boolean resizes = FarRenderer.resizes(rendered, updated);
-        if (FarRenderer.recreates(rendered, updated) || (resizes && renderer == null)) {
+        boolean shouldResize = FarRenderer.shouldResize(rendered, updated);
+        if (FarRenderer.shouldRecreate(rendered, updated) || (shouldResize && renderer == null)) {
             restartRenderer();
         } else if (renderer != null) {
-            if (resizes) {
+            if (shouldResize) {
                 renderer.resize(Minecraft.getInstance(), updated);
             }
             renderer.retexture(updated.lodQuality());
@@ -161,35 +161,35 @@ public final class ClientSession {
     }
 
     public static void drawFarLayerOverShaderPack() {
-        if (renderer != null && overShaderPack && !inShaderPack) {
+        if (renderer != null && isOverShaderPack && !isInShaderPack) {
             renderer.frame(Minecraft.getInstance());
         }
     }
 
     public static void drawFarLayerInShaderPack(Object pipeline, PackSlot slot) {
-        if (renderer != null && inShaderPack) {
+        if (renderer != null && isInShaderPack) {
             IrisShaderPack.drawInPack(renderer, pipeline, slot);
         }
     }
 
     public static void drawFarLayerInShadowPass(Matrix4fc shadowView, Matrix4fc shadowProjection) {
-        if (renderer != null && inShaderPack) {
+        if (renderer != null && isInShaderPack) {
             IrisShaderPack.drawShadow(renderer, shadowView, shadowProjection);
         }
     }
 
     public static void drawTranslucentFarLayerInShadowPass() {
-        if (renderer != null && inShaderPack) {
+        if (renderer != null && isInShaderPack) {
             IrisShaderPack.drawShadowTranslucent(renderer);
         }
     }
 
-    public static boolean drawsInOwnTarget() {
+    public static boolean isDrawingInOwnTarget() {
         return ownTargetRenderer() != null;
     }
 
     private static @Nullable FarRenderer ownTargetRenderer() {
-        return overShaderPack ? null : renderer;
+        return isOverShaderPack ? null : renderer;
     }
 
     public static void overrideNearField() {
@@ -198,14 +198,14 @@ public final class ClientSession {
             renderer.newFrame();
         }
         readShaderPack();
-        if (renderer == null || client.level == null || overShaderPack) {
+        if (renderer == null || client.level == null || isOverShaderPack) {
             NearFieldOverride.skip();
             return;
         }
 
         GameFrame game = GameFrames.read(client);
-        if (renderer.covers(game.fog(), game.renderDistance())) {
-            GameFrames.overrideNearField(client, game.cameraInAir() && !SettingsService.get().settings().fog());
+        if (renderer.isCovering(game.fog(), game.renderDistanceChunks())) {
+            GameFrames.overrideNearField(client, game.isCameraInAir() && !SettingsService.get().getSettings().hasFog());
             NearFieldOverride.apply();
         } else {
             NearFieldOverride.skip();
@@ -213,41 +213,41 @@ public final class ClientSession {
     }
 
     private static void readShaderPack() {
-        boolean inUse = IrisShaderPack.inUse();
-        boolean inside = inUse && renderer != null && IrisShaderPack.packPathReady(renderer);
-        boolean dhPrograms = inside && IrisShaderPack.throughDhPrograms();
+        boolean isInUse = IrisShaderPack.isInUse();
+        boolean isInside = isInUse && renderer != null && IrisShaderPack.tryPreparePackPath(renderer);
+        boolean isDrawingThroughDhPrograms = isInside && IrisShaderPack.isDrawingThroughDhPrograms();
         if (renderer != null) {
-            renderer.cutWith(inUse && !inside ? IrisShaderPack.overFrameCuts() : AlphaCuts.OWN);
+            renderer.cutWith(isInUse && !isInside ? IrisShaderPack.overFrameCuts() : AlphaCuts.OWN);
         }
-        if (inUse != overShaderPack || inside != inShaderPack || dhPrograms != throughDhPrograms) {
-            overShaderPack = inUse;
-            inShaderPack = inside;
-            throughDhPrograms = dhPrograms;
-            Eminus.LOGGER.info(dhPrograms
+        if (isInUse != isOverShaderPack || isInside != isInShaderPack || isDrawingThroughDhPrograms != isThroughDhPrograms) {
+            isOverShaderPack = isInUse;
+            isInShaderPack = isInside;
+            isThroughDhPrograms = isDrawingThroughDhPrograms;
+            Eminus.LOGGER.info(isDrawingThroughDhPrograms
                     ? "Shader pack has no Eminus contract: the far layer draws through its Distant Horizons programs"
-                    : inside ? "Shader pack carries the Eminus contract: the far layer draws inside the pack"
-                    : inUse ? "Shader pack in use: the far layer draws over the pack's finished frame"
+                    : isInside ? "Shader pack carries the Eminus contract: the far layer draws inside the pack"
+                    : isInUse ? "Shader pack in use: the far layer draws over the pack's finished frame"
                     : "No shader pack: the far layer draws in its own target");
         }
     }
 
-    public static @Nullable EminusInstance instance() {
+    public static @Nullable EminusInstance getInstance() {
         return instance;
     }
 
-    public static @Nullable DimensionRuntime runtime() {
+    public static @Nullable DimensionRuntime getRuntime() {
         return runtime;
     }
 
-    public static @Nullable FarRenderer renderer() {
+    public static @Nullable FarRenderer getRenderer() {
         return renderer;
     }
 
-    public static PackBlocks packBlocks() {
+    public static PackBlocks getPackBlocks() {
         return renderedPackBlocks;
     }
 
-    public static @Nullable String refusal() {
+    public static @Nullable String getRefusal() {
         return refusal;
     }
 
@@ -266,7 +266,7 @@ public final class ClientSession {
         restartOnStaleInputs(minecraft);
         StoreUpgradeNotice.post(minecraft);
         SaveImports.tick(minecraft, instance, runtime, level);
-        if (heldChunksPending) {
+        if (areHeldChunksPending) {
             submitHeldChunks();
         }
 
@@ -358,7 +358,7 @@ public final class ClientSession {
             return null;
         }
 
-        return SettingsService.get().settings().ingestion() ? runtime.ingest() : null;
+        return SettingsService.get().getSettings().isIngestionOn() ? runtime.getIngest() : null;
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -367,7 +367,7 @@ public final class ClientSession {
             return null;
         }
 
-        return SettingsService.get().settings().ingestion() ? runtime.beams() : null;
+        return SettingsService.get().getSettings().isIngestionOn() ? runtime.getBeams() : null;
     }
 
     private static void swapLevel(@Nullable ClientLevel current) {
@@ -375,7 +375,7 @@ public final class ClientSession {
         if (current == null) {
             stopRenderer();
             releaseRuntime();
-            heldChunksPending = false;
+            areHeldChunksPending = false;
             return;
         }
 
@@ -386,7 +386,7 @@ public final class ClientSession {
         runtime = Objects.requireNonNull(instance, IN_SESSION).acquire(identityOf(current), current.getMinY());
         StoreUpgradeNotice.opened(runtime);
         startRenderer(next, replacedArenaBytes);
-        heldChunksPending = true;
+        areHeldChunksPending = true;
     }
 
     private static void releaseRuntime() {
@@ -408,12 +408,12 @@ public final class ClientSession {
             return;
         }
 
-        heldChunksPending = false;
+        areHeldChunksPending = false;
         ChunkPos center = minecraft.player.chunkPosition();
-        int radius = minecraft.options.getEffectiveRenderDistance() + CLIENT_EXTRA_CHUNKS;
+        int radiusChunks = minecraft.options.getEffectiveRenderDistance() + CLIENT_EXTRA_CHUNKS;
 
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
+        for (int dx = -radiusChunks; dx <= radiusChunks; dx++) {
+            for (int dz = -radiusChunks; dz <= radiusChunks; dz++) {
                 int chunkX = center.x() + dx;
                 int chunkZ = center.z() + dz;
                 LevelChunk chunk = shown.getChunkSource().getChunkNow(chunkX, chunkZ);
@@ -437,7 +437,7 @@ public final class ClientSession {
     }
 
     private static long replacedArenaBytes() {
-        return renderer == null ? 0L : renderer.arenaBytes();
+        return renderer == null ? 0L : renderer.getArenaBytes();
     }
 
     private static void startRenderer(Gpu gpu, long replacedArenaBytes) {
@@ -451,7 +451,7 @@ public final class ClientSession {
     }
 
     private static Settings captureRenderedInputs(Minecraft minecraft) {
-        Settings settings = SettingsService.get().settings();
+        Settings settings = SettingsService.get().getSettings();
         rendered = settings;
         renderedBiomeBlend = minecraft.options.biomeBlendRadius().get();
         renderedPackIds = IrisShaderPack.packIds(renderedPackIds);

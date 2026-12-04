@@ -33,10 +33,10 @@ final class FlowerBedQuads {
         return bed;
     }
 
-    static List<ModelQuad> petals(float height) {
+    static List<ModelQuad> petals(float heightVoxels) {
         return List.of(
-                quad(new float[] {0, height, 0, 0, height, 1, 1, height, 1, 1, height, 0}),
-                quad(new float[] {0, height, 0, 1, height, 0, 1, height, 1, 0, height, 1}));
+                quad(new float[] {0, heightVoxels, 0, 0, heightVoxels, 1, 1, heightVoxels, 1, 1, heightVoxels, 0}),
+                quad(new float[] {0, heightVoxels, 0, 1, heightVoxels, 0, 1, heightVoxels, 1, 0, heightVoxels, 1}));
     }
 
     static List<ModelQuad> stem(float x, float z) {

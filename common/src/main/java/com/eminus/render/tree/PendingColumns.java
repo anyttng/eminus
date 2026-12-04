@@ -27,14 +27,14 @@ final class PendingColumns {
 
     void waiting(CellFrame frame, long key) {
         int bottom = frame.originYOf(key);
-        int side = DetailLevel.blocksPerCell(CellKey.level(key));
-        int top = bottom + side;
+        int sideBlocks = DetailLevel.blocksPerCell(CellKey.level(key));
+        int top = bottom + sideBlocks;
         int firstX = Math.floorDiv(CellFrame.originXOf(key), COLUMN_BLOCKS);
         int firstZ = Math.floorDiv(CellFrame.originZOf(key), COLUMN_BLOCKS);
-        int columns = side / COLUMN_BLOCKS;
+        int columnCount = sideBlocks / COLUMN_BLOCKS;
 
-        for (int x = firstX; x < firstX + columns; x++) {
-            for (int z = firstZ; z < firstZ + columns; z++) {
+        for (int x = firstX; x < firstX + columnCount; x++) {
+            for (int z = firstZ; z < firstZ + columnCount; z++) {
                 long column = column(x, z);
                 if (bottom > highestBottom.get(column)) {
                     highestBottom.put(column, bottom);
@@ -47,19 +47,19 @@ final class PendingColumns {
         }
     }
 
-    boolean over(CellFrame frame, long key) {
+    boolean isOverWaiting(CellFrame frame, long key) {
         if (lowestTop.isEmpty()) {
             return false;
         }
 
         int bottom = frame.originYOf(key);
-        int side = DetailLevel.blocksPerCell(CellKey.level(key));
+        int sideBlocks = DetailLevel.blocksPerCell(CellKey.level(key));
         int firstX = Math.floorDiv(CellFrame.originXOf(key), COLUMN_BLOCKS);
         int firstZ = Math.floorDiv(CellFrame.originZOf(key), COLUMN_BLOCKS);
-        int columns = side / COLUMN_BLOCKS;
+        int columnCount = sideBlocks / COLUMN_BLOCKS;
 
-        for (int x = firstX; x < firstX + columns; x++) {
-            for (int z = firstZ; z < firstZ + columns; z++) {
+        for (int x = firstX; x < firstX + columnCount; x++) {
+            for (int z = firstZ; z < firstZ + columnCount; z++) {
                 if (lowestTop.get(column(x, z)) <= bottom) {
                     return true;
                 }
@@ -69,19 +69,19 @@ final class PendingColumns {
         return false;
     }
 
-    boolean under(CellFrame frame, long key) {
+    boolean isUnderWaiting(CellFrame frame, long key) {
         if (highestBottom.isEmpty()) {
             return false;
         }
 
         int top = frame.originYOf(key) + DetailLevel.blocksPerCell(CellKey.level(key));
-        int side = DetailLevel.blocksPerCell(CellKey.level(key));
+        int sideBlocks = DetailLevel.blocksPerCell(CellKey.level(key));
         int firstX = Math.floorDiv(CellFrame.originXOf(key), COLUMN_BLOCKS);
         int firstZ = Math.floorDiv(CellFrame.originZOf(key), COLUMN_BLOCKS);
-        int columns = side / COLUMN_BLOCKS;
+        int columnCount = sideBlocks / COLUMN_BLOCKS;
 
-        for (int x = firstX; x < firstX + columns; x++) {
-            for (int z = firstZ; z < firstZ + columns; z++) {
+        for (int x = firstX; x < firstX + columnCount; x++) {
+            for (int z = firstZ; z < firstZ + columnCount; z++) {
                 if (highestBottom.get(column(x, z)) >= top) {
                     return true;
                 }

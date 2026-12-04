@@ -16,20 +16,20 @@ class CellFrameTest {
             CellFrame frame = new CellFrame(minBlockY);
 
             for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
-                int voxelSize = DetailLevel.blocksPerVoxel(level);
+                int voxelBlocks = DetailLevel.blocksPerVoxel(level);
 
                 for (int blockX : HORIZONTALS) {
                     for (int blockZ : HORIZONTALS) {
-                        for (int height : HEIGHTS) {
-                            int blockY = minBlockY + height;
+                        for (int heightBlocks : HEIGHTS) {
+                            int blockY = minBlockY + heightBlocks;
                             long key = frame.keyAt(level, blockX, blockY, blockZ);
 
                             assertEquals(level, CellKey.level(key));
-                            assertEquals(Math.floorDiv(blockX, voxelSize) * voxelSize,
+                            assertEquals(Math.floorDiv(blockX, voxelBlocks) * voxelBlocks,
                                     CellFrame.blockXOf(key, CellFrame.voxelX(blockX, level)));
-                            assertEquals(Math.floorDiv(blockZ, voxelSize) * voxelSize,
+                            assertEquals(Math.floorDiv(blockZ, voxelBlocks) * voxelBlocks,
                                     CellFrame.blockZOf(key, CellFrame.voxelZ(blockZ, level)));
-                            assertEquals(minBlockY + Math.floorDiv(height, voxelSize) * voxelSize,
+                            assertEquals(minBlockY + Math.floorDiv(heightBlocks, voxelBlocks) * voxelBlocks,
                                     frame.blockYOf(key, frame.voxelY(blockY, level)));
                         }
                     }
@@ -45,10 +45,10 @@ class CellFrameTest {
 
             for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
                 for (int blockX : HORIZONTALS) {
-                    for (int height : HEIGHTS) {
+                    for (int heightBlocks : HEIGHTS) {
                         assertInsideTheCell(CellFrame.voxelX(blockX, level));
                         assertInsideTheCell(CellFrame.voxelZ(blockX, level));
-                        assertInsideTheCell(frame.voxelY(minBlockY + height, level));
+                        assertInsideTheCell(frame.voxelY(minBlockY + heightBlocks, level));
                     }
                 }
             }

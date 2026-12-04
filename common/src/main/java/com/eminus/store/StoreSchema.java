@@ -34,7 +34,7 @@ final class StoreSchema {
     private StoreSchema() {
     }
 
-    static boolean prepare(Connection connection, Path file) throws SQLException {
+    static boolean tryPrepare(Connection connection, Path file) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             int version = version(statement);
             if (version == StoreFormat.VERSION) {

@@ -14,22 +14,22 @@ class LodQualityTest {
 
     @Test
     void ultraDrawsSeeThroughLeaves() {
-        assertTrue(preset(LodChoice.ULTRA).seeThroughLeaves());
+        assertTrue(preset(LodChoice.ULTRA).areLeavesSeeThrough());
     }
 
     @Test
     void everyOtherPresetDrawsLeavesOpaque() {
         for (LodChoice choice : presets()) {
             if (choice != LodChoice.ULTRA) {
-                assertFalse(preset(choice).seeThroughLeaves(), choice.key());
+                assertFalse(preset(choice).areLeavesSeeThrough(), choice.getKey());
             }
         }
     }
 
     @Test
     void eachLeafModeCutsOutOrNot() {
-        assertTrue(LeafMode.SEE_THROUGH.seeThrough());
-        assertFalse(LeafMode.OPAQUE.seeThrough());
+        assertTrue(LeafMode.SEE_THROUGH.isSeeThrough());
+        assertFalse(LeafMode.OPAQUE.isSeeThrough());
         assertEquals(LeafMode.SEE_THROUGH, LeafMode.of(true));
         assertEquals(LeafMode.OPAQUE, LeafMode.of(false));
     }
@@ -46,7 +46,7 @@ class LodQualityTest {
     @Test
     void everyPresetStoresTheFinestLevel() {
         for (LodChoice choice : presets()) {
-            assertEquals(LodQuality.MIN_STORED_LEVEL, preset(choice).storedLevel(), choice.key());
+            assertEquals(LodQuality.MIN_STORED_LEVEL, preset(choice).storedLevel(), choice.getKey());
         }
     }
 
@@ -58,7 +58,7 @@ class LodQualityTest {
                 case LOW -> GrassAndFlowers.OFF;
                 default -> GrassAndFlowers.SIMPLIFIED;
             };
-            assertEquals(expected, preset(choice).grassAndFlowers(), choice.key());
+            assertEquals(expected, preset(choice).grassAndFlowers(), choice.getKey());
         }
     }
 
@@ -109,15 +109,15 @@ class LodQualityTest {
             Settings edited = Settings.defaults().withLodChoice(choice)
                     .withEditedLod(lod -> lod.withStoredLevel(LodQuality.MAX_STORED_LEVEL));
 
-            assertEquals(LodChoice.CUSTOM, edited.lodChoice(), choice.key());
-            assertEquals(preset(choice).withStoredLevel(LodQuality.MAX_STORED_LEVEL), edited.customLod(), choice.key());
+            assertEquals(LodChoice.CUSTOM, edited.lodChoice(), choice.getKey());
+            assertEquals(preset(choice).withStoredLevel(LodQuality.MAX_STORED_LEVEL), edited.customLod(), choice.getKey());
         }
     }
 
     @Test
     void everyChoiceReadsBackFromItsKey() {
         for (LodChoice choice : LodChoice.values()) {
-            assertEquals(Optional.of(choice), LodChoice.fromKey(choice.key()));
+            assertEquals(Optional.of(choice), LodChoice.fromKey(choice.getKey()));
         }
     }
 
@@ -125,14 +125,14 @@ class LodQualityTest {
     void lowAloneDarkensNoCorners() {
         for (LodChoice choice : presets()) {
             CornerOcclusion expected = choice == LodChoice.LOW ? CornerOcclusion.OFF : CornerOcclusion.FINEST_LEVEL;
-            assertEquals(expected, preset(choice).cornerOcclusion(), choice.key());
+            assertEquals(expected, preset(choice).cornerOcclusion(), choice.getKey());
         }
     }
 
     @Test
     void everyCornerOcclusionReadsBackFromItsKey() {
         for (CornerOcclusion occlusion : CornerOcclusion.values()) {
-            assertEquals(Optional.of(occlusion), CornerOcclusion.fromKey(occlusion.key()));
+            assertEquals(Optional.of(occlusion), CornerOcclusion.fromKey(occlusion.getKey()));
         }
     }
 
@@ -140,7 +140,7 @@ class LodQualityTest {
     void eachDetailActsOnItsOwn() {
         LodQuality seeThroughAlone = preset(LodChoice.HIGH).withLeaves(LeafMode.SEE_THROUGH);
 
-        assertTrue(seeThroughAlone.seeThroughLeaves());
+        assertTrue(seeThroughAlone.areLeavesSeeThrough());
         assertEquals(GrassAndFlowers.SIMPLIFIED, seeThroughAlone.grassAndFlowers());
         assertEquals(0, seeThroughAlone.atlasFirstMip());
         assertEquals(1, preset(LodChoice.HIGH).withFullTextures(false).atlasFirstMip());

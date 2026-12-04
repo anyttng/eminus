@@ -30,7 +30,7 @@ public final class StateTable implements StateOpacity, StateLayers {
     private static final int INITIAL_CAPACITY = 256;
     private static final int UNKNOWN = -1;
     private static final String LAYER_SEPARATOR = "|";
-    private static final int LAYER_PARTS = 3;
+    private static final int LAYER_PART_COUNT = 3;
     private static final int LAYER_BLOCK_PART = 0;
     private static final int LAYER_FLUID_PART = 1;
     private static final int LAYER_HEIGHT_PART = 2;
@@ -81,7 +81,7 @@ public final class StateTable implements StateOpacity, StateLayers {
     }
 
     @Override
-    public int opacity(int stateId) {
+    public int getOpacity(int stateId) {
         int known = opacities.get(stateId);
         return known == UNKNOWN ? opacityOf(resolve(stateId)) : known;
     }
@@ -103,7 +103,7 @@ public final class StateTable implements StateOpacity, StateLayers {
     }
 
     @Override
-    public int layerBlocks(int stateId) {
+    public int getLayerBlocks(int stateId) {
         int known = layerHeights.get(stateId);
         if (known != UNKNOWN) {
             return known;
@@ -114,32 +114,32 @@ public final class StateTable implements StateOpacity, StateLayers {
     }
 
     @Override
-    public int layerBlock(int stateId) {
-        return layerBlocks(stateId) == NOT_LAYERED ? stateId : layerBlockIds.get(stateId);
+    public int getLayerBlock(int stateId) {
+        return getLayerBlocks(stateId) == NOT_LAYERED ? stateId : layerBlockIds.get(stateId);
     }
 
     @Override
-    public int layerFluid(int stateId) {
-        return layerBlocks(stateId) == NOT_LAYERED ? stateId : layerFluidIds.get(stateId);
+    public int getLayerFluid(int stateId) {
+        return getLayerBlocks(stateId) == NOT_LAYERED ? stateId : layerFluidIds.get(stateId);
     }
 
     @Override
-    public boolean holdsFluid(int stateId) {
-        return !state(layerFluid(stateId)).getFluidState().isEmpty();
+    public boolean hasFluid(int stateId) {
+        return !state(getLayerFluid(stateId)).getFluidState().isEmpty();
     }
 
     @Override
-    public boolean cover(int stateId) {
+    public boolean isCover(int stateId) {
         Block block = state(stateId).getBlock();
-        return (block instanceof SnowLayerBlock || block instanceof CarpetBlock) && opacity(stateId) == CLEAR_OPACITY;
+        return (block instanceof SnowLayerBlock || block instanceof CarpetBlock) && getOpacity(stateId) == CLEAR_OPACITY;
     }
 
-    public StateOpacity seeThroughLeaves() {
+    public StateOpacity getSeeThroughLeaves() {
         return seeThroughLeaves;
     }
 
-    public int size() {
-        return ids.size();
+    public int getSize() {
+        return ids.getSize();
     }
 
     private int lightDampening(int stateId) {
@@ -166,7 +166,7 @@ public final class StateTable implements StateOpacity, StateLayers {
 
         String value = ids.value(id);
         String[] parts = value == null ? new String[0] : value.split(Pattern.quote(LAYER_SEPARATOR));
-        if (parts.length != LAYER_PARTS) {
+        if (parts.length != LAYER_PART_COUNT) {
             BlockState decoded = decode(value);
             remember(id, decoded);
             return decoded;

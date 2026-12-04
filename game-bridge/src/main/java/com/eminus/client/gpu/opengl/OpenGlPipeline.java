@@ -43,13 +43,13 @@ final class OpenGlPipeline implements Pipeline {
     private final PipelineSpec spec;
     private final int program;
     private final Map<String, @Nullable Slot> slots;
-    private final int textureUnits;
+    private final int textureUnitCount;
 
-    private OpenGlPipeline(PipelineSpec spec, int program, Map<String, @Nullable Slot> slots, int textureUnits) {
+    private OpenGlPipeline(PipelineSpec spec, int program, Map<String, @Nullable Slot> slots, int textureUnitCount) {
         this.spec = spec;
         this.program = program;
         this.slots = slots;
-        this.textureUnits = textureUnits;
+        this.textureUnitCount = textureUnitCount;
     }
 
     static OpenGlPipeline of(OpenGlObjects objects, PipelineSpec spec) {
@@ -79,8 +79,8 @@ final class OpenGlPipeline implements Pipeline {
 
         objects.created(OpenGlObjects.Kind.PROGRAM, program, name);
         Map<String, @Nullable Slot> slots = new HashMap<>();
-        int textureUnits = resolve(program, spec, slots, firstUnit);
-        return new OpenGlPipeline(spec, program, slots, textureUnits);
+        int textureUnitCount = resolve(program, spec, slots, firstUnit);
+        return new OpenGlPipeline(spec, program, slots, textureUnitCount);
     }
 
     private static int link(String name, int vertex, int fragment) {
@@ -102,12 +102,12 @@ final class OpenGlPipeline implements Pipeline {
     }
 
     static void requireTextureUnits(PipelineSpec spec, int firstUnit) {
-        long units = firstUnit + spec.bindings().stream()
+        long unitCount = firstUnit + spec.bindings().stream()
                 .filter(binding -> binding.kind() == Binding.Kind.TEXEL || binding.kind() == Binding.Kind.SAMPLED)
                 .count();
-        if (units > GameHandles.GAME_TRACKED_TEXTURE_UNITS) {
+        if (unitCount > GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT) {
             throw new IllegalArgumentException("Pipeline " + spec.location() + " declares texture bindings up to unit "
-                    + units + ", more than the " + GameHandles.GAME_TRACKED_TEXTURE_UNITS + " units the game tracks");
+                    + unitCount + ", more than the " + GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT + " units the game tracks");
         }
     }
 
@@ -184,29 +184,29 @@ final class OpenGlPipeline implements Pipeline {
         return nextUnit;
     }
 
-    private static void logResolved(PipelineSpec spec, Map<String, @Nullable Slot> slots, int blocks, int units) {
+    private static void logResolved(PipelineSpec spec, Map<String, @Nullable Slot> slots, int blockCount, int unitCount) {
         StringBuilder resolved = new StringBuilder();
         for (Map.Entry<String, @Nullable Slot> slot : slots.entrySet()) {
             resolved.append(' ').append(slot.getKey()).append(':')
                     .append(slot.getValue() == null ? INACTIVE : slot.getValue().kind() + "" + slot.getValue().index());
         }
         Eminus.LOGGER.info("[eminus/gl] program name={} blocks={} units={} text={}", spec.location(),
-                blocks, units, resolved.toString().strip());
+                blockCount, unitCount, resolved.toString().strip());
     }
 
-    PipelineSpec spec() {
+    PipelineSpec getSpec() {
         return spec;
     }
 
-    int textureUnits() {
-        return textureUnits;
+    int getTextureUnitCount() {
+        return textureUnitCount;
     }
 
-    Map<String, @Nullable Slot> slots() {
+    Map<String, @Nullable Slot> getSlots() {
         return slots;
     }
 
-    int program() {
+    int getProgramId() {
         if (program == NO_PROGRAM) {
             throw new IllegalStateException("Pipeline " + spec.location() + " did not compile");
         }
@@ -226,7 +226,7 @@ final class OpenGlPipeline implements Pipeline {
     }
 
     @Override
-    public boolean compiles() {
+    public boolean isCompiled() {
         return program != NO_PROGRAM;
     }
 
