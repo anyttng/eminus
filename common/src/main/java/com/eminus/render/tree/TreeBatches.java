@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 public final class TreeBatches {
     private final AtomicReference<TreeBatch> published = new AtomicReference<>();
 
-    public @Nullable TreeBatch peek() {
+    public @Nullable TreeBatch getPublished() {
         return published.get();
     }
 
@@ -15,11 +15,11 @@ public final class TreeBatches {
         return published.getAndSet(null);
     }
 
-    boolean waiting() {
+    boolean isWaiting() {
         return published.get() != null;
     }
 
-    boolean offer(TreeBatch batch) {
+    boolean tryOffer(TreeBatch batch) {
         return published.compareAndSet(null, batch);
     }
 }

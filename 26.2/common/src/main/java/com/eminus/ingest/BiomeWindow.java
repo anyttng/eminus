@@ -10,14 +10,14 @@ import org.jspecify.annotations.Nullable;
 
 public final class BiomeWindow implements BiomeManager.NoiseBiomeSource {
     public static final int QUARTS_PER_SECTION = QuartPos.fromSection(1);
-    public static final int MARGIN = 1;
-    public static final int SIDE = QUARTS_PER_SECTION + 2 * MARGIN;
+    public static final int MARGIN_QUARTS = 1;
+    public static final int SIDE_QUARTS = QUARTS_PER_SECTION + 2 * MARGIN_QUARTS;
 
     private final Holder<Biome>[] quarts;
     private final int originX;
     private final int originY;
     private final int originZ;
-    private final boolean uniform;
+    private final boolean isUniform;
     private final BiomeManager manager;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
@@ -26,21 +26,21 @@ public final class BiomeWindow implements BiomeManager.NoiseBiomeSource {
         this.originX = originX;
         this.originY = originY;
         this.originZ = originZ;
-        this.uniform = allSame(quarts);
+        this.isUniform = areAllSame(quarts);
         this.manager = new BiomeManager(this, seed);
     }
 
     @SuppressWarnings("unchecked")
     public static BiomeWindow capture(BiomeManager.NoiseBiomeSource source, int sectionX, int sectionY, int sectionZ,
             long seed) {
-        int originX = QuartPos.fromSection(sectionX) - MARGIN;
-        int originY = QuartPos.fromSection(sectionY) - MARGIN;
-        int originZ = QuartPos.fromSection(sectionZ) - MARGIN;
-        Holder<Biome>[] quarts = (Holder<Biome>[]) new Holder<?>[SIDE * SIDE * SIDE];
+        int originX = QuartPos.fromSection(sectionX) - MARGIN_QUARTS;
+        int originY = QuartPos.fromSection(sectionY) - MARGIN_QUARTS;
+        int originZ = QuartPos.fromSection(sectionZ) - MARGIN_QUARTS;
+        Holder<Biome>[] quarts = (Holder<Biome>[]) new Holder<?>[SIDE_QUARTS * SIDE_QUARTS * SIDE_QUARTS];
 
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
+        for (int y = 0; y < SIDE_QUARTS; y++) {
+            for (int z = 0; z < SIDE_QUARTS; z++) {
+                for (int x = 0; x < SIDE_QUARTS; x++) {
                     quarts[index(x, y, z)] = source.getNoiseBiome(originX + x, originY + y, originZ + z);
                 }
             }
@@ -49,12 +49,12 @@ public final class BiomeWindow implements BiomeManager.NoiseBiomeSource {
         return new BiomeWindow(quarts, originX, originY, originZ, seed);
     }
 
-    public boolean uniform() {
-        return uniform;
+    public boolean isUniform() {
+        return isUniform;
     }
 
     public @Nullable Holder<Biome> at(int x, int y, int z) {
-        if (uniform) {
+        if (isUniform) {
             return quarts[0];
         }
 
@@ -68,15 +68,15 @@ public final class BiomeWindow implements BiomeManager.NoiseBiomeSource {
     }
 
     private static int blockOrigin(int windowOrigin) {
-        return QuartPos.toBlock(windowOrigin + MARGIN);
+        return QuartPos.toBlock(windowOrigin + MARGIN_QUARTS);
     }
 
     private static int index(int x, int y, int z) {
-        return (y * SIDE + z) * SIDE + x;
+        return (y * SIDE_QUARTS + z) * SIDE_QUARTS + x;
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private static boolean allSame(Holder<Biome>[] quarts) {
+    private static boolean areAllSame(Holder<Biome>[] quarts) {
         for (Holder<Biome> quart : quarts) {
             if (quart != quarts[0]) {
                 return false;

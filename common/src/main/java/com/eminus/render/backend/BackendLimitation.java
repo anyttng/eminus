@@ -15,7 +15,7 @@ public enum BackendLimitation {
         this.reason = reason;
     }
 
-    public String reason() {
+    public String getReason() {
         return reason;
     }
 }

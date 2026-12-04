@@ -30,24 +30,24 @@ final class TreeChanges {
         this.dispatch = dispatch;
     }
 
-    boolean changed(CellHandle handle, int faceMask, int edgeMask, int occupancy, long sequence,
+    boolean tryApplyChange(CellHandle handle, int faceMask, int edgeMask, int occupancy, long sequence,
             @Nullable CameraFrame camera) {
-        long key = handle.key();
+        long key = handle.getKey();
         TreeNode node = nodes.get(key);
-        boolean walkDue = false;
+        boolean isWalkDue = false;
         if (node == null) {
             builds.release(handle, ONE_REFERENCE);
         } else {
             node.hold(handle);
-            walkDue = node.changeOccupancy(occupancy, sequence) && node.gaveWay();
+            isWalkDue = node.tryChangeOccupancy(occupancy, sequence) && node.hasGivenWay();
             requestBuild(node, camera);
         }
 
         requestNeighbors(key, faceMask, camera);
         if ((faceMask & FaceMask.UP) == 0) {
             TreeNode above = nodes.get(CellKey.neighbor(key, Direction.UP));
-            MeshSummary aboveMesh = above == null ? null : above.mesh();
-            if (above != null && aboveMesh != null && aboveMesh.readsBelow()) {
+            MeshSummary aboveMesh = above == null ? null : above.getMesh();
+            if (above != null && aboveMesh != null && aboveMesh.isReadingBelow()) {
                 requestBuild(above, camera);
             }
         }
@@ -56,7 +56,7 @@ final class TreeChanges {
             requestAcrossEdges(key, edgeMask, camera);
         }
 
-        return walkDue;
+        return isWalkDue;
     }
 
     void defer(TreeNode node) {
@@ -65,9 +65,9 @@ final class TreeChanges {
     }
 
     void release(TreeNode node) {
-        CellHandle pending = node.pending();
+        CellHandle pending = node.getPending();
         if (pending != null) {
-            builds.release(pending, node.pendingReferences());
+            builds.release(pending, node.getPendingReferenceCount());
             node.clearPending();
         }
     }
@@ -124,12 +124,12 @@ final class TreeChanges {
 
     private void requestBuild(TreeNode node, @Nullable CameraFrame camera) {
         node.clearFailures();
-        if (node.building()) {
+        if (node.isBuilding()) {
             node.markRebuild();
             return;
         }
 
-        if (node.gaveWay()) {
+        if (node.hasGivenWay()) {
             defer(node);
             return;
         }

@@ -3,11 +3,11 @@ package com.eminus.gpu.texture;
 import com.eminus.gpu.Format;
 
 public interface Texture extends AutoCloseable {
-    int width();
+    int getWidthTexels();
 
-    int height();
+    int getHeightTexels();
 
-    Format format();
+    Format getFormat();
 
     @Override
     void close();

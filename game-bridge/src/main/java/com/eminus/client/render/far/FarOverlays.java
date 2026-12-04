@@ -32,21 +32,21 @@ final class FarOverlays implements AutoCloseable {
 
     List<Pipeline> pipelines() {
         List<Pipeline> pipelines = new ArrayList<>(boxes.pipelines());
-        pipelines.add(beams.pipeline());
+        pipelines.add(beams.getPipeline());
         return pipelines;
     }
 
-    BeamPass beams() {
+    BeamPass getBeams() {
         return beams;
     }
 
-    boolean drawsAny() {
-        return boxes.drawsAny() || beams.drawsAny();
+    boolean hasOverlays() {
+        return boxes.hasBoxes() || beams.isDrawingAny();
     }
 
     void update(DimensionRuntime runtime, ClientLevel level, GameFrame game) {
-        boxes.update(BoxRegistry.get(), runtime.identity().dimension());
-        beams.update(runtime.beams(), level, game);
+        boxes.update(BoxRegistry.get(), runtime.getIdentity().dimension());
+        beams.update(runtime.getBeams(), level, game);
     }
 
     void drawFar(FarTarget target, Matrix4fc farViewProjection, GameFrame game) {

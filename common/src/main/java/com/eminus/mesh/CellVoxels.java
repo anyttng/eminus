@@ -8,20 +8,20 @@ import com.eminus.cell.DetailLevel;
 import com.eminus.cell.VoxelEntry;
 
 public final class CellVoxels {
-    public static final int APRON = 2;
+    public static final int APRON_VOXELS = 2;
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int PADDED = SIDE + 2 * APRON;
-    private static final int BIOME_MARGIN = TintBlend.MAX_RADIUS;
-    private static final int BIOME_WINDOW = SIDE + 2 * BIOME_MARGIN;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int PADDED_VOXELS = SIDE_VOXELS + 2 * APRON_VOXELS;
+    private static final int BIOME_MARGIN_VOXELS = TintBlend.MAX_RADIUS_VOXELS;
+    private static final int BIOME_WINDOW_VOXELS = SIDE_VOXELS + 2 * BIOME_MARGIN_VOXELS;
 
     private final long[] interior = new long[DetailLevel.VOXELS_PER_CELL];
-    private final long[] padded = new long[PADDED * PADDED * PADDED];
-    private final boolean[] covered = new boolean[ColumnCoverage.GRID_SIDE * ColumnCoverage.GRID_SIDE];
-    private final int[] biomes = new int[BIOME_WINDOW * BIOME_WINDOW * SIDE];
+    private final long[] padded = new long[PADDED_VOXELS * PADDED_VOXELS * PADDED_VOXELS];
+    private final boolean[] covered = new boolean[ColumnCoverage.GRID_SIDE_VOXELS * ColumnCoverage.GRID_SIDE_VOXELS];
+    private final int[] biomes = new int[BIOME_WINDOW_VOXELS * BIOME_WINDOW_VOXELS * SIDE_VOXELS];
     private final long[] below = new long[DetailLevel.VOXELS_PER_CELL];
 
-    private boolean belowLoaded;
+    private boolean isBelowLoaded;
 
     public CellVoxels() {
         Arrays.fill(covered, true);
@@ -29,29 +29,29 @@ public final class CellVoxels {
 
     public void load(Cell cell) {
         cell.expand(interior);
-        belowLoaded = false;
+        isBelowLoaded = false;
         Arrays.fill(biomes, VoxelEntry.UNKNOWN_BIOME);
         Arrays.fill(padded, VoxelEntry.AIR);
 
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                System.arraycopy(interior, DetailLevel.voxelIndex(0, y, z), padded, index(0, y, z), SIDE);
-                for (int x = 0; x < SIDE; x++) {
+        for (int y = 0; y < SIDE_VOXELS; y++) {
+            for (int z = 0; z < SIDE_VOXELS; z++) {
+                System.arraycopy(interior, DetailLevel.voxelIndex(0, y, z), padded, index(0, y, z), SIDE_VOXELS);
+                for (int x = 0; x < SIDE_VOXELS; x++) {
                     biomes[biomeIndex(x, y, z)] = VoxelEntry.biome(interior[DetailLevel.voxelIndex(x, y, z)]);
                 }
             }
         }
     }
 
-    public void loadBiomes(Cell neighbor, int cellX, int cellZ, int radius) {
-        int offsetX = cellX * SIDE;
-        int offsetZ = cellZ * SIDE;
-        int fromX = Math.max(-radius, offsetX);
-        int toX = Math.min(SIDE + radius, offsetX + SIDE);
-        int fromZ = Math.max(-radius, offsetZ);
-        int toZ = Math.min(SIDE + radius, offsetZ + SIDE);
+    public void loadBiomes(Cell neighbor, int cellX, int cellZ, int radiusVoxels) {
+        int offsetX = cellX * SIDE_VOXELS;
+        int offsetZ = cellZ * SIDE_VOXELS;
+        int fromX = Math.max(-radiusVoxels, offsetX);
+        int toX = Math.min(SIDE_VOXELS + radiusVoxels, offsetX + SIDE_VOXELS);
+        int fromZ = Math.max(-radiusVoxels, offsetZ);
+        int toZ = Math.min(SIDE_VOXELS + radiusVoxels, offsetZ + SIDE_VOXELS);
 
-        for (int y = 0; y < SIDE; y++) {
+        for (int y = 0; y < SIDE_VOXELS; y++) {
             for (int z = fromZ; z < toZ; z++) {
                 for (int x = fromX; x < toX; x++) {
                     biomes[biomeIndex(x, y, z)] = VoxelEntry.biome(neighbor.get(x - offsetX, y, z - offsetZ));
@@ -60,7 +60,7 @@ public final class CellVoxels {
         }
     }
 
-    public int biome(int x, int y, int z) {
+    public int getBiome(int x, int y, int z) {
         return biomes[biomeIndex(x, y, z)];
     }
 
@@ -68,7 +68,7 @@ public final class CellVoxels {
         coverage.fill(key, covered);
     }
 
-    public boolean covered(int x, int z) {
+    public boolean isCovered(int x, int z) {
         return covered[ColumnCoverage.index(x, z)];
     }
 
@@ -76,13 +76,13 @@ public final class CellVoxels {
         for (int y = from(stepY); y < to(stepY); y++) {
             for (int z = from(stepZ); z < to(stepZ); z++) {
                 for (int x = from(stepX); x < to(stepX); x++) {
-                    padded[index(x, y, z)] = neighbor.get(x - stepX * SIDE, y - stepY * SIDE, z - stepZ * SIDE);
+                    padded[index(x, y, z)] = neighbor.get(x - stepX * SIDE_VOXELS, y - stepY * SIDE_VOXELS, z - stepZ * SIDE_VOXELS);
                 }
             }
         }
     }
 
-    public boolean holdsNear(int stepX, int stepY, int stepZ) {
+    public boolean hasVoxelsNear(int stepX, int stepY, int stepZ) {
         for (int y = nearFrom(stepY); y < nearTo(stepY); y++) {
             for (int z = nearFrom(stepZ); z < nearTo(stepZ); z++) {
                 for (int x = nearFrom(stepX); x < nearTo(stepX); x++) {
@@ -98,42 +98,42 @@ public final class CellVoxels {
 
     public void loadBelow(Cell neighbor) {
         neighbor.expand(below);
-        belowLoaded = true;
+        isBelowLoaded = true;
     }
 
-    public boolean belowLoaded() {
-        return belowLoaded;
+    public boolean isBelowLoaded() {
+        return isBelowLoaded;
     }
 
-    public long below(int x, int y, int z) {
+    public long getBelow(int x, int y, int z) {
         return below[DetailLevel.voxelIndex(x, y, z)];
     }
 
-    public long entry(int x, int y, int z) {
+    public long getEntry(int x, int y, int z) {
         return padded[index(x, y, z)];
     }
 
     private static int from(int step) {
-        return step < 0 ? -APRON : step > 0 ? SIDE : 0;
+        return step < 0 ? -APRON_VOXELS : step > 0 ? SIDE_VOXELS : 0;
     }
 
     private static int to(int step) {
-        return step < 0 ? 0 : step > 0 ? SIDE + APRON : SIDE;
+        return step < 0 ? 0 : step > 0 ? SIDE_VOXELS + APRON_VOXELS : SIDE_VOXELS;
     }
 
     private static int nearFrom(int step) {
-        return step > 0 ? SIDE - APRON : 0;
+        return step > 0 ? SIDE_VOXELS - APRON_VOXELS : 0;
     }
 
     private static int nearTo(int step) {
-        return step < 0 ? APRON : SIDE;
+        return step < 0 ? APRON_VOXELS : SIDE_VOXELS;
     }
 
     private static int index(int x, int y, int z) {
-        return ((y + APRON) * PADDED + z + APRON) * PADDED + x + APRON;
+        return ((y + APRON_VOXELS) * PADDED_VOXELS + z + APRON_VOXELS) * PADDED_VOXELS + x + APRON_VOXELS;
     }
 
     private static int biomeIndex(int x, int y, int z) {
-        return (y * BIOME_WINDOW + z + BIOME_MARGIN) * BIOME_WINDOW + x + BIOME_MARGIN;
+        return (y * BIOME_WINDOW_VOXELS + z + BIOME_MARGIN_VOXELS) * BIOME_WINDOW_VOXELS + x + BIOME_MARGIN_VOXELS;
     }
 }

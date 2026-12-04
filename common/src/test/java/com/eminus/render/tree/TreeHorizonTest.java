@@ -15,7 +15,7 @@ class TreeHorizonTest {
     private static final double TOLERANCE = 1.0e-9;
     private static final double PAST_RING_STEP = 128.0;
     private static final double SHORT_OF_RING_STEP = 127.0;
-    private static final double NEAR_FAR_DISTANCE = 8_000.0;
+    private static final double NEAR_FAR_DISTANCE_BLOCKS = 8_000.0;
     private static final int LIFT_FRAMES = 300;
     private static final int LEVEL_ONE = 1;
     private static final int LEVEL_TWO = 2;
@@ -24,17 +24,17 @@ class TreeHorizonTest {
 
     @Test
     void anUnboundedHorizonRefinesEverythingAndIsSettled() {
-        assertTrue(horizon.refines(Double.MAX_VALUE));
-        assertTrue(horizon.settled());
+        assertTrue(horizon.canRefine(Double.MAX_VALUE));
+        assertTrue(horizon.isSettled());
     }
 
     @Test
     void aLoweredHorizonRefinesOnlyBelowItAndWaitsForALift() {
         horizon.lower(HORIZON);
 
-        assertTrue(horizon.refines(HORIZON - 1.0));
-        assertFalse(horizon.refines(HORIZON));
-        assertFalse(horizon.settled());
+        assertTrue(horizon.canRefine(HORIZON - 1.0));
+        assertFalse(horizon.canRefine(HORIZON));
+        assertFalse(horizon.isSettled());
     }
 
     @Test
@@ -43,9 +43,9 @@ class TreeHorizonTest {
 
         horizon.reset();
 
-        assertTrue(horizon.refines(Double.MAX_VALUE));
-        assertFalse(horizon.bounded());
-        assertTrue(horizon.settled());
+        assertTrue(horizon.canRefine(Double.MAX_VALUE));
+        assertFalse(horizon.isBounded());
+        assertTrue(horizon.isSettled());
     }
 
     @Test
@@ -60,11 +60,11 @@ class TreeHorizonTest {
         horizon.lower(HORIZON);
 
         for (int frame = 1; frame < LIFT_FRAMES; frame++) {
-            assertFalse(horizon.frame(quiet(EYE), true));
+            assertFalse(horizon.tryLift(quiet(EYE), true));
         }
 
-        assertTrue(horizon.frame(quiet(EYE), true));
-        assertEquals(LIFTED, horizon.horizon(), TOLERANCE);
+        assertTrue(horizon.tryLift(quiet(EYE), true));
+        assertEquals(LIFTED, horizon.getHorizon(), TOLERANCE);
     }
 
     @Test
@@ -72,50 +72,50 @@ class TreeHorizonTest {
         horizon.lower(HORIZON);
 
         for (int frame = 1; frame < LIFT_FRAMES; frame++) {
-            horizon.frame(quiet(EYE), true);
+            horizon.tryLift(quiet(EYE), true);
         }
-        horizon.frame(quiet(EYE), false);
+        horizon.tryLift(quiet(EYE), false);
 
-        assertFalse(horizon.frame(quiet(EYE), true));
-        assertEquals(HORIZON, horizon.horizon());
+        assertFalse(horizon.tryLift(quiet(EYE), true));
+        assertEquals(HORIZON, horizon.getHorizon());
     }
 
     @Test
     void aLiftThatMeetsPressureLocksUntilTheCameraMovesARingStep() {
         horizon.lower(HORIZON);
         lift();
-        horizon.frame(FakeCameras.underPressure(quiet(EYE)), true);
+        horizon.tryLift(FakeCameras.underPressure(quiet(EYE)), true);
         horizon.lower(HORIZON);
 
-        assertTrue(horizon.settled());
+        assertTrue(horizon.isSettled());
         for (int frame = 0; frame < LIFT_FRAMES; frame++) {
-            assertFalse(horizon.frame(quiet(SHORT_OF_RING_STEP), true));
+            assertFalse(horizon.tryLift(quiet(SHORT_OF_RING_STEP), true));
         }
 
-        horizon.frame(quiet(PAST_RING_STEP), true);
-        assertFalse(horizon.locked());
+        horizon.tryLift(quiet(PAST_RING_STEP), true);
+        assertFalse(horizon.isLocked());
     }
 
     @Test
     void pressureWithoutALiftLocksNothing() {
         horizon.lower(HORIZON);
-        horizon.frame(FakeCameras.underPressure(quiet(EYE)), true);
+        horizon.tryLift(FakeCameras.underPressure(quiet(EYE)), true);
 
-        assertFalse(horizon.locked());
+        assertFalse(horizon.isLocked());
     }
 
     @Test
     void aLiftPastTheFarRenderDistanceUnboundsTheHorizon() {
-        horizon.lower(NEAR_FAR_DISTANCE);
+        horizon.lower(NEAR_FAR_DISTANCE_BLOCKS);
         lift();
 
-        assertEquals(TreeHorizon.UNBOUNDED, horizon.horizon());
-        assertTrue(horizon.settled());
+        assertEquals(TreeHorizon.UNBOUNDED, horizon.getHorizon());
+        assertTrue(horizon.isSettled());
     }
 
     private void lift() {
         for (int frame = 0; frame < LIFT_FRAMES; frame++) {
-            horizon.frame(quiet(EYE), true);
+            horizon.tryLift(quiet(EYE), true);
         }
     }
 

@@ -47,13 +47,13 @@ public final class IngestColumns {
     }
 
     public static void submitWithoutLightData(IngestService ingest, IngestColumn column) {
-        if (!IngestService.awaitsLightData(column, false)) {
+        if (!IngestService.isAwaitingLightData(column, false)) {
             submit(ingest, column);
         }
     }
 
     private static SavedColumn alone(SavedChunk center, long biomeZoomSeed) {
-        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
+        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
         around[SavedColumn.neighborIndex(0, 0)] = center;
         return new SavedColumn(center, around, false, biomeZoomSeed);
     }

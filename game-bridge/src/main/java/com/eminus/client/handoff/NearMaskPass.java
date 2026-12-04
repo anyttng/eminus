@@ -32,7 +32,7 @@ public final class NearMaskPass implements AutoCloseable {
 
     private static final Std140.Member GAME_TO_FAR = BLOCK.add(Std140.Type.MAT4, "GameToFar");
     private static final Std140.Member BIAS = BLOCK.add(Std140.Type.FLOAT, "DepthBias");
-    private static final int SIZE = BLOCK.size();
+    private static final int SIZE_BYTES = BLOCK.sealSizeBytes();
 
     private static final Location PIPELINE = new Location(Eminus.MODID, "near_mask");
     private static final Location FRAGMENT_SHADER = new Location(Eminus.MODID, "core/near_mask");
@@ -41,7 +41,7 @@ public final class NearMaskPass implements AutoCloseable {
     private static final String GAME_DEPTH = "GameDepth";
     private static final Set<BufferUsage> UNIFORM_USAGE = EnumSet.of(BufferUsage.UNIFORM, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
-    private static final int VERTICES = 3;
+    private static final int VERTEX_COUNT = 3;
 
     private final Gpu gpu;
     private final Pipeline pipeline;
@@ -61,12 +61,12 @@ public final class NearMaskPass implements AutoCloseable {
 
     public static NearMaskPass create(Gpu gpu, Format colorFormat, DepthConvention depth, float depthBias) {
         gpu.assertRenderThread();
-        return new NearMaskPass(gpu, gpu.pipeline(pipeline(colorFormat, depth)),
-                gpu.buffer(UNIFORM_LABEL, UNIFORM_USAGE, SIZE), depth, depthBias);
+        return new NearMaskPass(gpu, gpu.pipeline(getPipeline(colorFormat, depth)),
+                gpu.buffer(UNIFORM_LABEL, UNIFORM_USAGE, SIZE_BYTES), depth, depthBias);
     }
 
     // A GL render pass sizes its viewport from a color attachment alone, so the far color rides along unwritten.
-    public Pipeline pipeline() {
+    public Pipeline getPipeline() {
         return pipeline;
     }
 
@@ -78,9 +78,9 @@ public final class NearMaskPass implements AutoCloseable {
         try (Pass pass = gpu.pass(PassSpec.of(PASS_LABEL, color, null)
                 .withDepth(farDepth, OptionalDouble.of(depth.farthest())))) {
             pass.pipeline(pipeline);
-            pass.bind(BLOCK.name(), uniform);
+            pass.bind(BLOCK.getName(), uniform);
             pass.bind(GAME_DEPTH, gameDepth, Sampler.NEAREST);
-            pass.draw(VERTICES);
+            pass.draw(VERTEX_COUNT);
         }
     }
 
@@ -93,7 +93,7 @@ public final class NearMaskPass implements AutoCloseable {
         FarProjection.gameToFar(farViewProjection, gameViewProjection, gameInverse, gameToFar);
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer written = BLOCK.into(stack.malloc(SIZE))
+            ByteBuffer written = BLOCK.into(stack.malloc(SIZE_BYTES))
                     .putMat4(GAME_TO_FAR, gameToFar)
                     .putFloat(BIAS, depthBias)
                     .get();
@@ -101,9 +101,9 @@ public final class NearMaskPass implements AutoCloseable {
         }
     }
 
-    private static PipelineSpec pipeline(Format colorFormat, DepthConvention depth) {
+    private static PipelineSpec getPipeline(Format colorFormat, DepthConvention depth) {
         return depth.define(PipelineSpec.builder(PIPELINE, CompositePass.FULL_SCREEN_SHADER, FRAGMENT_SHADER)
-                        .withBinding(Binding.uniform(BLOCK.name()))
+                        .withBinding(Binding.uniform(BLOCK.getName()))
                         .withBinding(Binding.sampled(GAME_DEPTH)))
                 .withColorTarget(colorFormat, null, false)
                 .withDepthTest(depth.compare(), true)

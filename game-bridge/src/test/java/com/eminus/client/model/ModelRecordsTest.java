@@ -12,21 +12,21 @@ import com.eminus.model.ModelMetadata;
 import org.junit.jupiter.api.Test;
 
 class ModelRecordsTest {
-    private static final int HALF_VALUES = 1 << ModelRecords.METADATA_HALF_BITS;
+    private static final int HALF_VALUE_COUNT = 1 << ModelRecords.METADATA_HALF_BITS;
     private static final int[] FLAGS = {ModelMetadata.TINTED, ModelMetadata.TRANSLUCENT, ModelMetadata.BLADED,
             ModelMetadata.SLOPED, ModelMetadata.FLUID, ModelMetadata.ONE_SIDED, ModelMetadata.INWARD,
             ModelMetadata.OPAQUE, ModelMetadata.MOVED, ModelMetadata.SMOOTH};
 
     @Test
     void everyLowHalfComesBack() {
-        for (int low = 0; low < HALF_VALUES; low++) {
+        for (int low = 0; low < HALF_VALUE_COUNT; low++) {
             assertEquals(low, rebuilt(low));
         }
     }
 
     @Test
     void everyHighHalfComesBack() {
-        for (int high = 0; high < HALF_VALUES; high++) {
+        for (int high = 0; high < HALF_VALUE_COUNT; high++) {
             int word = high << ModelRecords.METADATA_HALF_BITS;
 
             assertEquals(word, rebuilt(word));

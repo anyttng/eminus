@@ -39,7 +39,7 @@ class ModelBakeryTest {
     private static final int CLEAR_GREEN = 0x0000_FF00;
     private static final int BOTH_MODELS = 2;
     private static final int SECONDS = 5;
-    private static final int RACED_STATES = 2000;
+    private static final int RACED_STATE_COUNT = 2000;
     private static final int LIGHT_WEIGHT = 1;
     private static final int HEAVY_WEIGHT = 3;
     private static final int STONE_PACK_ID = 10_001;
@@ -68,7 +68,7 @@ class ModelBakeryTest {
             awaitBake(bakery, dirt);
 
             assertEquals(bakery.modelId(stone), bakery.modelId(dirt));
-            assertEquals(1, bakery.modelCount());
+            assertEquals(1, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -92,7 +92,7 @@ class ModelBakeryTest {
             assertEquals(1, stonePieces.length);
             assertEquals(BOTH_MODELS, dirtPieces.length);
             assertEquals(stonePieces[0], dirtPieces[0]);
-            assertEquals(GREEN, bakery.model(dirtPieces[1]).argb(0, 0));
+            assertEquals(GREEN, bakery.getModel(dirtPieces[1]).argb(0, 0));
         } finally {
             bakery.stop();
         }
@@ -129,7 +129,7 @@ class ModelBakeryTest {
             release.countDown();
 
             assertTrue(served.await(SECONDS, TimeUnit.SECONDS));
-            assertEquals(1, bakery.modelCount());
+            assertEquals(1, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -148,10 +148,10 @@ class ModelBakeryTest {
 
         try {
             awaitBake(bakery, stone);
-            assertEquals(BakedModel.solid(ModelBakery.PLACEHOLDER_COLOR), bakery.model(bakery.modelId(stone)));
+            assertEquals(BakedModel.solid(ModelBakery.PLACEHOLDER_COLOR), bakery.getModel(bakery.modelId(stone)));
 
             awaitBake(bakery, dirt);
-            assertEquals(BakedModel.solid(WHITE), bakery.model(bakery.modelId(dirt)));
+            assertEquals(BakedModel.solid(WHITE), bakery.getModel(bakery.modelId(dirt)));
         } finally {
             bakery.stop();
         }
@@ -170,11 +170,11 @@ class ModelBakeryTest {
 
         try {
             awaitBake(bakery, stone);
-            assertEquals(BakedModel.solid(ModelBakery.PLACEHOLDER_COLOR), bakery.model(bakery.modelId(stone)));
+            assertEquals(BakedModel.solid(ModelBakery.PLACEHOLDER_COLOR), bakery.getModel(bakery.modelId(stone)));
             assertEquals(ModelBakery.NO_FLUID, bakery.fluidModelId(stone));
 
             awaitBake(bakery, dirt);
-            assertEquals(BakedModel.solid(WHITE).withPackId(DIRT_PACK_ID), bakery.model(bakery.modelId(dirt)));
+            assertEquals(BakedModel.solid(WHITE).withPackId(DIRT_PACK_ID), bakery.getModel(bakery.modelId(dirt)));
         } finally {
             bakery.stop();
         }
@@ -196,7 +196,7 @@ class ModelBakeryTest {
             throwing.set(true);
 
             assertEquals(BakedModel.solid(ModelBakery.PLACEHOLDER_COLOR),
-                    bakery.model(awaitPositional(bakery, stone, POSITIONS[0])));
+                    bakery.getModel(awaitPositional(bakery, stone, POSITIONS[0])));
 
             awaitBake(bakery, dirt);
             assertNotEquals(ModelBakery.MISSING, bakery.modelId(dirt));
@@ -213,7 +213,7 @@ class ModelBakeryTest {
             awaitBake(bakery, stone);
 
             assertEquals(ModelBakery.NO_FLUID, bakery.fluidModelId(stone));
-            assertEquals(1, bakery.modelCount());
+            assertEquals(1, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -229,8 +229,8 @@ class ModelBakeryTest {
 
             assertNotEquals(ModelBakery.MISSING, bakery.fluidModelId(stone));
             assertNotEquals(bakery.modelId(stone), bakery.fluidModelId(stone));
-            assertEquals(BakedModel.solid(BLUE), bakery.model(bakery.fluidModelId(stone)));
-            assertEquals(BOTH_MODELS, bakery.modelCount());
+            assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.fluidModelId(stone)));
+            assertEquals(BOTH_MODELS, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -248,7 +248,7 @@ class ModelBakeryTest {
             awaitBake(bakery, dirt);
 
             int twin = bakery.submergedModelId(bakery.fluidModelId(stone));
-            assertEquals(BakedModel.solid(GREEN), bakery.model(twin));
+            assertEquals(BakedModel.solid(GREEN), bakery.getModel(twin));
             assertEquals(twin, bakery.submergedModelId(bakery.modelId(dirt)));
             assertEquals(bakery.modelId(stone), bakery.submergedModelId(bakery.modelId(stone)));
         } finally {
@@ -267,7 +267,7 @@ class ModelBakeryTest {
 
             assertEquals(bakery.modelId(stone), bakery.modelId(dirt));
             assertEquals(bakery.fluidModelId(stone), bakery.fluidModelId(dirt));
-            assertEquals(BOTH_MODELS, bakery.modelCount());
+            assertEquals(BOTH_MODELS, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -284,8 +284,8 @@ class ModelBakeryTest {
             awaitBake(bakery, dirt);
 
             assertNotEquals(bakery.modelId(stone), bakery.modelId(dirt));
-            assertEquals(STONE_PACK_ID, bakery.model(bakery.modelId(stone)).packId());
-            assertEquals(DIRT_PACK_ID, bakery.model(bakery.modelId(dirt)).packId());
+            assertEquals(STONE_PACK_ID, bakery.getModel(bakery.modelId(stone)).packId());
+            assertEquals(DIRT_PACK_ID, bakery.getModel(bakery.modelId(dirt)).packId());
         } finally {
             bakery.stop();
         }
@@ -301,7 +301,7 @@ class ModelBakeryTest {
             awaitBake(bakery, dirt);
 
             assertEquals(bakery.modelId(stone), bakery.modelId(dirt));
-            assertEquals(1, bakery.modelCount());
+            assertEquals(1, bakery.getModelCount());
         } finally {
             bakery.stop();
         }
@@ -319,9 +319,9 @@ class ModelBakeryTest {
             awaitBake(bakery, waterloggedSlab);
 
             int fluid = bakery.fluidModelId(waterloggedSlab);
-            assertEquals(SLAB_PACK_ID, bakery.model(bakery.modelId(waterloggedSlab)).packId());
-            assertEquals(WATER_PACK_ID, bakery.model(fluid).packId());
-            assertEquals(WATER_PACK_ID, bakery.model(bakery.submergedModelId(fluid)).packId());
+            assertEquals(SLAB_PACK_ID, bakery.getModel(bakery.modelId(waterloggedSlab)).packId());
+            assertEquals(WATER_PACK_ID, bakery.getModel(fluid).packId());
+            assertEquals(WATER_PACK_ID, bakery.getModel(bakery.submergedModelId(fluid)).packId());
         } finally {
             bakery.stop();
         }
@@ -340,9 +340,9 @@ class ModelBakeryTest {
             awaitBake(bakery, waterloggedSlab);
 
             int fluid = bakery.fluidModelId(waterloggedSlab);
-            assertFalse(moved(bakery, bakery.modelId(waterloggedSlab)));
-            assertTrue(moved(bakery, fluid));
-            assertTrue(moved(bakery, bakery.submergedModelId(fluid)));
+            assertFalse(isMoved(bakery, bakery.modelId(waterloggedSlab)));
+            assertTrue(isMoved(bakery, fluid));
+            assertTrue(isMoved(bakery, bakery.submergedModelId(fluid)));
         } finally {
             bakery.stop();
         }
@@ -358,10 +358,10 @@ class ModelBakeryTest {
         try {
             awaitBake(bakery, stone);
 
-            int[] table = bakery.model(bakery.modelId(stone)).variants();
-            assertTrue(moved(bakery, bakery.modelId(stone)));
-            assertTrue(moved(bakery, table[1]));
-            assertTrue(moved(bakery, table[BakedModel.VARIANT_WORDS + 1]));
+            int[] table = bakery.getModel(bakery.modelId(stone)).variants();
+            assertTrue(isMoved(bakery, bakery.modelId(stone)));
+            assertTrue(isMoved(bakery, table[1]));
+            assertTrue(isMoved(bakery, table[BakedModel.VARIANT_WORDS + 1]));
         } finally {
             bakery.stop();
         }
@@ -377,9 +377,9 @@ class ModelBakeryTest {
             awaitBake(bakery, stone);
 
             int fluid = bakery.fluidModelId(stone);
-            assertFalse(moved(bakery, bakery.modelId(stone)));
-            assertFalse(moved(bakery, fluid));
-            assertFalse(moved(bakery, bakery.submergedModelId(fluid)));
+            assertFalse(isMoved(bakery, bakery.modelId(stone)));
+            assertFalse(isMoved(bakery, fluid));
+            assertFalse(isMoved(bakery, bakery.submergedModelId(fluid)));
         } finally {
             bakery.stop();
         }
@@ -392,7 +392,7 @@ class ModelBakeryTest {
                 BakedModel.solid(color.incrementAndGet()), BakedModel.solid(color.incrementAndGet())));
         List<BlockState> states = BuiltInRegistries.BLOCK.stream()
                 .flatMap(block -> block.getStateDefinition().getPossibleStates().stream())
-                .limit(RACED_STATES)
+                .limit(RACED_STATE_COUNT)
                 .toList();
 
         try {
@@ -405,7 +405,7 @@ class ModelBakeryTest {
                 for (BlockState state : states) {
                     int block = bakery.modelId(state);
                     int fluid = bakery.fluidModelId(state);
-                    int count = bakery.modelCount();
+                    int count = bakery.getModelCount();
 
                     assertTrue(block < count, "block model " + block + " visible at count " + count);
                     assertTrue(fluid < count, "fluid model " + fluid + " visible at count " + count);
@@ -426,13 +426,13 @@ class ModelBakeryTest {
         try {
             awaitBake(bakery, stone);
 
-            int[] table = bakery.model(bakery.modelId(stone)).variants();
+            int[] table = bakery.getModel(bakery.modelId(stone)).variants();
             assertEquals(2 * BakedModel.VARIANT_WORDS, table.length);
             assertEquals(LIGHT_WEIGHT, table[0]);
-            assertEquals(BakedModel.solid(BLUE), bakery.model(table[1]));
+            assertEquals(BakedModel.solid(BLUE), bakery.getModel(table[1]));
             assertEquals(LIGHT_WEIGHT + HEAVY_WEIGHT, table[2]);
-            assertEquals(BakedModel.solid(GREEN), bakery.model(table[3]));
-            assertFalse(bakery.positional(stone));
+            assertEquals(BakedModel.solid(GREEN), bakery.getModel(table[3]));
+            assertFalse(bakery.isPositional(stone));
         } finally {
             bakery.stop();
         }
@@ -450,8 +450,8 @@ class ModelBakeryTest {
 
             int overlayId = bakery.overlayModelId(bakery.modelId(stone));
             assertNotEquals(ModelBakery.NO_OVERLAY, overlayId);
-            assertEquals(layer, bakery.model(overlayId));
-            assertTrue(bakery.model(overlayId).layer());
+            assertEquals(layer, bakery.getModel(overlayId));
+            assertTrue(bakery.getModel(overlayId).isLayer());
             assertEquals(ModelBakery.NO_OVERLAY, bakery.overlayModelId(bakery.modelId(dirt)));
         } finally {
             bakery.stop();
@@ -471,18 +471,18 @@ class ModelBakeryTest {
             awaitBake(bakery, stone);
 
             int overlayId = bakery.overlayModelId(bakery.modelId(stone));
-            BakedModel overlay = bakery.model(overlayId);
+            BakedModel overlay = bakery.getModel(overlayId);
             int[] table = overlay.variants();
-            assertTrue(overlay.layer());
+            assertTrue(overlay.isLayer());
             assertEquals(ModelMetadata.present(layer.metadata()), ModelMetadata.present(overlay.metadata()));
             assertEquals(FaceMask.NORTH, ModelMetadata.occluding(overlay.metadata()));
-            assertEquals(ModelMetadata.overlapping(bakery.model(bakery.modelId(stone)).metadata())
+            assertEquals(ModelMetadata.overlapping(bakery.getModel(bakery.modelId(stone)).metadata())
                     & ModelMetadata.present(overlay.metadata()), ModelMetadata.overlapping(overlay.metadata()));
             assertEquals(FaceMask.NONE, overlay.solidFaces());
             assertEquals(LIGHT_WEIGHT, table[0]);
-            assertEquals(layer, bakery.model(table[1]));
+            assertEquals(layer, bakery.getModel(table[1]));
             assertEquals(LIGHT_WEIGHT + HEAVY_WEIGHT, table[2]);
-            assertEquals(BakedModel.emptyLayer(bare), bakery.model(table[3]));
+            assertEquals(BakedModel.emptyLayer(bare), bakery.getModel(table[3]));
         } finally {
             bakery.stop();
         }
@@ -498,9 +498,9 @@ class ModelBakeryTest {
         try {
             awaitBake(bakery, stone);
 
-            int[] table = bakery.model(bakery.modelId(stone)).variants();
-            assertEquals(FaceMask.ALL, bakery.model(table[1]).solidFaces());
-            assertEquals(FaceMask.NONE, bakery.model(bakery.modelId(stone)).solidFaces());
+            int[] table = bakery.getModel(bakery.modelId(stone)).variants();
+            assertEquals(FaceMask.ALL, bakery.getModel(table[1]).solidFaces());
+            assertEquals(FaceMask.NONE, bakery.getModel(bakery.modelId(stone)).solidFaces());
         } finally {
             bakery.stop();
         }
@@ -513,9 +513,9 @@ class ModelBakeryTest {
         try {
             awaitBake(bakery, stone);
 
-            assertArrayEquals(new int[0], bakery.model(bakery.modelId(stone)).variants());
-            assertEquals(BakedModel.solid(WHITE), bakery.model(bakery.modelId(stone)));
-            assertFalse(bakery.positional(stone));
+            assertArrayEquals(new int[0], bakery.getModel(bakery.modelId(stone)).variants());
+            assertEquals(BakedModel.solid(WHITE), bakery.getModel(bakery.modelId(stone)));
+            assertFalse(bakery.isPositional(stone));
         } finally {
             bakery.stop();
         }
@@ -529,18 +529,18 @@ class ModelBakeryTest {
         try {
             awaitBake(bakery, upperDoor);
             awaitBake(bakery, stone);
-            assertTrue(bakery.positional(upperDoor));
+            assertTrue(bakery.isPositional(upperDoor));
 
             for (int[] at : POSITIONS) {
                 int doorPart = new SingleThreadedRandomSource(Mth.getSeed(at[0], at[1] - 1, at[2]))
                         .nextInt(PART_COLORS.length);
                 assertEquals(BakedModel.solid(PART_COLORS[doorPart]),
-                        bakery.model(awaitPositional(bakery, upperDoor, at)), "door at y " + at[1]);
+                        bakery.getModel(awaitPositional(bakery, upperDoor, at)), "door at y " + at[1]);
 
                 int stonePart = new SingleThreadedRandomSource(Mth.getSeed(at[0], at[1], at[2]))
                         .nextInt(PART_COLORS.length);
                 assertEquals(BakedModel.solid(PART_COLORS[stonePart]),
-                        bakery.model(awaitPositional(bakery, stone, at)), "stone at y " + at[1]);
+                        bakery.getModel(awaitPositional(bakery, stone, at)), "stone at y " + at[1]);
             }
         } finally {
             bakery.stop();
@@ -569,8 +569,8 @@ class ModelBakeryTest {
 
             int leavesId = bakery.modelId(leaves);
             assertNotEquals(leavesId, bakery.opaqueModelId(leavesId));
-            assertEquals(BakedModel.solid(GREEN), bakery.model(leavesId));
-            assertEquals(BakedModel.solid(BLUE), bakery.model(bakery.opaqueModelId(leavesId)));
+            assertEquals(BakedModel.solid(GREEN), bakery.getModel(leavesId));
+            assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.opaqueModelId(leavesId)));
             assertEquals(bakery.modelId(stone), bakery.opaqueModelId(bakery.modelId(stone)));
             assertEquals(ModelBakery.MISSING, bakery.opaqueModelId(ModelBakery.MISSING));
         } finally {
@@ -588,7 +588,7 @@ class ModelBakeryTest {
             for (int[] at : POSITIONS) {
                 int partsId = awaitPositional(bakery, stone, at);
                 assertNotEquals(partsId, bakery.opaqueModelId(partsId), "stone at y " + at[1]);
-                assertEquals(BakedModel.solid(BLUE), bakery.model(bakery.opaqueModelId(partsId)));
+                assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.opaqueModelId(partsId)));
             }
         } finally {
             bakery.stop();
@@ -608,14 +608,14 @@ class ModelBakeryTest {
 
     private static final class PartBaker implements StateBaker {
         private final List<Object> parts = new ArrayList<>();
-        private final boolean twinned;
+        private final boolean isTwinned;
 
         private PartBaker() {
             this(false);
         }
 
-        private PartBaker(boolean twinned) {
-            this.twinned = twinned;
+        private PartBaker(boolean isTwinned) {
+            this.isTwinned = isTwinned;
             for (int part = 0; part < PART_COLORS.length; part++) {
                 parts.add(new Object());
             }
@@ -638,7 +638,7 @@ class ModelBakeryTest {
 
         @Override
         public @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> picked) {
-            return twinned ? BakedModel.solid(BLUE) : null;
+            return isTwinned ? BakedModel.solid(BLUE) : null;
         }
     }
 
@@ -647,8 +647,8 @@ class ModelBakeryTest {
         return solid.withMetadata(ModelMetadata.pack(FaceMask.NORTH, FaceMask.NONE, FaceMask.NONE, 0, 0)).asLayer();
     }
 
-    private static boolean moved(ModelBakery bakery, int modelId) {
-        return ModelMetadata.has(bakery.model(modelId).metadata(), ModelMetadata.MOVED);
+    private static boolean isMoved(ModelBakery bakery, int modelId) {
+        return ModelMetadata.has(bakery.getModel(modelId).metadata(), ModelMetadata.MOVED);
     }
 
     private static void awaitBake(ModelBakery bakery, BlockState state) throws InterruptedException {

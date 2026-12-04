@@ -46,7 +46,7 @@ public final class ShapeReading {
     public static final int FLUIDS = 9;
     public static final int FLUIDS_OFF = 10;
     public static final int CLASSES = 11;
-    private static final int SUMMARY_WIDTH = 12;
+    private static final int FIELD_COUNT = 12;
 
     private static final String THREAD_NAME = "eminus-shape-reading";
     private static final float EPSILON = 1.0E-3F;
@@ -68,7 +68,7 @@ public final class ShapeReading {
     public static CompletableFuture<List<long[]>> start() {
         Minecraft client = Minecraft.getInstance();
         ClientBakery baking = ClientBakery.start(client);
-        BlockModels models = GameModels.of(client, baking.seeThroughLeaves()).blocks();
+        BlockModels models = GameModels.of(client, baking.areLeavesSeeThrough()).blocks();
         Path directory = client.gameDirectory.toPath();
 
         CompletableFuture<List<long[]>> result = new CompletableFuture<>();
@@ -90,7 +90,7 @@ public final class ShapeReading {
         List<BlockState> states = ModelReading.everyState();
         ModelReading.bake(bakery, states, ALL_MODELS);
 
-        long[] summary = new long[SUMMARY_WIDTH];
+        long[] summary = new long[FIELD_COUNT];
         Map<String, ClassRow> classes = new TreeMap<>();
         List<ModelQuad> quads = new ArrayList<>();
 
@@ -100,17 +100,17 @@ public final class ShapeReading {
 
             for (BlockState state : states) {
                 gameQuads(models, state, quads);
-                boolean positional = bakery.positional(state);
-                int modelId = bakedModelId(bakery, state, positional);
-                BakedModel baked = bakery.model(modelId);
+                boolean isPositional = bakery.isPositional(state);
+                int modelId = bakedModelId(bakery, state, isPositional);
+                BakedModel baked = bakery.getModel(modelId);
                 ShapeDivergence divergence = ShapeDivergence.measure(quads, baked, ShapeReading::spriteColumns);
                 FluidState fluid = state.getFluidState();
-                float fluidHeight = fluid.isEmpty() ? NO_FLUID : fluid.getOwnHeight();
+                float fluidHeightVoxels = fluid.isEmpty() ? NO_FLUID : fluid.getOwnHeight();
                 float fluidTop = fluid.isEmpty() ? NO_FLUID : fluidTop(bakery, state, baked);
-                writeState(writer, state, modelId, positional, divergence, fluidHeight, fluidTop);
-                count(summary, state, divergence, fluidHeight, fluidTop);
+                writeState(writer, state, modelId, isPositional, divergence, fluidHeightVoxels, fluidTop);
+                count(summary, state, divergence, fluidHeightVoxels, fluidTop);
                 classes.computeIfAbsent(state.getBlock().getClass().getSimpleName(), name -> new ClassRow())
-                        .add(state, divergence, fluidHeight, fluidTop);
+                        .add(state, divergence, fluidHeightVoxels, fluidTop);
             }
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
@@ -124,12 +124,12 @@ public final class ShapeReading {
     private static void gameQuads(BlockModels models, BlockState state, List<ModelQuad> quads) {
         quads.clear();
         if (state.getRenderShape() != RenderShape.INVISIBLE) {
-            models.model(state).quads(RandomSource.create(state.getSeed(BlockPos.ZERO)), quads);
+            models.getModel(state).quads(RandomSource.create(state.getSeed(BlockPos.ZERO)), quads);
         }
     }
 
-    private static int bakedModelId(ModelBakery bakery, BlockState state, boolean positional) {
-        int modelId = positional
+    private static int bakedModelId(ModelBakery bakery, BlockState state, boolean isPositional) {
+        int modelId = isPositional
                 ? ModelReading.awaitBake(state, whenBaked -> bakery.positionalModelId(state, 0, 0, 0, whenBaked))
                 : bakery.modelId(state);
         if (modelId < 0) {
@@ -141,50 +141,50 @@ public final class ShapeReading {
 
     private static float fluidTop(ModelBakery bakery, BlockState state, BakedModel baked) {
         int fluidId = bakery.fluidModelId(state);
-        BakedModel surface = fluidId >= 0 ? bakery.model(fluidId) : baked;
+        BakedModel surface = fluidId >= 0 ? bakery.getModel(fluidId) : baked;
         return 1.0F - surface.insets()[Direction.UP.get3DDataValue()];
     }
 
     private static float spriteColumns(ModelQuad quad, float uSpan) {
         Sprite sprite = quad.sprite();
-        float spriteSpan = sprite.u1() - sprite.u0();
-        return spriteSpan <= 0.0F ? 0.0F : uSpan / spriteSpan * sprite.width();
+        float spriteSpan = sprite.getU1() - sprite.getU0();
+        return spriteSpan <= 0.0F ? 0.0F : uSpan / spriteSpan * sprite.getWidthTexels();
     }
 
-    private static void count(long[] summary, BlockState state, ShapeDivergence divergence, float fluidHeight,
+    private static void count(long[] summary, BlockState state, ShapeDivergence divergence, float fluidHeightVoxels,
             float fluidTop) {
         summary[STATES]++;
-        boolean flattened = divergence.deepest() >= EPSILON;
-        boolean boundsOff = boundsOff(divergence);
-        boolean bladeOff = divergence.blades() > 0 && (divergence.bladeDrift() >= EPSILON
-                || divergence.looseBlades() > 0 || divergence.bladeOffset() >= EPSILON);
+        boolean isFlattened = divergence.deepest() >= EPSILON;
+        boolean isBoundsOff = isBoundsOff(divergence);
+        boolean isBladeOff = divergence.bladeCount() > 0 && (divergence.bladeDrift() >= EPSILON
+                || divergence.looseBladeCount() > 0 || divergence.bladeOffset() >= EPSILON);
 
-        if (divergence.quads() > 0) {
+        if (divergence.quadCount() > 0) {
             summary[DRAWN]++;
-            if (!flattened && !boundsOff && divergence.lostFaces() == 0 && divergence.tilted() == 0 && !bladeOff) {
+            if (!isFlattened && !isBoundsOff && divergence.lostFaces() == 0 && divergence.tilted() == 0 && !isBladeOff) {
                 summary[EXACT]++;
             }
-        } else if (undrawn(state, divergence)) {
+        } else if (isUndrawn(state, divergence)) {
             summary[UNDRAWN]++;
         }
 
-        summary[FLATTENED] += flattened ? 1 : 0;
-        summary[BOUNDS_OFF] += boundsOff ? 1 : 0;
+        summary[FLATTENED] += isFlattened ? 1 : 0;
+        summary[BOUNDS_OFF] += isBoundsOff ? 1 : 0;
         summary[LOST] += divergence.lostFaces() != 0 ? 1 : 0;
         summary[TILTED] += divergence.tilted() > 0 ? 1 : 0;
-        summary[BLADED] += divergence.blades() > 0 ? 1 : 0;
-        if (fluidHeight != NO_FLUID) {
+        summary[BLADED] += divergence.bladeCount() > 0 ? 1 : 0;
+        if (fluidHeightVoxels != NO_FLUID) {
             summary[FLUIDS]++;
-            summary[FLUIDS_OFF] += Math.abs(fluidHeight - fluidTop) >= EPSILON ? 1 : 0;
+            summary[FLUIDS_OFF] += Math.abs(fluidHeightVoxels - fluidTop) >= EPSILON ? 1 : 0;
         }
     }
 
-    private static boolean undrawn(BlockState state, ShapeDivergence divergence) {
-        return divergence.quads() == 0 && state.getRenderShape() == RenderShape.MODEL
+    private static boolean isUndrawn(BlockState state, ShapeDivergence divergence) {
+        return divergence.quadCount() == 0 && state.getRenderShape() == RenderShape.MODEL
                 && state.getFluidState().isEmpty();
     }
 
-    private static boolean boundsOff(ShapeDivergence divergence) {
+    private static boolean isBoundsOff(ShapeDivergence divergence) {
         for (float axis : divergence.bounds()) {
             if (axis >= EPSILON) {
                 return true;
@@ -194,32 +194,32 @@ public final class ShapeReading {
         return false;
     }
 
-    private static void writeState(BufferedWriter writer, BlockState state, int modelId, boolean positional,
-            ShapeDivergence divergence, float fluidHeight, float fluidTop) throws IOException {
+    private static void writeState(BufferedWriter writer, BlockState state, int modelId, boolean isPositional,
+            ShapeDivergence divergence, float fluidHeightVoxels, float fluidTop) throws IOException {
         StringJoiner row = new StringJoiner(SEPARATOR);
         row.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
         row.add(QUOTE + state + QUOTE);
         row.add(state.getBlock().getClass().getSimpleName());
         row.add(Integer.toString(modelId));
-        row.add(Boolean.toString(positional));
-        row.add(Integer.toString(divergence.quads()));
-        row.add(Integer.toString(divergence.planes()));
+        row.add(Boolean.toString(isPositional));
+        row.add(Integer.toString(divergence.quadCount()));
+        row.add(Integer.toString(divergence.planeCount()));
         row.add(Integer.toString(divergence.tilted()));
-        row.add(Integer.toString(divergence.blades()));
+        row.add(Integer.toString(divergence.bladeCount()));
         row.add(faces(divergence.lostFaces()));
-        for (float depth : divergence.depth()) {
-            row.add(number(depth));
+        for (float depthVoxels : divergence.depth()) {
+            row.add(number(depthVoxels));
         }
 
         for (float axis : divergence.bounds()) {
             row.add(number(axis));
         }
 
-        row.add(Boolean.toString(divergence.bladed()));
+        row.add(Boolean.toString(divergence.isBladed()));
         row.add(number(divergence.bladeScale()));
-        row.add(fluidHeight == NO_FLUID ? ABSENT : number(fluidHeight));
+        row.add(fluidHeightVoxels == NO_FLUID ? ABSENT : number(fluidHeightVoxels));
         row.add(fluidTop == NO_FLUID ? ABSENT : number(fluidTop));
-        row.add(Integer.toString(divergence.looseBlades()));
+        row.add(Integer.toString(divergence.looseBladeCount()));
         row.add(number(divergence.bladeOffset()));
         writer.write(row.toString());
         writer.newLine();
@@ -234,14 +234,14 @@ public final class ShapeReading {
                 ClassRow row = entry.getValue();
                 StringJoiner line = new StringJoiner(SEPARATOR);
                 line.add(entry.getKey());
-                line.add(Integer.toString(row.states));
-                line.add(number(row.depth));
+                line.add(Integer.toString(row.stateCount));
+                line.add(number(row.depthVoxels));
                 line.add(QUOTE + row.depthState + QUOTE);
                 for (float axis : row.bounds) {
                     line.add(number(axis));
                 }
 
-                line.add(Integer.toString(row.planes));
+                line.add(Integer.toString(row.planeCount));
                 line.add(Integer.toString(row.tilted));
                 line.add(Integer.toString(row.lost));
                 line.add(Integer.toString(row.bladed));
@@ -272,11 +272,11 @@ public final class ShapeReading {
     }
 
     private static final class ClassRow {
-        private int states;
-        private float depth;
+        private int stateCount;
+        private float depthVoxels;
         private String depthState = ABSENT;
-        private final float[] bounds = new float[ShapeDivergence.AXES];
-        private int planes;
+        private final float[] bounds = new float[ShapeDivergence.AXIS_COUNT];
+        private int planeCount;
         private int tilted;
         private int lost;
         private int bladed;
@@ -284,28 +284,28 @@ public final class ShapeReading {
         private int undrawn;
         private float fluidOff;
 
-        private void add(BlockState state, ShapeDivergence divergence, float fluidHeight, float fluidTop) {
-            states++;
-            if (divergence.deepest() > depth) {
-                depth = divergence.deepest();
+        private void add(BlockState state, ShapeDivergence divergence, float fluidHeightVoxels, float fluidTop) {
+            stateCount++;
+            if (divergence.deepest() > depthVoxels) {
+                depthVoxels = divergence.deepest();
                 depthState = state.toString();
             }
 
-            for (int axis = 0; axis < ShapeDivergence.AXES; axis++) {
+            for (int axis = 0; axis < ShapeDivergence.AXIS_COUNT; axis++) {
                 bounds[axis] = Math.max(bounds[axis], divergence.bounds()[axis]);
             }
 
-            planes = Math.max(planes, divergence.planes());
+            planeCount = Math.max(planeCount, divergence.planeCount());
             tilted += divergence.tilted() > 0 ? 1 : 0;
             lost += divergence.lostFaces() != 0 ? 1 : 0;
-            bladed += divergence.blades() > 0 ? 1 : 0;
+            bladed += divergence.bladeCount() > 0 ? 1 : 0;
             if (divergence.bladeDrift() > Math.abs(bladeScale - ShapeDivergence.NO_BLADES)) {
                 bladeScale = divergence.bladeScale();
             }
 
-            undrawn += undrawn(state, divergence) ? 1 : 0;
-            if (fluidHeight != NO_FLUID) {
-                fluidOff = Math.max(fluidOff, Math.abs(fluidHeight - fluidTop));
+            undrawn += isUndrawn(state, divergence) ? 1 : 0;
+            if (fluidHeightVoxels != NO_FLUID) {
+                fluidOff = Math.max(fluidOff, Math.abs(fluidHeightVoxels - fluidTop));
             }
         }
     }

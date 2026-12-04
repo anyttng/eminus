@@ -12,20 +12,20 @@ public record CameraFrame(
         float inViewPixelsPerBlock,
         int farCells,
         int subdivisionPixels,
-        boolean pressure,
+        boolean isUnderPressure,
         long frame,
         Quaternionfc rotation,
-        float turnMargin) {
+        float turnMarginRadians) {
     public CameraFrame {
         inViewPixelsPerBlock = Math.max(inViewPixelsPerBlock, pixelsPerBlock);
     }
 
-    boolean zoomed() {
+    boolean isZoomed() {
         return inViewPixelsPerBlock > pixelsPerBlock;
     }
 
     CameraFrame underPressure() {
         return new CameraFrame(eyeX, eyeY, eyeZ, viewProjection, pixelsPerBlock, inViewPixelsPerBlock, farCells,
-                subdivisionPixels, true, frame, rotation, turnMargin);
+                subdivisionPixels, true, frame, rotation, turnMarginRadians);
     }
 }

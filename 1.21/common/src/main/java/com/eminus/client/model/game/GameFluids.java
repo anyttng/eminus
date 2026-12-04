@@ -10,8 +10,8 @@ import net.minecraft.world.level.material.FluidState;
 public record GameFluids(LoaderModels loader) implements FluidModels {
     @Override
     @SuppressWarnings("ReferenceEquality")
-    public FluidModel model(FluidState fluid) {
-        return new FluidModel(new GameSprite(loader.stillSprite(fluid), true),
+    public FluidModel getModel(FluidState fluid) {
+        return new FluidModel(new GameSprite(loader.getStillSprite(fluid), true),
                 ItemBlockRenderTypes.getRenderLayer(fluid) == RenderType.translucent(),
                 new GameFluidTint(loader, fluid), loader.hasOverlay(fluid));
     }

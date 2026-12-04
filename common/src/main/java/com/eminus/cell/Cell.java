@@ -17,10 +17,10 @@ public final class Cell {
 
     private final long key;
     private final short[] indices;
-    private final int[] octantCounts = new int[OccupancyMask.OCTANTS];
+    private final int[] octantCounts = new int[OccupancyMask.OCTANT_COUNT];
 
     private long[] palette;
-    private int paletteSize;
+    private int paletteEntryCount;
     private int occupancy = OccupancyMask.EMPTY;
     private @Nullable Long2IntMap paletteLookup;
 
@@ -36,18 +36,18 @@ public final class Cell {
         return cell;
     }
 
-    private Cell(long key, long[] palette, int paletteSize, short[] indices) {
+    private Cell(long key, long[] palette, int paletteEntryCount, short[] indices) {
         this.key = key;
         this.palette = palette;
-        this.paletteSize = paletteSize;
+        this.paletteEntryCount = paletteEntryCount;
         this.indices = indices;
     }
 
-    public long key() {
+    public long getKey() {
         return key;
     }
 
-    public int occupancy() {
+    public int getOccupancy() {
         return occupancy;
     }
 
@@ -71,15 +71,15 @@ public final class Cell {
         return mask;
     }
 
-    public int paletteSize() {
-        return paletteSize;
+    public int getPaletteEntryCount() {
+        return paletteEntryCount;
     }
 
     public long[] copyPalette() {
-        return Arrays.copyOf(palette, paletteSize);
+        return Arrays.copyOf(palette, paletteEntryCount);
     }
 
-    public short[] indices() {
+    public short[] getIndices() {
         return indices;
     }
 
@@ -87,7 +87,7 @@ public final class Cell {
         return palette[indices[DetailLevel.voxelIndex(x, y, z)] & INDEX_MASK];
     }
 
-    public boolean set(int x, int y, int z, long entry) {
+    public boolean trySet(int x, int y, int z, long entry) {
         int voxel = DetailLevel.voxelIndex(x, y, z);
         long previous = palette[indices[voxel] & INDEX_MASK];
         if (previous == entry) {
@@ -105,7 +105,7 @@ public final class Cell {
         }
     }
 
-    public boolean readBack(long[] scratch) {
+    public boolean tryReadBack(long[] scratch) {
         for (int voxel = 0; voxel < VOXELS; voxel++) {
             if (palette[indices[voxel] & INDEX_MASK] != scratch[voxel]) {
                 rebuild(scratch);
@@ -119,26 +119,26 @@ public final class Cell {
     private void rebuild(long[] scratch) {
         long[] rebuilt = new long[INITIAL_PALETTE_CAPACITY];
         Long2IntMap lookup = newLookup(INITIAL_PALETTE_CAPACITY);
-        int size = 0;
+        int entryCount = 0;
 
         for (int voxel = 0; voxel < VOXELS; voxel++) {
             long entry = scratch[voxel];
             int index = lookup.get(entry);
             if (index == ABSENT) {
-                if (size == rebuilt.length) {
+                if (entryCount == rebuilt.length) {
                     rebuilt = Arrays.copyOf(rebuilt, Math.min(rebuilt.length * 2, VOXELS));
                 }
 
-                rebuilt[size] = entry;
-                lookup.put(entry, size);
-                index = size++;
+                rebuilt[entryCount] = entry;
+                lookup.put(entry, entryCount);
+                index = entryCount++;
             }
 
             indices[voxel] = (short) index;
         }
 
         palette = rebuilt;
-        paletteSize = size;
+        paletteEntryCount = entryCount;
         paletteLookup = lookup;
         recountOctants();
     }
@@ -149,42 +149,42 @@ public final class Cell {
             return existing;
         }
 
-        if (paletteSize == MAX_PALETTE) {
+        if (paletteEntryCount == MAX_PALETTE) {
             compact();
-        } else if (paletteSize == palette.length) {
+        } else if (paletteEntryCount == palette.length) {
             palette = Arrays.copyOf(palette, Math.min(palette.length * 2, MAX_PALETTE));
         }
 
-        palette[paletteSize] = entry;
-        lookup().put(entry, paletteSize);
-        return paletteSize++;
+        palette[paletteEntryCount] = entry;
+        lookup().put(entry, paletteEntryCount);
+        return paletteEntryCount++;
     }
 
     private void compact() {
         long[] compacted = new long[palette.length];
-        int[] remap = new int[paletteSize];
+        int[] remap = new int[paletteEntryCount];
         Arrays.fill(remap, ABSENT);
-        int size = 0;
+        int entryCount = 0;
 
         for (int voxel = 0; voxel < VOXELS; voxel++) {
             int index = indices[voxel] & INDEX_MASK;
             if (remap[index] == ABSENT) {
-                compacted[size] = palette[index];
-                remap[index] = size++;
+                compacted[entryCount] = palette[index];
+                remap[index] = entryCount++;
             }
 
             indices[voxel] = (short) remap[index];
         }
 
         palette = compacted;
-        paletteSize = size;
+        paletteEntryCount = entryCount;
         paletteLookup = null;
     }
 
     private Long2IntMap lookup() {
         if (paletteLookup == null) {
-            Long2IntMap lookup = newLookup(paletteSize);
-            for (int index = 0; index < paletteSize; index++) {
+            Long2IntMap lookup = newLookup(paletteEntryCount);
+            for (int index = 0; index < paletteEntryCount; index++) {
                 lookup.put(palette[index], index);
             }
 
@@ -215,7 +215,7 @@ public final class Cell {
     private void recountOctants() {
         countOctants();
         occupancy = OccupancyMask.EMPTY;
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             if (octantCounts[octant] > 0) {
                 occupancy = OccupancyMask.set(occupancy, octant);
             }

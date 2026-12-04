@@ -28,7 +28,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class SavedColumnTest {
-    private static final int SIDE = SectionPyramid.SECTION_SIDE;
+    private static final int SIDE_BLOCKS = SectionPyramid.SECTION_SIDE_BLOCKS;
     private static final int SECTIONS = 2;
     private static final int LIGHT_SECTIONS = SECTIONS + 2;
     private static final int LOWER = 0;
@@ -49,11 +49,11 @@ class SavedColumnTest {
         sky[UPPER + LIGHT_INDEX_OFFSET] = above;
         SavedColumn column = column(chunk(air(), air(), sky), true);
 
-        DataLayer inherited = column.skyLight(LOWER);
+        DataLayer inherited = column.getSkyLight(LOWER);
 
         assertEquals(SHADE, inherited.get(0, 0, 0));
-        assertEquals(SHADE, inherited.get(SIDE - 1, SIDE - 1, SIDE - 1));
-        assertSame(above, column.skyLight(UPPER));
+        assertEquals(SHADE, inherited.get(SIDE_BLOCKS - 1, SIDE_BLOCKS - 1, SIDE_BLOCKS - 1));
+        assertSame(above, column.getSkyLight(UPPER));
     }
 
     @Test
@@ -63,10 +63,10 @@ class SavedColumnTest {
         SavedColumn holding = column(chunk(stone(), air(), sky), true);
         SavedColumn touching = column(chunk(air(), stone(), new DataLayer[LIGHT_SECTIONS]), true);
 
-        assertEquals(0, holding.skyLight(LOWER).get(0, 0, 0));
-        assertEquals(0, holding.skyLight(LOWER).get(SIDE - 1, SIDE - 1, SIDE - 1));
-        assertEquals(0, touching.skyLight(LOWER).get(0, 0, 0));
-        assertTrue(touching.submits(LOWER));
+        assertEquals(0, holding.getSkyLight(LOWER).get(0, 0, 0));
+        assertEquals(0, holding.getSkyLight(LOWER).get(SIDE_BLOCKS - 1, SIDE_BLOCKS - 1, SIDE_BLOCKS - 1));
+        assertEquals(0, touching.getSkyLight(LOWER).get(0, 0, 0));
+        assertTrue(touching.shouldSubmit(LOWER));
     }
 
     @Test
@@ -74,9 +74,9 @@ class SavedColumnTest {
         DataLayer[] none = new DataLayer[LIGHT_SECTIONS];
 
         assertEquals(SectionConverter.DEFAULT_SKY_LIGHT,
-                column(chunk(air(), air(), none), true).skyLight(LOWER).get(0, 0, 0));
-        assertEquals(0, column(chunk(air(), air(), none), false).skyLight(LOWER).get(0, 0, 0));
-        assertFalse(column(chunk(stone(), air(), none), false).submits(UPPER));
+                column(chunk(air(), air(), none), true).getSkyLight(LOWER).get(0, 0, 0));
+        assertEquals(0, column(chunk(air(), air(), none), false).getSkyLight(LOWER).get(0, 0, 0));
+        assertFalse(column(chunk(stone(), air(), none), false).shouldSubmit(UPPER));
     }
 
     @Test
@@ -86,16 +86,16 @@ class SavedColumnTest {
         SavedColumn shaded = column(chunk(stone(), air(), sky), true);
         SavedColumn open = column(chunk(air(), air(), new DataLayer[LIGHT_SECTIONS]), true);
 
-        assertTrue(shaded.submits(UPPER));
-        assertTrue(shaded.submits(LOWER));
-        assertFalse(open.submits(UPPER));
-        assertFalse(open.submits(LOWER));
+        assertTrue(shaded.shouldSubmit(UPPER));
+        assertTrue(shaded.shouldSubmit(LOWER));
+        assertFalse(open.shouldSubmit(UPPER));
+        assertFalse(open.shouldSubmit(LOWER));
     }
 
     private static DataLayer shadedBottomRow() {
         DataLayer layer = new DataLayer(SectionConverter.DEFAULT_SKY_LIGHT);
-        for (int z = 0; z < SIDE; z++) {
-            for (int x = 0; x < SIDE; x++) {
+        for (int z = 0; z < SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SIDE_BLOCKS; x++) {
                 layer.set(x, 0, z, SHADE);
             }
         }
@@ -107,7 +107,7 @@ class SavedColumnTest {
     void aSectionTheSaveLacksIsNotSubmitted() {
         SavedColumn column = column(chunk(stone(), null, new DataLayer[LIGHT_SECTIONS]), true);
 
-        assertFalse(column.submits(UPPER));
+        assertFalse(column.shouldSubmit(UPPER));
     }
 
     @Test
@@ -142,19 +142,19 @@ class SavedColumnTest {
     }
 
     private static SavedChunk[] neighborhood(@Nullable SavedChunk center, @Nullable SavedChunk neighbor) {
-        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
+        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
         Arrays.fill(around, neighbor);
         around[SavedColumn.neighborIndex(0, 0)] = center;
         return around;
     }
 
-    private static SavedChunk flagged(boolean full, boolean hasBiomes, boolean lit) {
+    private static SavedChunk flagged(boolean isFull, boolean hasBiomes, boolean isLit) {
         return new SavedChunk(0, 0, 0, new LevelChunkSection[SECTIONS], new DataLayer[LIGHT_SECTIONS],
-                new DataLayer[LIGHT_SECTIONS], full, hasBiomes, lit, false);
+                new DataLayer[LIGHT_SECTIONS], isFull, hasBiomes, isLit, false);
     }
 
     private static SavedColumn column(SavedChunk center, boolean hasSky) {
-        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
+        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
         around[SavedColumn.neighborIndex(0, 0)] = center;
         return new SavedColumn(center, around, hasSky, SEED);
     }

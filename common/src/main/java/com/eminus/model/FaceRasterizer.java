@@ -53,21 +53,21 @@ public final class FaceRasterizer {
     private int present;
     private int occluding;
     private int occludable;
-    private boolean forceOpaque;
+    private boolean shouldForceOpaque;
 
     public BakedModel rasterize(List<ModelQuad> quads, QuadTexels texels, IntFunction<Tint> tints) {
         return rasterize(quads, texels, tints, false);
     }
 
-    public BakedModel rasterize(List<ModelQuad> quads, QuadTexels texels, IntFunction<Tint> tints, boolean opaque) {
-        reset(opaque);
+    public BakedModel rasterize(List<ModelQuad> quads, QuadTexels texels, IntFunction<Tint> tints, boolean isOpaque) {
+        reset(isOpaque);
         List<Facing> facings = facings(quads);
-        return bladed(quads) ? blades(quads, facings, texels, tints) : box(quads, facings, texels, tints);
+        return isBladed(quads) ? blades(quads, facings, texels, tints) : box(quads, facings, texels, tints);
     }
 
-    private void reset(boolean opaque) {
-        forceOpaque = opaque;
-        painter.opaque(opaque);
+    private void reset(boolean isOpaque) {
+        shouldForceOpaque = isOpaque;
+        painter.opaque(isOpaque);
         Arrays.fill(mips, FaceMip.MEAN);
         Arrays.fill(overlayMips, null);
         Arrays.fill(under, 0);
@@ -99,7 +99,7 @@ public final class FaceRasterizer {
         int[] faces = new int[BakedModel.FACE_COUNT * BakedModel.FACE_TEXELS];
         long[] tintMask = BakedModel.untintedMask();
         float[] insets = new float[BakedModel.FACE_COUNT];
-        Arrays.fill(insets, BakedModel.EMPTY_INSET);
+        Arrays.fill(insets, BakedModel.EMPTY_INSET_VOXELS);
         float[] bounds = bounds(quads);
         float[] frame = {bounds[BakedModel.MIN_X], bounds[BakedModel.MAX_X] - bounds[BakedModel.MIN_X],
                 bounds[BakedModel.MIN_Y], bounds[BakedModel.MAX_Y] - bounds[BakedModel.MIN_Y]};
@@ -113,7 +113,7 @@ public final class FaceRasterizer {
     private static List<Facing> planes(List<Facing> facings) {
         List<Facing> planes = new ArrayList<>();
         for (Facing facing : facings) {
-            if (!blade(facing.normal())) {
+            if (!isBlade(facing.normal())) {
                 planes.add(facing);
             }
         }
@@ -128,7 +128,7 @@ public final class FaceRasterizer {
             int offset = blade * BakedModel.FACE_TEXELS;
 
             for (Facing facing : facings) {
-                if (blade(facing.normal()) && facing(facing, BLADE_NORMALS[blade])) {
+                if (isBlade(facing.normal()) && isFacing(facing, BLADE_NORMALS[blade])) {
                     painter.paint(facing.quad(), BLADE_NORMALS[blade], BLADE_U_AXIS, BLADE_V_AXIS, frame, faces,
                             tintMask, offset, texels);
                 }
@@ -147,7 +147,7 @@ public final class FaceRasterizer {
 
         for (int face = firstFace; face < BakedModel.FACE_COUNT; face++) {
             boxFace(quads, face, faces, tintMask, insets, texels);
-            if ((present & bit(face)) != 0 && slope(quads, face, insets, slopes)) {
+            if ((present & bit(face)) != 0 && tryMeasureSlope(quads, face, insets, slopes)) {
                 sloped |= bit(face);
             }
         }
@@ -160,18 +160,18 @@ public final class FaceRasterizer {
         for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
             for (int other = face + 1; other < BakedModel.FACE_COUNT; other++) {
                 if ((sloped & present & bit(face)) == 0 || (sloped & present & bit(other)) == 0
-                        || !samePlane(face, other)) {
+                        || !isSamePlane(face, other)) {
                     continue;
                 }
 
-                boolean otherLeansMore = planeNormals[face].dot(FACE_NORMALS[other])
+                boolean isOtherLeaningMore = planeNormals[face].dot(FACE_NORMALS[other])
                         > planeNormals[face].dot(FACE_NORMALS[face]) + MIN_FACING;
-                drop(otherLeansMore ? face : other, faces, tintMask, insets, slopes);
+                drop(isOtherLeaningMore ? face : other, faces, tintMask, insets, slopes);
             }
         }
     }
 
-    private boolean samePlane(int face, int other) {
+    private boolean isSamePlane(int face, int other) {
         return planeNormals[face].dot(planeNormals[other]) >= ALIGNED
                 && Math.abs(planeNormals[face].dot(planePoint.set(planeOrigins[other]).sub(planeOrigins[face])))
                         <= COPLANAR;
@@ -187,25 +187,25 @@ public final class FaceRasterizer {
         int index = BakedModel.slopeIndex(face);
         slopes[index] = 0.0F;
         slopes[index + 1] = 0.0F;
-        insets[face] = BakedModel.EMPTY_INSET;
+        insets[face] = BakedModel.EMPTY_INSET_VOXELS;
         mips[face] = FaceMip.MEAN;
         overlayMips[face] = null;
         Arrays.fill(under, offset, offset + BakedModel.FACE_TEXELS, 0);
         present &= ~bit(face);
     }
 
-    private boolean slope(List<Facing> quads, int face, float[] insets, float[] slopes) {
+    private boolean tryMeasureSlope(List<Facing> quads, int face, float[] insets, float[] slopes) {
         ModelQuad first = null;
 
         for (Facing quad : quads) {
-            if (!facing(quad, FACE_NORMALS[face])) {
+            if (!isFacing(quad, FACE_NORMALS[face])) {
                 continue;
             }
 
             if (first == null) {
                 first = quad.quad();
                 planeNormal.set(quad.normal());
-            } else if (!coplanar(quad, first)) {
+            } else if (!isCoplanar(quad, first)) {
                 return false;
             }
         }
@@ -214,9 +214,9 @@ public final class FaceRasterizer {
             return false;
         }
 
-        float atOrigin = depthOnPlane(face, first.corner(0), 0.0F, 0.0F);
-        float alongWidth = depthOnPlane(face, first.corner(0), 1.0F, 0.0F) - atOrigin;
-        float alongHeight = depthOnPlane(face, first.corner(0), 0.0F, 1.0F) - atOrigin;
+        float atOrigin = depthOnPlane(face, first.getCorner(0), 0.0F, 0.0F);
+        float alongWidth = depthOnPlane(face, first.getCorner(0), 1.0F, 0.0F) - atOrigin;
+        float alongHeight = depthOnPlane(face, first.getCorner(0), 0.0F, 1.0F) - atOrigin;
         if (Math.abs(alongWidth) <= COPLANAR && Math.abs(alongHeight) <= COPLANAR) {
             return false;
         }
@@ -226,26 +226,26 @@ public final class FaceRasterizer {
         slopes[index] = alongWidth;
         slopes[index + 1] = alongHeight;
         planeNormals[face].set(planeNormal);
-        planeOrigins[face].set(first.corner(0));
+        planeOrigins[face].set(first.getCorner(0));
         return true;
     }
 
-    private boolean coplanar(Facing quad, ModelQuad first) {
+    private boolean isCoplanar(Facing quad, ModelQuad first) {
         return quad.normal().dot(planeNormal) >= ALIGNED
-                && Math.abs(planeNormal.dot(planePoint.set(quad.quad().corner(0)).sub(first.corner(0)))) <= COPLANAR;
+                && Math.abs(planeNormal.dot(planePoint.set(quad.quad().getCorner(0)).sub(first.getCorner(0)))) <= COPLANAR;
     }
 
     @SuppressWarnings("EnumOrdinal")
-    private float depthOnPlane(int face, Vector3fc origin, float width, float height) {
+    private float depthOnPlane(int face, Vector3fc origin, float widthVoxels, float heightVoxels) {
         Direction.Axis normal = FACES[face].getAxis();
         int normalAxis = normal.ordinal();
         int widthAxis = (normal == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X).ordinal();
         int heightAxis = (normal == Direction.Axis.Y ? Direction.Axis.Z : Direction.Axis.Y).ordinal();
 
-        float across = planeNormal.get(widthAxis) * (width - origin.get(widthAxis))
-                + planeNormal.get(heightAxis) * (height - origin.get(heightAxis));
-        planePoint.setComponent(widthAxis, width);
-        planePoint.setComponent(heightAxis, height);
+        float across = planeNormal.get(widthAxis) * (widthVoxels - origin.get(widthAxis))
+                + planeNormal.get(heightAxis) * (heightVoxels - origin.get(heightAxis));
+        planePoint.setComponent(widthAxis, widthVoxels);
+        planePoint.setComponent(heightAxis, heightVoxels);
         planePoint.setComponent(normalAxis, origin.get(normalAxis) - across / planeNormal.get(normalAxis));
         return CENTER - QuadPainter.along(planePoint, FACE_NORMALS[face]);
     }
@@ -256,7 +256,7 @@ public final class FaceRasterizer {
         int offset = face * BakedModel.FACE_TEXELS;
 
         for (Facing quad : quads) {
-            if (facing(quad, FACE_NORMALS[face])) {
+            if (isFacing(quad, FACE_NORMALS[face])) {
                 painter.paint(quad.quad(), FACE_NORMALS[face], U_AXES[face], V_AXES[face], QuadPainter.UNIT_FRAME,
                         faces, tintMask, offset, texels);
             }
@@ -264,7 +264,7 @@ public final class FaceRasterizer {
 
         mips[face] = painter.mip();
         shades[face] = painter.shade(FACES[face]);
-        if (painter.layered()) {
+        if (painter.isLayered()) {
             overlayMips[face] = painter.overlayMip();
             painter.copyUnder(under, offset);
         }
@@ -278,20 +278,20 @@ public final class FaceRasterizer {
         int opaque = 0;
 
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
-            if (!painter.drawn(texel)) {
+            if (!painter.isDrawn(texel)) {
                 continue;
             }
 
             drawn++;
-            nearest = Math.min(nearest, painter.depth(texel));
-            furthest = Math.max(furthest, painter.depth(texel));
-            if (forceOpaque || (faces[offset + texel] & ALPHA_MASK) == ALPHA_MASK) {
+            nearest = Math.min(nearest, painter.getDepthVoxels(texel));
+            furthest = Math.max(furthest, painter.getDepthVoxels(texel));
+            if (shouldForceOpaque || (faces[offset + texel] & ALPHA_MASK) == ALPHA_MASK) {
                 opaque++;
             }
         }
 
         if (drawn == 0) {
-            insets[face] = BakedModel.EMPTY_INSET;
+            insets[face] = BakedModel.EMPTY_INSET_VOXELS;
             return;
         }
 
@@ -323,7 +323,7 @@ public final class FaceRasterizer {
         }
 
         int emission = emission(quads);
-        int flags = flags(quads, tintRow) | extraFlags | (forceOpaque ? ModelMetadata.OPAQUE : 0);
+        int flags = flags(quads, tintRow) | extraFlags | (shouldForceOpaque ? ModelMetadata.OPAQUE : 0);
         BakedModel overlay = splitOverlay(faces, tintMask, insets, slopes, bounds, emission, flags, tintRow);
         int metadata = ModelMetadata.pack(present, occluding, occludable, emission, flags);
         BakedModel model = new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, mips.clone(),
@@ -349,7 +349,7 @@ public final class FaceRasterizer {
             for (int index = face * BakedModel.FACE_TEXELS; index < (face + 1) * BakedModel.FACE_TEXELS; index++) {
                 if (under[index] != 0) {
                     overlayFaces[index] = faces[index];
-                    BakedModel.mark(overlayTint, index, BakedModel.tinted(tintMask, index));
+                    BakedModel.mark(overlayTint, index, BakedModel.isTinted(tintMask, index));
                     faces[index] = under[index];
                     BakedModel.mark(tintMask, index, false);
                 }
@@ -373,37 +373,37 @@ public final class FaceRasterizer {
         }
     }
 
-    public static boolean bladed(List<ModelQuad> quads) {
-        boolean blades = false;
+    public static boolean isBladed(List<ModelQuad> quads) {
+        boolean hasBlades = false;
 
         for (ModelQuad quad : quads) {
             Vector3fc normal = normal(quad);
-            if (blade(normal)) {
-                blades = true;
+            if (isBlade(normal)) {
+                hasBlades = true;
             } else if (Math.abs(normal.y()) > DIAGONAL) {
                 return false;
             }
         }
 
-        return blades;
+        return hasBlades;
     }
 
-    static boolean blade(Vector3fc normal) {
+    static boolean isBlade(Vector3fc normal) {
         return Math.abs(normal.y()) <= MIN_FACING
                 && Math.abs(Math.abs(normal.x()) - Math.abs(normal.z())) <= MIN_FACING;
     }
 
-    static boolean horizontal(Vector3fc normal) {
+    static boolean isHorizontal(Vector3fc normal) {
         return Math.abs(normal.y()) >= ALIGNED;
     }
 
-    private static boolean facing(Facing quad, Vector3fc normal) {
+    private static boolean isFacing(Facing quad, Vector3fc normal) {
         return quad.normal().dot(normal) > MIN_FACING;
     }
 
     static Vector3fc normal(ModelQuad quad) {
         Vector3f normal = new Vector3f();
-        GeometryUtils.normal(quad.corner(0), quad.corner(1), quad.corner(2), normal);
+        GeometryUtils.normal(quad.getCorner(0), quad.getCorner(1), quad.getCorner(2), normal);
         return normal;
     }
 
@@ -431,7 +431,7 @@ public final class FaceRasterizer {
 
     private static int tintLayer(List<ModelQuad> quads) {
         for (ModelQuad quad : quads) {
-            if (quad.tinted()) {
+            if (quad.isTinted()) {
                 return quad.tintLayer();
             }
         }
@@ -443,7 +443,7 @@ public final class FaceRasterizer {
         int flags = tintRow == BiomeColors.NO_ROW ? 0 : ModelMetadata.TINTED;
 
         for (ModelQuad quad : quads) {
-            if (quad.translucent()) {
+            if (quad.isTranslucent()) {
                 flags |= ModelMetadata.TRANSLUCENT;
             }
         }
@@ -471,8 +471,8 @@ public final class FaceRasterizer {
         Arrays.fill(bounds, BakedModel.MAX_X, BakedModel.BOUNDS_LENGTH, -Float.MAX_VALUE);
 
         for (ModelQuad quad : quads) {
-            for (int vertex = 0; vertex < ModelQuad.CORNERS; vertex++) {
-                Vector3fc position = quad.corner(vertex);
+            for (int vertex = 0; vertex < ModelQuad.CORNER_COUNT; vertex++) {
+                Vector3fc position = quad.getCorner(vertex);
                 bounds[BakedModel.MIN_X] = Math.min(bounds[BakedModel.MIN_X], position.x());
                 bounds[BakedModel.MIN_Y] = Math.min(bounds[BakedModel.MIN_Y], position.y());
                 bounds[BakedModel.MIN_Z] = Math.min(bounds[BakedModel.MIN_Z], position.z());

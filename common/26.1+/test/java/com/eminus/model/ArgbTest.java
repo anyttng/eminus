@@ -12,25 +12,25 @@ import org.junit.jupiter.api.Test;
 
 class ArgbTest {
     private static final long SEED = 151L;
-    private static final int SAMPLES = 200_000;
-    private static final int CHANNEL_VALUES = 256;
+    private static final int SAMPLE_COUNT = 200_000;
+    private static final int CHANNEL_VALUE_COUNT = 256;
     private static final int WHITE = -1;
     private static final int TINT = 0x8033_6699;
-    private static final int CORNERS = 4;
+    private static final int CORNER_COUNT = 4;
     private static final int RGB_MASK = 0x00FF_FFFF;
     private static final String DARKENED_BLEND = "darkenedAlphaBlend";
 
     @Test
     void theLinearMeanMatchesTheGamesForEveryGrayAndRandomQuadruples() {
-        for (int value = 0; value < CHANNEL_VALUES; value++) {
+        for (int value = 0; value < CHANNEL_VALUE_COUNT; value++) {
             int gray = ARGB.color(value, value, value, value);
-            int black = ARGB.color(CHANNEL_VALUES - 1 - value, 0, 0, 0);
+            int black = ARGB.color(CHANNEL_VALUE_COUNT - 1 - value, 0, 0, 0);
             assertEquals(ARGB.meanLinear(gray, black, gray, black), Argb.meanLinear(gray, black, gray, black),
                     "value " + value);
         }
 
         Random random = new Random(SEED);
-        for (int sample = 0; sample < SAMPLES; sample++) {
+        for (int sample = 0; sample < SAMPLE_COUNT; sample++) {
             int first = random.nextInt();
             int second = random.nextInt();
             int third = random.nextInt();
@@ -46,9 +46,9 @@ class ArgbTest {
         game.setAccessible(true);
         Random random = new Random(SEED);
 
-        for (int sample = 0; sample < SAMPLES; sample++) {
-            int[] colors = new int[CORNERS];
-            for (int corner = 0; corner < CORNERS; corner++) {
+        for (int sample = 0; sample < SAMPLE_COUNT; sample++) {
+            int[] colors = new int[CORNER_COUNT];
+            for (int corner = 0; corner < CORNER_COUNT; corner++) {
                 colors[corner] = random.nextBoolean() ? random.nextInt() & RGB_MASK : random.nextInt();
             }
 
@@ -60,7 +60,7 @@ class ArgbTest {
     @Test
     void multiplyAndOpaqueMatchTheGames() {
         Random random = new Random(SEED);
-        for (int sample = 0; sample < SAMPLES; sample++) {
+        for (int sample = 0; sample < SAMPLE_COUNT; sample++) {
             int first = random.nextInt();
             int second = random.nextInt();
             assertEquals(ARGB.multiply(first, second), Argb.multiply(first, second));

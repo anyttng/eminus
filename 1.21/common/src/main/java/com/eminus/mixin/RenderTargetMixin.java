@@ -22,7 +22,7 @@ public class RenderTargetMixin implements RenderTargetGeneration {
 
     @Unique
     @Override
-    public int eminus$generation() {
+    public int eminus$getGeneration() {
         return eminus$generation;
     }
 }

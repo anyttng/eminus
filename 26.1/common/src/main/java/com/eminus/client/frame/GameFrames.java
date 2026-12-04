@@ -58,10 +58,10 @@ public final class GameFrames {
     }
 
     public static double sectionFadeInSeconds(double option) {
-        return NearFieldOverride.applied() ? NO_FADE_IN : option;
+        return NearFieldOverride.isApplied() ? NO_FADE_IN : option;
     }
 
-    public static boolean sectionDrawn(LevelRenderer renderer, BlockPos pos, long fadeMillis) {
+    public static boolean isSectionDrawn(LevelRenderer renderer, BlockPos pos, long fadeMillis) {
         return renderer.isSectionCompiledAndVisible(pos);
     }
 
@@ -76,7 +76,7 @@ public final class GameFrames {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    public static boolean sectionEmpty(LevelRenderer renderer, BlockPos pos) {
+    public static boolean isSectionEmpty(LevelRenderer renderer, BlockPos pos) {
         ViewArea viewArea = ((LevelRendererAccessor) renderer).eminus$viewArea();
         SectionRenderDispatcher.RenderSection section = viewArea == null ? null
                 : ((ViewAreaAccessor) viewArea).eminus$renderSectionAt(pos);
@@ -84,15 +84,15 @@ public final class GameFrames {
                 && section.getSectionMesh() == CompiledSectionMesh.EMPTY;
     }
 
-    public static void overrideNearField(Minecraft client, boolean clearAtmosphericFog) {
+    public static void overrideNearField(Minecraft client, boolean shouldClearAtmosphericFog) {
         override(client.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.fogData,
-                clearAtmosphericFog);
+                shouldClearAtmosphericFog);
     }
 
-    static void override(FogData fog, boolean clearAtmosphericFog) {
+    static void override(FogData fog, boolean shouldClearAtmosphericFog) {
         fog.renderDistanceStart = NO_FOG;
         fog.renderDistanceEnd = NO_FOG;
-        if (clearAtmosphericFog) {
+        if (shouldClearAtmosphericFog) {
             fog.environmentalStart = NO_FOG;
             fog.environmentalEnd = NO_FOG;
         }

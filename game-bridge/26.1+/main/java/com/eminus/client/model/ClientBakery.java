@@ -15,32 +15,32 @@ import com.eminus.settings.SettingsService;
 
 import net.minecraft.client.Minecraft;
 
-public record ClientBakery(ModelBakery bakery, BiomeColors colors, boolean seeThroughLeaves,
+public record ClientBakery(ModelBakery bakery, BiomeColors colors, boolean areLeavesSeeThrough,
         GrassAndFlowers grassAndFlowers, VariantDraw variantDraw) {
     public static ClientBakery start(Minecraft client) {
         return start(client, PackBlocks.NONE);
     }
 
     public static ClientBakery start(Minecraft client, PackBlocks packBlocks) {
-        return start(client, SettingsService.get().settings().lodQuality().seeThroughLeaves(), packBlocks);
+        return start(client, SettingsService.get().getSettings().lodQuality().areLeavesSeeThrough(), packBlocks);
     }
 
-    public static ClientBakery start(Minecraft client, boolean seeThroughLeaves) {
-        return start(client, seeThroughLeaves, PackBlocks.NONE);
+    public static ClientBakery start(Minecraft client, boolean areLeavesSeeThrough) {
+        return start(client, areLeavesSeeThrough, PackBlocks.NONE);
     }
 
-    public static ClientBakery start(Minecraft client, boolean seeThroughLeaves, PackBlocks packBlocks) {
-        GameModels game = GameModels.of(client, seeThroughLeaves);
+    public static ClientBakery start(Minecraft client, boolean areLeavesSeeThrough, PackBlocks packBlocks) {
+        GameModels game = GameModels.of(client, areLeavesSeeThrough);
         SpriteTexels sprites = new SpriteTexels();
         BiomeColors colors = new BiomeColors(game.biomes());
-        GrassAndFlowers grassAndFlowers = SettingsService.get().settings().lodQuality().grassAndFlowers();
+        GrassAndFlowers grassAndFlowers = SettingsService.get().getSettings().lodQuality().grassAndFlowers();
         ModelBakery bakery = ModelBakery.start(new ModelBaker(game.blocks(), game.tints(),
                 new FluidBaker(game.fluids(), sprites), sprites, colors, grassAndFlowers), packBlocks);
-        return new ClientBakery(bakery, colors, seeThroughLeaves, grassAndFlowers, game.blocks().variantDraw());
+        return new ClientBakery(bakery, colors, areLeavesSeeThrough, grassAndFlowers, game.blocks().getVariantDraw());
     }
 
     public MeshOpacity opacity(StateTable states) {
-        return MeshOpacity.of(states, seeThroughLeaves);
+        return MeshOpacity.of(states, areLeavesSeeThrough);
     }
 
     public void stop() {

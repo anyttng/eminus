@@ -74,7 +74,7 @@ record DeviceReading(OptionalLong texelElements, OptionalLong freeBytes) {
     }
 
     private static OptionalLong vkFreeBytes(VkPhysicalDevice physical) {
-        if (!supportsMemoryBudget(physical)) {
+        if (!isMemoryBudgetSupported(physical)) {
             return OptionalLong.empty();
         }
 
@@ -93,18 +93,18 @@ record DeviceReading(OptionalLong texelElements, OptionalLong freeBytes) {
 
     private static int largestDeviceLocalHeap(VkPhysicalDeviceMemoryProperties memory) {
         int largest = NO_HEAP;
-        long largestSize = 0L;
+        long largestSizeBytes = 0L;
         for (int heap = 0; heap < memory.memoryHeapCount(); heap++) {
             VkMemoryHeap candidate = memory.memoryHeaps(heap);
-            if ((candidate.flags() & VK10.VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 && candidate.size() > largestSize) {
+            if ((candidate.flags() & VK10.VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 && candidate.size() > largestSizeBytes) {
                 largest = heap;
-                largestSize = candidate.size();
+                largestSizeBytes = candidate.size();
             }
         }
         return largest;
     }
 
-    private static boolean supportsMemoryBudget(VkPhysicalDevice physical) {
+    private static boolean isMemoryBudgetSupported(VkPhysicalDevice physical) {
         int count;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer counted = stack.mallocInt(1);

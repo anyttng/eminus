@@ -33,27 +33,27 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     }
 
     @Override
-    public int submergedModelId(int modelId) {
+    public int getSubmergedModelId(int modelId) {
         return index.submergedModelId(modelId);
     }
 
     @Override
-    public int opaqueModelId(int modelId) {
+    public int getOpaqueModelId(int modelId) {
         return index.opaqueModelId(modelId);
     }
 
     @Override
-    public int[] pieceIds(int modelId) {
+    public int[] getPieceIds(int modelId) {
         return index.pieceIds(modelId);
     }
 
     @Override
-    public int overlayModelId(int modelId) {
+    public int getOverlayModelId(int modelId) {
         return index.overlayModelId(modelId);
     }
 
     @Override
-    public int oneSidedModelId(int modelId) {
+    public int getOneSidedModelId(int modelId) {
         return index.oneSidedModelId(modelId);
     }
 
@@ -63,45 +63,45 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     }
 
     @Override
-    public int metadata(int modelId) {
-        BakedModel model = models.model(modelId);
+    public int getMetadata(int modelId) {
+        BakedModel model = models.getModel(modelId);
         return model == null ? NO_METADATA : model.metadata();
     }
 
     @Override
-    public float inset(int modelId, int face) {
-        BakedModel model = models.model(modelId);
-        return model == null ? BakedModel.EMPTY_INSET : model.insets()[face];
+    public float getInsetVoxels(int modelId, int face) {
+        BakedModel model = models.getModel(modelId);
+        return model == null ? BakedModel.EMPTY_INSET_VOXELS : model.insets()[face];
     }
 
     @Override
-    public int solidFaces(int modelId) {
-        BakedModel model = models.model(modelId);
+    public int getSolidFaces(int modelId) {
+        BakedModel model = models.getModel(modelId);
         return model == null || ModelMetadata.has(model.metadata(), ModelMetadata.MOVED) ? FaceMask.NONE
                 : model.solidFaces();
     }
 
     @Override
-    public boolean skipsFace(int stateId, int facingStateId, Direction face) {
+    public boolean shouldSkipFace(int stateId, int facingStateId, Direction face) {
         return index.state(stateId).skipRendering(index.state(facingStateId), face);
     }
 
     @Override
-    public boolean overlaysFluid(int stateId, int facingStateId) {
+    public boolean isOverlayingFluid(int stateId, int facingStateId) {
         Block facing = index.state(facingStateId).getBlock();
-        return index.fluidOverlaid(stateId) && (facing instanceof HalfTransparentBlock || facing instanceof LeavesBlock);
+        return index.isFluidOverlaid(stateId) && (facing instanceof HalfTransparentBlock || facing instanceof LeavesBlock);
     }
 
     @Override
-    public int tintRow(int modelId) {
-        BakedModel model = models.model(modelId);
+    public int getTintRow(int modelId) {
+        BakedModel model = models.getModel(modelId);
         return model == null ? BiomeColors.NO_ROW : model.tintRow();
     }
 
     @Override
-    public boolean fillsHeight(int modelId) {
-        BakedModel model = models.model(modelId);
-        return model == null || model.fillsHeight();
+    public boolean isFillingHeight(int modelId) {
+        BakedModel model = models.getModel(modelId);
+        return model == null || model.isFillingHeight();
     }
 
     @Override
@@ -110,38 +110,38 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     }
 
     @Override
-    public boolean holdsFluid(int stateId) {
+    public boolean hasFluid(int stateId) {
         return !index.fluidHolder(stateId).getFluidState().isEmpty();
     }
 
     @Override
-    public boolean sameFluid(int stateId, int otherStateId) {
+    public boolean isSameFluid(int stateId, int otherStateId) {
         FluidState fluid = index.fluidHolder(stateId).getFluidState();
         return !fluid.isEmpty() && fluid.getType().isSame(index.fluidHolder(otherStateId).getFluidState().getType());
     }
 
     @Override
-    public boolean water(int stateId) {
+    public boolean isWater(int stateId) {
         return index.fluidHolder(stateId).getFluidState().is(FluidTags.WATER);
     }
 
     @Override
-    public float fluidHeight(int stateId) {
+    public float getFluidHeightVoxels(int stateId) {
         return index.fluidHolder(stateId).getFluidState().getOwnHeight();
     }
 
     @Override
-    public int layerBlocks(int stateId) {
+    public int getLayerBlocks(int stateId) {
         return index.layerBlocks(stateId);
     }
 
     @Override
-    public boolean solid(int stateId) {
+    public boolean isSolid(int stateId) {
         return index.state(stateId).isSolid();
     }
 
     @Override
-    public int shade(int stateId) {
+    public int getShade(int stateId) {
         return StateShade.of(index.state(stateId));
     }
 }

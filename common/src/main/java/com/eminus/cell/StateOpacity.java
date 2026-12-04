@@ -2,14 +2,14 @@ package com.eminus.cell;
 
 @FunctionalInterface
 public interface StateOpacity {
-    int opacity(int stateId);
+    int getOpacity(int stateId);
 
-    default boolean cover(int stateId) {
+    default boolean isCover(int stateId) {
         return false;
     }
 
-    default boolean coversGround(long entry, int voxelBlocks) {
-        return voxelBlocks - VoxelEntry.lowGap(entry) - VoxelEntry.highGap(entry) > 1
-                && cover(VoxelEntry.state(entry));
+    default boolean isCoveringGround(long entry, int voxelBlocks) {
+        return voxelBlocks - VoxelEntry.lowGapBlocks(entry) - VoxelEntry.highGapBlocks(entry) > 1
+                && isCover(VoxelEntry.state(entry));
     }
 }

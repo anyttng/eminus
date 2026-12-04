@@ -29,12 +29,12 @@ public final class BiomeColors {
 
     @SuppressWarnings("ArrayRecordComponent")
     public record Colors(int[] values, TintSource source, BlockState state) implements Comparable<Colors> {
-        public boolean uniform() {
+        public boolean isUniform() {
             return Arrays.stream(values).allMatch(value -> value == values[0]);
         }
 
-        public boolean blank() {
-            return uniform() && values[0] == WHITE;
+        public boolean isBlank() {
+            return isUniform() && values[0] == WHITE;
         }
 
         @Override
@@ -113,7 +113,7 @@ public final class BiomeColors {
         }
 
         Colors colors = sample(tint, state);
-        if (colors.blank()) {
+        if (colors.isBlank()) {
             return Tint.UNTINTED;
         }
 
@@ -127,7 +127,7 @@ public final class BiomeColors {
         for (int row = 0; row < ranked.size(); row++) {
             Colors colors = ranked.get(row);
             byColors.put(colors, row);
-            uniform[row] = colors.uniform() ? colors.values()[0] : NO_COLOR;
+            uniform[row] = colors.isUniform() ? colors.values()[0] : NO_COLOR;
         }
 
         rows = List.copyOf(ranked);
@@ -150,14 +150,14 @@ public final class BiomeColors {
         return index == null ? NO_BIOME : index;
     }
 
-    public boolean positional(int biomeIndex) {
-        return biomes.get(biomeIndex).positional();
+    public boolean isPositional(int biomeIndex) {
+        return biomes.get(biomeIndex).isPositional();
     }
 
     public int colorAt(int row, int biomeIndex, int blockX, int blockZ) {
         Colors colors = rows.get(row);
         TintBiome biome = biomes.get(biomeIndex);
-        if (!biome.positional()) {
+        if (!biome.isPositional()) {
             return colors.values()[biomeIndex];
         }
 
@@ -169,11 +169,11 @@ public final class BiomeColors {
         }
     }
 
-    public int biomeCount() {
+    public int getBiomeCount() {
         return biomes.size();
     }
 
-    public int rowCount() {
+    public int getRowCount() {
         return rows.size();
     }
 }

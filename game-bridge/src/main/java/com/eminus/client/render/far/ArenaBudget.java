@@ -46,12 +46,12 @@ final class ArenaBudget {
     }
 
     static @Nullable Sparse sparse(Gpu gpu) {
-        Optional<Sparse> sparse = gpu.sparse();
+        Optional<Sparse> sparse = gpu.getSparse();
         if (sparse.isEmpty()) {
             return null;
         }
 
-        long pageBytes = sparse.get().pageBytes();
+        long pageBytes = sparse.get().getPageBytes();
         if (ArenaSizing.segmentsPerPage(pageBytes) == ArenaSizing.NO_PAGES) {
             Eminus.LOGGER.info("Sparse pages of {} bytes do not hold whole arena segments of {} bytes: the arena is a"
                     + " plain buffer", pageBytes, ArenaSizing.SEGMENT_BYTES);
@@ -64,7 +64,7 @@ final class ArenaBudget {
     static long bytes(long wanted, long ceiling, @Nullable Sparse sparse) {
         return sparse == null
                 ? ArenaSizing.fitted(bounded(wanted, ceiling), ceiling)
-                : ArenaSizing.reserved(ArenaSizing.fitted(bounded(ceiling, ceiling), ceiling), sparse.pageBytes());
+                : ArenaSizing.reserved(ArenaSizing.fitted(bounded(ceiling, ceiling), ceiling), sparse.getPageBytes());
     }
 
     static long bounded(long wanted, long ceiling) {

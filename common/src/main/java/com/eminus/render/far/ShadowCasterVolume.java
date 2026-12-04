@@ -7,18 +7,18 @@ import org.joml.Vector3fc;
 import org.joml.Vector4f;
 
 public final class ShadowCasterVolume {
-    private static final int SIDES = 4;
+    private static final int SIDE_COUNT = 4;
     private static final int[] SIDE_PLANES = {Matrix4fc.PLANE_NX, Matrix4fc.PLANE_NY, Matrix4fc.PLANE_PX,
             Matrix4fc.PLANE_PY};
-    private static final int MAX_PLANES = SIDES * 2;
+    private static final int MAX_PLANES = SIDE_COUNT * 2;
     private static final int PLANE_FLOATS = 4;
     private static final float PARALLEL = 1.0E-6F;
     // A pack's shadow lookup reaches past its receiver: normal bias, blocker search and a texel at the map's edge.
-    private static final float SAMPLE_REACH = 4.0F;
+    private static final float SAMPLE_REACH_BLOCKS = 4.0F;
 
-    private final Vector3f[] sideNormals = new Vector3f[SIDES];
-    private final Vector3f[] edges = new Vector3f[SIDES];
-    private final float[] offsets = new float[SIDES];
+    private final Vector3f[] sideNormals = new Vector3f[SIDE_COUNT];
+    private final Vector3f[] edges = new Vector3f[SIDE_COUNT];
+    private final float[] offsets = new float[SIDE_COUNT];
     private final float[] planes = new float[MAX_PLANES * PLANE_FLOATS];
     private final Vector4f plane = new Vector4f();
     private final Vector3f apex = new Vector3f();
@@ -29,7 +29,7 @@ public final class ShadowCasterVolume {
     private int planeCount;
 
     public ShadowCasterVolume() {
-        for (int side = 0; side < SIDES; side++) {
+        for (int side = 0; side < SIDE_COUNT; side++) {
             sideNormals[side] = new Vector3f();
             edges[side] = new Vector3f();
         }
@@ -43,7 +43,7 @@ public final class ShadowCasterVolume {
     }
 
     private void setSides(Matrix4fc cameraViewProjection) {
-        for (int side = 0; side < SIDES; side++) {
+        for (int side = 0; side < SIDE_COUNT; side++) {
             cameraViewProjection.frustumPlane(SIDE_PLANES[side], plane);
             sideNormals[side].set(plane.x, plane.y, plane.z);
             offsets[side] = plane.w;
@@ -55,9 +55,9 @@ public final class ShadowCasterVolume {
 
     private void setForward() {
         forward.zero();
-        for (int side = 0; side < SIDES; side++) {
-            Vector3f edge = sideNormals[side].cross(sideNormals[(side + 1) % SIDES], edges[side]);
-            if (sideNormals[(side + 2) % SIDES].dot(edge) < 0.0F) {
+        for (int side = 0; side < SIDE_COUNT; side++) {
+            Vector3f edge = sideNormals[side].cross(sideNormals[(side + 1) % SIDE_COUNT], edges[side]);
+            if (sideNormals[(side + 2) % SIDE_COUNT].dot(edge) < 0.0F) {
                 edge.negate();
             }
             forward.add(edge.normalize());
@@ -66,13 +66,13 @@ public final class ShadowCasterVolume {
 
     private void setPlanes(Vector3fc lightTravel) {
         planeCount = 0;
-        for (int side = 0; side < SIDES; side++) {
-            if (bounds(side, lightTravel)) {
+        for (int side = 0; side < SIDE_COUNT; side++) {
+            if (isBounding(side, lightTravel)) {
                 add(sideNormals[side], offsets[side]);
             }
 
-            int next = (side + 1) % SIDES;
-            if (bounds(side, lightTravel) != bounds(next, lightTravel)) {
+            int next = (side + 1) % SIDE_COUNT;
+            if (isBounding(side, lightTravel) != isBounding(next, lightTravel)) {
                 addEdgePlane(side, lightTravel);
             }
         }
@@ -90,21 +90,21 @@ public final class ShadowCasterVolume {
         add(normal, -normal.dot(apex));
     }
 
-    public boolean testAab(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+    public boolean canCast(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         for (int index = 0; index < planeCount * PLANE_FLOATS; index += PLANE_FLOATS) {
             float a = planes[index];
             float b = planes[index + 1];
             float c = planes[index + 2];
-            if (a * (a > 0.0F ? maxX + SAMPLE_REACH : minX - SAMPLE_REACH)
-                    + b * (b > 0.0F ? maxY + SAMPLE_REACH : minY - SAMPLE_REACH)
-                    + c * (c > 0.0F ? maxZ + SAMPLE_REACH : minZ - SAMPLE_REACH) + planes[index + 3] < 0.0F) {
+            if (a * (a > 0.0F ? maxX + SAMPLE_REACH_BLOCKS : minX - SAMPLE_REACH_BLOCKS)
+                    + b * (b > 0.0F ? maxY + SAMPLE_REACH_BLOCKS : minY - SAMPLE_REACH_BLOCKS)
+                    + c * (c > 0.0F ? maxZ + SAMPLE_REACH_BLOCKS : minZ - SAMPLE_REACH_BLOCKS) + planes[index + 3] < 0.0F) {
                 return false;
             }
         }
         return true;
     }
 
-    private boolean bounds(int side, Vector3fc lightTravel) {
+    private boolean isBounding(int side, Vector3fc lightTravel) {
         return sideNormals[side].dot(lightTravel) <= 0.0F;
     }
 

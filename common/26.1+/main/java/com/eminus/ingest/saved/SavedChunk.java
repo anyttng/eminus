@@ -30,14 +30,14 @@ public final class SavedChunk {
     private final @Nullable DataLayer[] blockLight;
     private final @Nullable PalettedContainerRO<Holder<Biome>>[] biomes;
     private final BitSet occupied;
-    private final boolean full;
+    private final boolean isFull;
     private final boolean hasBiomes;
-    private final boolean lit;
-    private final boolean upgraded;
+    private final boolean isLit;
+    private final boolean isUpgraded;
 
     public SavedChunk(int chunkX, int chunkZ, int minSectionY, @Nullable LevelChunkSection[] sections,
-            @Nullable DataLayer[] skyLight, @Nullable DataLayer[] blockLight, boolean full, boolean hasBiomes,
-            boolean lit, boolean upgraded) {
+            @Nullable DataLayer[] skyLight, @Nullable DataLayer[] blockLight, boolean isFull, boolean hasBiomes,
+            boolean isLit, boolean isUpgraded) {
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         this.minSectionY = minSectionY;
@@ -51,10 +51,10 @@ public final class SavedChunk {
             occupied.set(index, section != null && !section.hasOnlyAir());
         }
 
-        this.full = full;
+        this.isFull = isFull;
         this.hasBiomes = hasBiomes;
-        this.lit = lit;
-        this.upgraded = upgraded;
+        this.isLit = isLit;
+        this.isUpgraded = isUpgraded;
     }
 
     private SavedChunk(SavedChunk whole) {
@@ -66,10 +66,10 @@ public final class SavedChunk {
         this.blockLight = new DataLayer[0];
         this.biomes = whole.biomes;
         this.occupied = whole.occupied;
-        this.full = false;
+        this.isFull = false;
         this.hasBiomes = whole.hasBiomes;
-        this.lit = false;
-        this.upgraded = whole.upgraded;
+        this.isLit = false;
+        this.isUpgraded = whole.isUpgraded;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -87,7 +87,7 @@ public final class SavedChunk {
         return new SavedChunk(this);
     }
 
-    public static SavedChunk of(SerializableChunkData data, int sectionCount, boolean upgraded) {
+    public static SavedChunk of(SerializableChunkData data, int sectionCount, boolean isUpgraded) {
         int minSectionY = data.minSectionY();
         LevelChunkSection[] sections = new LevelChunkSection[sectionCount];
         DataLayer[] skyLight = new DataLayer[sectionCount + LIGHT_SECTIONS_BEYOND];
@@ -108,22 +108,22 @@ public final class SavedChunk {
         ChunkStatus status = data.chunkStatus();
         return new SavedChunk(data.chunkPos().x(), data.chunkPos().z(), minSectionY, sections, skyLight, blockLight,
                 status.isOrAfter(ChunkStatus.FULL), status.isOrAfter(ChunkStatus.BIOMES), data.lightCorrect(),
-                upgraded);
+                isUpgraded);
     }
 
-    public int chunkX() {
+    public int getChunkX() {
         return chunkX;
     }
 
-    public int chunkZ() {
+    public int getChunkZ() {
         return chunkZ;
     }
 
-    public int minSectionY() {
+    public int getMinSectionY() {
         return minSectionY;
     }
 
-    public int sectionCount() {
+    public int getSectionCount() {
         return sections.length;
     }
 
@@ -131,27 +131,27 @@ public final class SavedChunk {
         return minSectionY - LIGHT_SECTIONS_BELOW + skyLight.length;
     }
 
-    public boolean full() {
-        return full;
+    public boolean isFull() {
+        return isFull;
     }
 
     public boolean hasBiomes() {
         return hasBiomes;
     }
 
-    public boolean lit() {
-        return lit;
+    public boolean isLit() {
+        return isLit;
     }
 
-    public boolean upgraded() {
-        return upgraded;
+    public boolean isUpgraded() {
+        return isUpgraded;
     }
 
-    public @Nullable LevelChunkSection section(int index) {
+    public @Nullable LevelChunkSection getSection(int index) {
         return sections[index];
     }
 
-    public boolean holdsBlocks(int sectionY) {
+    public boolean hasBlocks(int sectionY) {
         int index = sectionY - minSectionY;
         if (index < 0 || index >= sections.length) {
             return false;

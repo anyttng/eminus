@@ -16,7 +16,7 @@ class QuadPiecesTest {
     private static final int NO_DATA = 0;
     private static final int WIDE = 5;
     private static final int TALL = 3;
-    private static final int QUADS = 2 * QuadPieces.QUADS_PER_ENTRY + 1;
+    private static final int QUAD_COUNT = 2 * QuadPieces.QUADS_PER_ENTRY + 1;
     private static final int SEGMENT = 4;
 
     @Test
@@ -27,15 +27,15 @@ class QuadPiecesTest {
 
     @Test
     void anEntryHoldsThePiecesBeforeEveryEighthQuad() {
-        long[] quads = new long[QUADS];
-        for (int quad = 0; quad < QUADS; quad++) {
+        long[] quads = new long[QUAD_COUNT];
+        for (int quad = 0; quad < QUAD_COUNT; quad++) {
             quads[quad] = quad(Direction.UP, WIDE, TALL);
         }
-        int[] before = QuadPieces.before(quads, QUADS);
+        int[] before = QuadPieces.before(quads, QUAD_COUNT);
 
         int perEntry = QuadPieces.QUADS_PER_ENTRY * WIDE * TALL;
-        assertEquals(QUADS * WIDE * TALL, before[QUADS]);
-        assertArrayEquals(new int[] {0, perEntry, 2 * perEntry}, QuadPieces.entries(before, QUADS));
+        assertEquals(QUAD_COUNT * WIDE * TALL, before[QUAD_COUNT]);
+        assertArrayEquals(new int[] {0, perEntry, 2 * perEntry}, QuadPieces.entries(before, QUAD_COUNT));
     }
 
     @Test
@@ -53,16 +53,16 @@ class QuadPiecesTest {
 
         MeshSlot slot = MeshSlot.of(mesh, SEGMENT);
 
-        assertEquals(0, slot.pieceStart(down));
-        assertEquals(WIDE * TALL, slot.pieceCount(down));
-        assertEquals(WIDE * TALL, slot.pieceStart(up));
-        assertEquals(1 + WIDE, slot.pieceCount(up));
-        assertEquals(0, slot.piecesBefore(0));
-        assertEquals(0, slot.piecesBefore(1));
-        assertEquals(mesh.slotCount(), slot.slots());
+        assertEquals(0, slot.getPieceStart(down));
+        assertEquals(WIDE * TALL, slot.getPieceCount(down));
+        assertEquals(WIDE * TALL, slot.getPieceStart(up));
+        assertEquals(1 + WIDE, slot.getPieceCount(up));
+        assertEquals(0, slot.getPiecesBefore(0));
+        assertEquals(0, slot.getPiecesBefore(1));
+        assertEquals(mesh.getSlotCount(), slot.getSlotCount());
     }
 
-    private static long quad(Direction face, int width, int height) {
-        return Quad.of(NO_DATA, face.get3DDataValue(), 0, 0, 0, width, height);
+    private static long quad(Direction face, int widthVoxels, int heightVoxels) {
+        return Quad.of(NO_DATA, face.get3DDataValue(), 0, 0, 0, widthVoxels, heightVoxels);
     }
 }

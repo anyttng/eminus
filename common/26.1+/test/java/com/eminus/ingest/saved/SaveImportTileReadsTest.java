@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class SaveImportTileReadsTest {
-    private static final int WORKERS = 2;
+    private static final int WORKER_COUNT = 2;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int MIN_SECTION_Y = -4;
@@ -55,7 +55,7 @@ class SaveImportTileReadsTest {
     private static final String X_KEY = "x";
     private static final String Z_KEY = "z";
 
-    private final WorkerHarness harness = new WorkerHarness(WORKERS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_COUNT);
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -73,11 +73,11 @@ class SaveImportTileReadsTest {
 
         importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
 
-        assertTrue(ranATile(importer), "the tile with the wanted column never ran");
+        assertTrue(tryAwaitTileRun(importer), "the tile with the wanted column never ran");
         SaveImport.Tally tally = importer.tally();
-        assertEquals(1, tally.reads());
-        assertEquals(0, tally.parsed());
-        assertEquals(1, tally.notSaved());
+        assertEquals(1, tally.readCount());
+        assertEquals(0, tally.parsedCount());
+        assertEquals(1, tally.notSavedCount());
         importer.stop();
     }
 
@@ -87,11 +87,11 @@ class SaveImportTileReadsTest {
 
         importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
 
-        assertTrue(ranATile(importer), "the tile with the wanted column never ran");
+        assertTrue(tryAwaitTileRun(importer), "the tile with the wanted column never ran");
         SaveImport.Tally tally = importer.tally();
-        assertEquals(COLUMN_AND_NEIGHBORS, tally.reads());
-        assertEquals(COLUMN_AND_NEIGHBORS, tally.parsed());
-        assertEquals(1, tally.imported());
+        assertEquals(COLUMN_AND_NEIGHBORS, tally.readCount());
+        assertEquals(COLUMN_AND_NEIGHBORS, tally.parsedCount());
+        assertEquals(1, tally.importedCount());
         importer.stop();
     }
 
@@ -99,12 +99,12 @@ class SaveImportTileReadsTest {
     void aTileWithEveryColumnCoveredIsCheckedOnce() throws InterruptedException {
         SaveImport importer = importer(new OneRegion(false), false);
         importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
-        assertTrue(checked(importer, REGION_COLUMNS), "the first plan never checked the region's tiles");
+        assertTrue(tryAwaitChecked(importer, REGION_COLUMNS), "the first plan never checked the region's tiles");
 
         importer.tick(-PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
         Thread.sleep(SETTLE_MILLIS);
 
-        assertEquals(REGION_COLUMNS, importer.tally().coverageChecks());
+        assertEquals(REGION_COLUMNS, importer.tally().coverageCheckCount());
         importer.stop();
     }
 
@@ -112,12 +112,12 @@ class SaveImportTileReadsTest {
         return importer(source, true);
     }
 
-    private SaveImport importer(SaveSource source, boolean oneWanted) {
+    private SaveImport importer(SaveSource source, boolean isOneWanted) {
         ColumnCoverage coverage = new ColumnCoverage(DetailLevel.MIN, (chunk, lowestLevel) -> { });
         for (int chunkZ = 0; chunkZ < 2 * TILE_MIN_CHUNK; chunkZ++) {
             for (int chunkX = 0; chunkX < 2 * TILE_MIN_CHUNK; chunkX++) {
-                if (!oneWanted || chunkX != WANTED_CHUNK || chunkZ != WANTED_CHUNK) {
-                    coverage.cover(chunkX, chunkZ);
+                if (!isOneWanted || chunkX != WANTED_CHUNK || chunkZ != WANTED_CHUNK) {
+                    coverage.tryCover(chunkX, chunkZ);
                 }
             }
         }
@@ -126,10 +126,10 @@ class SaveImportTileReadsTest {
         return new SaveImport(source, ingest(service, coverage), coverage, service, SEED);
     }
 
-    private static boolean checked(SaveImport importer, int columns) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
-        while (System.nanoTime() < deadline) {
-            if (importer.tally().coverageChecks() >= columns) {
+    private static boolean tryAwaitChecked(SaveImport importer, int columnCount) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        while (System.nanoTime() < deadlineNanos) {
+            if (importer.tally().coverageCheckCount() >= columnCount) {
                 return true;
             }
 
@@ -139,10 +139,10 @@ class SaveImportTileReadsTest {
         return false;
     }
 
-    private static boolean ranATile(SaveImport importer) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
-        while (System.nanoTime() < deadline) {
-            if (importer.tally().tiles() > 0) {
+    private static boolean tryAwaitTileRun(SaveImport importer) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        while (System.nanoTime() < deadlineNanos) {
+            if (importer.tally().tileCount() > 0) {
                 return true;
             }
 
@@ -162,15 +162,15 @@ class SaveImportTileReadsTest {
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
     }
 
-    private record OneRegion(boolean saved) implements SaveSource {
+    private record OneRegion(boolean isSaved) implements SaveSource {
         @Override
-        public LongSet regions() {
+        public LongSet listRegions() {
             return new LongOpenHashSet(new long[] {ChunkPos.pack(1, 1)});
         }
 
         @Override
         public CompletableFuture<Optional<CompoundTag>> read(int chunkX, int chunkZ) {
-            if (!saved) {
+            if (!isSaved) {
                 return CompletableFuture.completedFuture(Optional.empty());
             }
 

@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
 class CellMergerTest {
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int STONE = 1;
@@ -55,7 +55,7 @@ class CellMergerTest {
     private final List<Change> changes = Collections.synchronizedList(new ArrayList<>());
     private final CellFrame frame = new CellFrame(MIN_BLOCK_Y);
     private final CellMerger merger = new CellMerger(cells, frame, LOWEST_STORED_LEVEL, this::record);
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final SectionPyramid pyramid = new SectionPyramid();
 
     @AfterEach
@@ -69,7 +69,7 @@ class CellMergerTest {
 
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertEquals(DetailLevel.COUNT, cells.opens());
+        assertEquals(DetailLevel.COUNT, cells.getOpenCount());
         assertEquals(DetailLevel.COUNT, changes.size());
     }
 
@@ -77,12 +77,12 @@ class CellMergerTest {
     void anUnchangedLevelStopsTheClimb() {
         buildFrom(entry(STONE));
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
-        int opened = cells.opens();
+        int opened = cells.getOpenCount();
         changes.clear();
 
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertEquals(1, cells.opens() - opened);
+        assertEquals(1, cells.getOpenCount() - opened);
         assertTrue(changes.isEmpty());
     }
 
@@ -144,8 +144,8 @@ class CellMergerTest {
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
         Change change = changes.get(0);
-        assertTrue(change.dirty());
-        assertFalse(change.empty());
+        assertTrue(change.isDirty());
+        assertFalse(change.isEmpty());
     }
 
     @Test
@@ -197,7 +197,7 @@ class CellMergerTest {
 
     @Test
     void aNeverWrittenSectionHoldsOnlyOpenSky() {
-        assertFalse(probe(merger, 0, 0, 0));
+        assertFalse(isStoringBeyondOpenSky(merger, 0, 0, 0));
     }
 
     @Test
@@ -207,7 +207,7 @@ class CellMergerTest {
         PyramidDownsampler.build(pyramid, OPACITIES, LAYERS);
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertTrue(probe(merger, 0, 0, 0));
+        assertTrue(isStoringBeyondOpenSky(merger, 0, 0, 0));
     }
 
     @Test
@@ -215,7 +215,7 @@ class CellMergerTest {
         buildFrom(VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, STORED_BIOME, VoxelEntry.light(SHADE, 0)));
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertTrue(probe(merger, 0, 0, 0));
+        assertTrue(isStoringBeyondOpenSky(merger, 0, 0, 0));
     }
 
     @Test
@@ -223,7 +223,7 @@ class CellMergerTest {
         buildFrom(VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, STORED_BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertFalse(probe(merger, 0, 0, 0));
+        assertFalse(isStoringBeyondOpenSky(merger, 0, 0, 0));
     }
 
     @Test
@@ -231,7 +231,7 @@ class CellMergerTest {
         buildFrom(entry(STONE));
         harness.run(() -> merger.merge(pyramid, 0, 0, 0));
 
-        assertFalse(probe(merger, 1, 0, 0));
+        assertFalse(isStoringBeyondOpenSky(merger, 1, 0, 0));
     }
 
     @Test
@@ -240,8 +240,8 @@ class CellMergerTest {
         buildFrom(entry(STONE));
         harness.run(() -> coarse.merge(pyramid, 0, 0, 0));
 
-        assertTrue(probe(coarse, 0, 0, 0));
-        assertFalse(probe(coarse, 1, 0, 0));
+        assertTrue(isStoringBeyondOpenSky(coarse, 0, 0, 0));
+        assertFalse(isStoringBeyondOpenSky(coarse, 1, 0, 0));
     }
 
     @Test
@@ -253,18 +253,18 @@ class CellMergerTest {
 
         assertThrows(ArrayIndexOutOfBoundsException.class, () -> harness.run(() -> merger.merge(pyramid, 0, 0, 0)));
 
-        assertEquals(0, cells.live());
+        assertEquals(0, cells.getLiveCount());
         assertTrue(changes.isEmpty());
     }
 
-    private boolean probe(CellMerger with, int sectionX, int sectionY, int sectionZ) {
+    private boolean isStoringBeyondOpenSky(CellMerger with, int sectionX, int sectionY, int sectionZ) {
         AtomicBoolean answer = new AtomicBoolean();
-        harness.run(() -> answer.set(with.storesBeyondOpenSky(sectionX, sectionY, sectionZ)));
+        harness.run(() -> answer.set(with.isStoringBeyondOpenSky(sectionX, sectionY, sectionZ)));
         return answer.get();
     }
 
     private void record(CellHandle handle, int faceMask, int edgeMask, int occupancy, long sequence) {
-        changes.add(new Change(faceMask, edgeMask, handle.dirty(), handle.withCell(cell -> cell.isEmpty()), occupancy,
+        changes.add(new Change(faceMask, edgeMask, handle.isDirty(), handle.withCell(cell -> cell.isEmpty()), occupancy,
                 sequence));
         cells.release(handle);
     }
@@ -277,7 +277,7 @@ class CellMergerTest {
         try {
             return handle.withCell(cell -> {
                 long held = cell.get(voxelX, voxelY, voxelZ);
-                cell.set(voxelX, voxelY, voxelZ, entry);
+                cell.trySet(voxelX, voxelY, voxelZ, entry);
                 return held;
             });
         } finally {
@@ -286,19 +286,19 @@ class CellMergerTest {
     }
 
     private void buildFrom(long entry) {
-        Arrays.fill(pyramid.level(DetailLevel.MIN), entry);
+        Arrays.fill(pyramid.getLevel(DetailLevel.MIN), entry);
         PyramidDownsampler.build(pyramid, OPACITIES, LAYERS);
     }
 
     private void set(int x, int y, int z, long entry) {
-        pyramid.level(DetailLevel.MIN)[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE, x, y, z)] = entry;
+        pyramid.getLevel(DetailLevel.MIN)[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE_BLOCKS, x, y, z)] = entry;
     }
 
     private static long entry(int state) {
         return VoxelEntry.pack(state, 0, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0));
     }
 
-    private record Change(int faceMask, int edgeMask, boolean dirty, boolean empty, int occupancy, long sequence) {
+    private record Change(int faceMask, int edgeMask, boolean isDirty, boolean isEmpty, int occupancy, long sequence) {
     }
 
     private static final class CountingCells implements CellAccess {
@@ -320,11 +320,11 @@ class CellMergerTest {
             cache.release(handle);
         }
 
-        private int opens() {
+        private int getOpenCount() {
             return opens.get();
         }
 
-        private int live() {
+        private int getLiveCount() {
             return cache.liveCount();
         }
     }

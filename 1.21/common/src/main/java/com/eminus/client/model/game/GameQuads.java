@@ -34,14 +34,14 @@ public final class GameQuads {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    public static void gather(ReplayRandom random, RenderType layer, boolean smooth, SideQuads sides,
+    public static void gather(ReplayRandom random, RenderType layer, boolean isSmooth, SideQuads sides,
             List<? super LayeredQuad> into) {
-        boolean translucent = layer == RenderType.translucent();
-        boolean mipped = layer != RenderType.cutout();
+        boolean isTranslucent = layer == RenderType.translucent();
+        boolean isMipped = layer != RenderType.cutout();
         for (Direction side : SIDES) {
             random.restart();
             for (BakedQuad quad : sides.quads(side, random)) {
-                into.add(new LayeredQuad(quad, translucent, mipped, smooth));
+                into.add(new LayeredQuad(quad, isTranslucent, isMipped, isSmooth));
             }
         }
     }
@@ -61,10 +61,10 @@ public final class GameQuads {
     static ModelQuad of(LayeredQuad layered) {
         BakedQuad quad = layered.quad();
         int[] vertices = quad.getVertices();
-        Vector3fc[] corners = new Vector3fc[ModelQuad.CORNERS];
-        float[] uvs = new float[ModelQuad.CORNERS * 2];
+        Vector3fc[] corners = new Vector3fc[ModelQuad.CORNER_COUNT];
+        float[] uvs = new float[ModelQuad.CORNER_COUNT * 2];
 
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
             int position = corner * VERTEX_INTS + POSITION_INT;
             corners[corner] = new Vector3f(Float.intBitsToFloat(vertices[position]),
                     Float.intBitsToFloat(vertices[position + 1]), Float.intBitsToFloat(vertices[position + 2]));
@@ -73,9 +73,9 @@ public final class GameQuads {
             uvs[corner * 2 + 1] = Float.intBitsToFloat(vertices[uv + 1]);
         }
 
-        return new ModelQuad(corners, uvs, new GameSprite(quad.getSprite(), layered.mipped()), quad.getTintIndex(),
-                layered.translucent(), NO_EMISSION, quad.getDirection(),
-                quad.isShade() ? quad.getDirection() : Direction.UP, layered.smooth());
+        return new ModelQuad(corners, uvs, new GameSprite(quad.getSprite(), layered.isMipped()), quad.getTintIndex(),
+                layered.isTranslucent(), NO_EMISSION, quad.getDirection(),
+                quad.isShade() ? quad.getDirection() : Direction.UP, layered.isSmooth());
     }
 
     private GameQuads() {

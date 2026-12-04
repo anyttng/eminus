@@ -4,5 +4,5 @@ import net.minecraft.world.level.material.FluidState;
 
 @FunctionalInterface
 public interface FluidModels {
-    FluidModel model(FluidState fluid);
+    FluidModel getModel(FluidState fluid);
 }

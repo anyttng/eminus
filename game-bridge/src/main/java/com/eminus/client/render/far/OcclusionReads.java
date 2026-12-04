@@ -23,7 +23,7 @@ final class OcclusionReads implements AutoCloseable {
     private static final int ORIGIN = 0;
 
     private record Requested(long sequence, long frame, Matrix4f viewProjection, double eyeX, double eyeY,
-            double eyeZ, int pixelWidth, int pixelHeight, int guardPixels) {
+            double eyeZ, int widthPixels, int heightPixels, int guardPixels) {
     }
 
     private final Gpu gpu;
@@ -31,16 +31,16 @@ final class OcclusionReads implements AutoCloseable {
     private final Deque<Requested> requested = new ArrayDeque<>();
     private @Nullable Readback readback;
     private int readbackBytes;
-    private boolean loaded;
+    private boolean isLoaded;
 
     OcclusionReads(Gpu gpu, DepthConvention depth) {
         this.gpu = gpu;
         this.test = new OcclusionTest(depth, OcclusionPyramid.READ_BLOCK);
     }
 
-    void request(Texture level, int pixelWidth, int pixelHeight, int guardPixels, Matrix4fc viewProjection,
+    void request(Texture level, int widthPixels, int heightPixels, int guardPixels, Matrix4fc viewProjection,
             double eyeX, double eyeY, double eyeZ, long frame) {
-        int bytes = level.width() * level.height() * level.format().bytesPerTexel();
+        int bytes = level.getWidthTexels() * level.getHeightTexels() * level.getFormat().getBytesPerTexel();
         Readback slots = readback;
         if (slots == null || bytes > readbackBytes) {
             if (slots != null) {
@@ -52,20 +52,20 @@ final class OcclusionReads implements AutoCloseable {
             readbackBytes = bytes;
         }
 
-        long sequence = slots.request(level, BASE_MIP, ORIGIN, ORIGIN, level.width(), level.height());
+        long sequence = slots.request(level, BASE_MIP, ORIGIN, ORIGIN, level.getWidthTexels(), level.getHeightTexels());
         if (sequence != Readback.REFUSED) {
             requested.addLast(new Requested(sequence, frame, new Matrix4f(viewProjection), eyeX, eyeY, eyeZ,
-                    pixelWidth, pixelHeight, guardPixels));
+                    widthPixels, heightPixels, guardPixels));
         }
     }
 
     @Nullable OcclusionTest current(long frame, double eyeX, double eyeY, double eyeZ) {
         Readback slots = readback;
         if (slots != null) {
-            slots.poll(this::take);
+            slots.tryPoll(this::take);
         }
-        return loaded && frame - test.frame() <= MAX_AGE_FRAMES
-                && test.takenNear(eyeX, eyeY, eyeZ, MAX_EYE_SHIFT_BLOCKS) ? test : null;
+        return isLoaded && frame - test.getFrame() <= MAX_AGE_FRAMES
+                && test.isTakenNear(eyeX, eyeY, eyeZ, MAX_EYE_SHIFT_BLOCKS) ? test : null;
     }
 
     private void take(Readback.Read read) {
@@ -78,9 +78,9 @@ final class OcclusionReads implements AutoCloseable {
         }
 
         if (match != null) {
-            test.load(read.texels(), read.width(), read.height(), match.pixelWidth(), match.pixelHeight(),
+            test.load(read.texels(), read.widthTexels(), read.heightTexels(), match.widthPixels(), match.heightPixels(),
                     match.guardPixels(), match.viewProjection(), match.eyeX(), match.eyeY(), match.eyeZ(), match.frame());
-            loaded = true;
+            isLoaded = true;
         }
     }
 
@@ -92,6 +92,6 @@ final class OcclusionReads implements AutoCloseable {
             readback = null;
         }
         requested.clear();
-        loaded = false;
+        isLoaded = false;
     }
 }

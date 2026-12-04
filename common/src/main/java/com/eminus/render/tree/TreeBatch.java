@@ -30,15 +30,15 @@ public final class TreeBatch {
         return uploadOrder;
     }
 
-    public LongCollection evicted() {
+    public LongCollection getEvicted() {
         return evicted;
     }
 
-    public @Nullable RenderList renderList() {
+    public @Nullable RenderList getRenderList() {
         return renderList;
     }
 
-    public long request(long key) {
+    public long getRequest(long key) {
         return requests.get(key);
     }
 

@@ -16,81 +16,81 @@ final class OpenGlTexture implements Texture {
 
     private final OpenGlName name;
     private final Format format;
-    private final int width;
-    private final int height;
+    private final int widthTexels;
+    private final int heightTexels;
     private final @Nullable Object owner;
 
-    private OpenGlTexture(OpenGlName name, Format format, int width, int height, @Nullable Object owner) {
+    private OpenGlTexture(OpenGlName name, Format format, int widthTexels, int heightTexels, @Nullable Object owner) {
         this.name = name;
         this.format = format;
-        this.width = width;
-        this.height = height;
+        this.widthTexels = widthTexels;
+        this.heightTexels = heightTexels;
         this.owner = owner;
     }
 
-    static OpenGlTexture create(OpenGlGpu gpu, String label, Format format, int width, int height, int mips) {
+    static OpenGlTexture create(OpenGlGpu gpu, String label, Format format, int widthTexels, int heightTexels, int mipCount) {
         OpenGlErrors.clear();
         int id = GameHandles.genTexture();
         GameHandles.bindTexture(id);
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_BASE_LEVEL, BASE_MIP);
-        GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_MAX_LEVEL, mips - 1);
-        for (int mip = 0; mip < mips; mip++) {
-            GL11C.glTexImage2D(GL11C.GL_TEXTURE_2D, mip, OpenGlTypes.internalFormat(format), width >> mip,
-                    height >> mip, NO_BORDER, OpenGlTypes.externalFormat(format), OpenGlTypes.componentType(format),
+        GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_MAX_LEVEL, mipCount - 1);
+        for (int mip = 0; mip < mipCount; mip++) {
+            GL11C.glTexImage2D(GL11C.GL_TEXTURE_2D, mip, OpenGlTypes.internalFormat(format), widthTexels >> mip,
+                    heightTexels >> mip, NO_BORDER, OpenGlTypes.externalFormat(format), OpenGlTypes.componentType(format),
                     (ByteBuffer) null);
         }
-        OpenGlErrors.check("texture " + label + " " + width + "x" + height);
-        gpu.objects().created(OpenGlObjects.Kind.TEXTURE, id, label);
+        OpenGlErrors.check("texture " + label + " " + widthTexels + "x" + heightTexels);
+        gpu.getObjects().created(OpenGlObjects.Kind.TEXTURE, id, label);
         return new OpenGlTexture(new OpenGlName(id, owned -> {
             gpu.textureClosed(owned);
             GameHandles.deleteTexture(owned);
-            gpu.objects().deleted(OpenGlObjects.Kind.TEXTURE);
-        }), format, width, height, null);
+            gpu.getObjects().deleted(OpenGlObjects.Kind.TEXTURE);
+        }), format, widthTexels, heightTexels, null);
     }
 
     static OpenGlTexture borrowed(GameHandles.Handle handle) {
         GameHandles.bindTexture(handle.id());
         int internalFormat = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, BASE_MIP, GL11C.GL_TEXTURE_INTERNAL_FORMAT);
-        int width = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, BASE_MIP, GL11C.GL_TEXTURE_WIDTH);
-        int height = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, BASE_MIP, GL11C.GL_TEXTURE_HEIGHT);
+        int widthTexels = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, BASE_MIP, GL11C.GL_TEXTURE_WIDTH);
+        int heightTexels = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, BASE_MIP, GL11C.GL_TEXTURE_HEIGHT);
         return new OpenGlTexture(new OpenGlName(handle.id(), OpenGlTexture::notOurs),
-                OpenGlTypes.format(internalFormat), width, height, handle.owner());
+                OpenGlTypes.format(internalFormat), widthTexels, heightTexels, handle.owner());
     }
 
     private static void notOurs(int id) {
     }
 
-    int id() {
-        return name.id();
+    int getId() {
+        return name.getId();
     }
 
     @SuppressWarnings("ReferenceEquality")
-    boolean borrowedFrom(GameHandles.Handle handle) {
+    boolean isBorrowedFrom(GameHandles.Handle handle) {
         return owner == handle.owner();
     }
 
-    void write(int mip, int x, int y, int regionWidth, int regionHeight, ByteBuffer data) {
-        GameHandles.bindTexture(name.id());
-        GL11C.glPixelStorei(GL11C.GL_UNPACK_ROW_LENGTH, regionWidth);
+    void write(int mip, int x, int y, int regionWidthTexels, int regionHeightTexels, ByteBuffer data) {
+        GameHandles.bindTexture(name.getId());
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ROW_LENGTH, regionWidthTexels);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_SKIP_PIXELS, PACKED_ROWS);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_SKIP_ROWS, PACKED_ROWS);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, OpenGlTypes.pixelAlignment(format));
-        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, mip, x, y, regionWidth, regionHeight,
+        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, mip, x, y, regionWidthTexels, regionHeightTexels,
                 OpenGlTypes.externalFormat(format), OpenGlTypes.componentType(format), data);
     }
 
     @Override
-    public int width() {
-        return width;
+    public int getWidthTexels() {
+        return widthTexels;
     }
 
     @Override
-    public int height() {
-        return height;
+    public int getHeightTexels() {
+        return heightTexels;
     }
 
     @Override
-    public Format format() {
+    public Format getFormat() {
         return format;
     }
 

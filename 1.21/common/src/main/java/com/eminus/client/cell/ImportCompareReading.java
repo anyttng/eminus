@@ -42,7 +42,7 @@ public final class ImportCompareReading {
     public static final int FIRST_VOXEL = 8;
     public static final int FIRST_LIVE_ENTRY = 9;
     public static final int FIRST_SAVED_ENTRY = 10;
-    public static final int WIDTH = 11;
+    public static final int FIELD_COUNT = 11;
 
     public static final long COMPARED = 0L;
     public static final long LIVE_NOT_READY = 1L;
@@ -82,21 +82,21 @@ public final class ImportCompareReading {
 
     private static long[] column(ClientLevel level, Long2ObjectMap<SavedChunk> saved, boolean hasSky, long seed,
             int chunkX, int chunkZ, Scratch scratch) {
-        long[] row = new long[WIDTH];
+        long[] row = new long[FIELD_COUNT];
         row[CHUNK_X] = chunkX;
         row[CHUNK_Z] = chunkZ;
         LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
-        boolean neighborsHeld = chunk != null;
-        for (int dz = -SavedColumn.NEIGHBOR_REACH; dz <= SavedColumn.NEIGHBOR_REACH; dz++) {
-            for (int dx = -SavedColumn.NEIGHBOR_REACH; dx <= SavedColumn.NEIGHBOR_REACH; dx++) {
+        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
+        boolean areNeighborsHeld = chunk != null;
+        for (int dz = -SavedColumn.NEIGHBOR_REACH_SECTIONS; dz <= SavedColumn.NEIGHBOR_REACH_SECTIONS; dz++) {
+            for (int dx = -SavedColumn.NEIGHBOR_REACH_SECTIONS; dx <= SavedColumn.NEIGHBOR_REACH_SECTIONS; dx++) {
                 around[SavedColumn.neighborIndex(dx, dz)] = saved.get(ChunkPos.asLong(chunkX + dx, chunkZ + dz));
-                neighborsHeld &= level.getChunkSource().getChunkNow(chunkX + dx, chunkZ + dz) != null;
+                areNeighborsHeld &= level.getChunkSource().getChunkNow(chunkX + dx, chunkZ + dz) != null;
             }
         }
 
         LiveColumn live = chunk == null ? null : new LiveColumn(chunk);
-        if (live == null || !neighborsHeld || !live.lightOn() || !live.hasLightData()) {
+        if (live == null || !areNeighborsHeld || !live.isLightOn() || !live.hasLightData()) {
             row[STATUS] = LIVE_NOT_READY;
             return row;
         }
@@ -113,27 +113,27 @@ public final class ImportCompareReading {
 
     private static void compare(IngestColumn live, IngestColumn saved, Scratch scratch, long[] row) {
         row[STATUS] = COMPARED;
-        for (int index = 0; index < live.sectionCount(); index++) {
-            boolean liveSubmits = live.submits(index);
-            boolean savedSubmits = saved.submits(index);
-            row[LIVE_SECTIONS] += liveSubmits ? 1 : 0;
-            row[SAVED_SECTIONS] += savedSubmits ? 1 : 0;
-            if (liveSubmits != savedSubmits) {
-                mismatch(row, live.sectionY(index), SUBMITTED_DIFFERS, 0, liveSubmits ? 1 : 0, savedSubmits ? 1 : 0);
-            } else if (liveSubmits) {
+        for (int index = 0; index < live.getSectionCount(); index++) {
+            boolean isLiveSubmitting = live.shouldSubmit(index);
+            boolean isSavedSubmitting = saved.shouldSubmit(index);
+            row[LIVE_SECTIONS] += isLiveSubmitting ? 1 : 0;
+            row[SAVED_SECTIONS] += isSavedSubmitting ? 1 : 0;
+            if (isLiveSubmitting != isSavedSubmitting) {
+                mismatch(row, live.getSectionY(index), SUBMITTED_DIFFERS, 0, isLiveSubmitting ? 1 : 0, isSavedSubmitting ? 1 : 0);
+            } else if (isLiveSubmitting) {
                 scratch.build(live, index, scratch.live);
                 scratch.build(saved, index, scratch.saved);
-                compareLevels(live.sectionY(index), scratch, row);
+                compareLevels(live.getSectionY(index), scratch, row);
             }
         }
     }
 
     private static void compareLevels(int sectionY, Scratch scratch, long[] row) {
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
-            int side = SectionPyramid.sideOf(level);
-            long[] live = scratch.live.level(level);
-            long[] saved = scratch.saved.level(level);
-            for (int voxel = 0; voxel < side * side * side; voxel++) {
+            int sideVoxels = SectionPyramid.sideOf(level);
+            long[] live = scratch.live.getLevel(level);
+            long[] saved = scratch.saved.getLevel(level);
+            for (int voxel = 0; voxel < sideVoxels * sideVoxels * sideVoxels; voxel++) {
                 if (live[voxel] != saved[voxel]) {
                     mismatch(row, sectionY, level, voxel, live[voxel], saved[voxel]);
                     return;
@@ -159,8 +159,8 @@ public final class ImportCompareReading {
         private final SectionPyramid saved = new SectionPyramid();
 
         private void build(IngestColumn column, int index, SectionPyramid into) {
-            SectionConverter.convert(column.section(index).getStates(), column.biomeWindow(index),
-                    column.skyLight(index), column.blockLight(index), states, biomes, into);
+            SectionConverter.convert(column.getSection(index).getStates(), column.captureBiomeWindow(index),
+                    column.getSkyLight(index), column.getBlockLight(index), states, biomes, into);
             PyramidDownsampler.build(into, states, states);
         }
     }

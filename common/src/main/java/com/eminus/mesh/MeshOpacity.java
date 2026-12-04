@@ -6,10 +6,10 @@ import com.eminus.cell.StateTable;
 
 @FunctionalInterface
 public interface MeshOpacity {
-    StateOpacity at(int level);
+    StateOpacity getOpacity(int level);
 
-    static MeshOpacity of(StateTable states, boolean seeThroughLeaves) {
-        StateOpacity nearest = seeThroughLeaves ? states.seeThroughLeaves() : states;
+    static MeshOpacity of(StateTable states, boolean areLeavesSeeThrough) {
+        StateOpacity nearest = areLeavesSeeThrough ? states.getSeeThroughLeaves() : states;
         return level -> level == DetailLevel.MIN ? nearest : states;
     }
 }

@@ -22,7 +22,7 @@ public final class NeoForgePlatform implements Platform {
     }
 
     @Override
-    public String modVersion() {
+    public String getModVersion() {
         return modContainer.getModInfo().getVersion().toString();
     }
 
@@ -37,12 +37,12 @@ public final class NeoForgePlatform implements Platform {
     }
 
     @Override
-    public Path configDir() {
+    public Path getConfigDir() {
         return FMLPaths.CONFIGDIR.get();
     }
 
     @Override
-    public boolean enhancedBlockLighting() {
+    public boolean hasEnhancedBlockLighting() {
         return NeoForgeClientConfig.INSTANCE.enhancedLighting.getAsBoolean();
     }
 }

@@ -11,109 +11,109 @@ public final class ArenaAllocator {
 
     private final LongArrayList free = new LongArrayList();
 
-    private int segments;
+    private int segmentCount;
 
-    private int used;
+    private int usedSegmentCount;
 
-    public ArenaAllocator(int segments) {
-        if (segments <= 0) {
-            throw new IllegalArgumentException("An arena of " + segments + " segments holds nothing.");
+    public ArenaAllocator(int segmentCount) {
+        if (segmentCount <= 0) {
+            throw new IllegalArgumentException("An arena of " + segmentCount + " segments holds nothing.");
         }
 
-        this.segments = segments;
-        free.add(range(0, segments));
+        this.segmentCount = segmentCount;
+        free.add(range(0, segmentCount));
     }
 
-    public static int segmentsFor(int quads) {
-        return (quads + QUADS_PER_SEGMENT - 1) / QUADS_PER_SEGMENT;
+    public static int segmentsFor(int quadCount) {
+        return (quadCount + QUADS_PER_SEGMENT - 1) / QUADS_PER_SEGMENT;
     }
 
-    public int segments() {
-        return segments;
+    public int getSegmentCount() {
+        return segmentCount;
     }
 
-    public int usedSegments() {
-        return used;
+    public int getUsedSegmentCount() {
+        return usedSegmentCount;
     }
 
-    public int freeSegments() {
-        return segments - used;
+    public int getFreeSegmentCount() {
+        return segmentCount - usedSegmentCount;
     }
 
-    public int largestFreeRun() {
+    public int largestFreeRunSegments() {
         int largest = 0;
 
         for (int index = 0; index < free.size(); index++) {
-            largest = Math.max(largest, length(free.getLong(index)));
+            largest = Math.max(largest, lengthSegments(free.getLong(index)));
         }
 
         return largest;
     }
 
-    public int freeRuns() {
+    public int getFreeRunCount() {
         return free.size();
     }
 
-    public void grow(int segments) {
-        if (segments <= this.segments) {
+    public void grow(int segmentCount) {
+        if (segmentCount <= this.segmentCount) {
             throw new IllegalArgumentException(
-                    "An arena of " + this.segments + " segments does not grow to " + segments + " segments.");
+                    "An arena of " + this.segmentCount + " segments does not grow to " + segmentCount + " segments.");
         }
 
-        free.add(range(this.segments, segments - this.segments));
-        this.segments = segments;
+        free.add(range(this.segmentCount, segmentCount - this.segmentCount));
+        this.segmentCount = segmentCount;
         if (free.size() > 1) {
             mergeWithNext(free.size() - 2);
         }
     }
 
-    public int allocate(int quads) {
-        int wanted = segmentsFor(quads);
+    public int allocate(int quadCount) {
+        int wanted = segmentsFor(quadCount);
         if (wanted == 0) {
             return NO_SEGMENT;
         }
 
         for (int index = 0; index < free.size(); index++) {
             long candidate = free.getLong(index);
-            int length = length(candidate);
-            if (length < wanted) {
+            int lengthSegments = lengthSegments(candidate);
+            if (lengthSegments < wanted) {
                 continue;
             }
 
             int start = start(candidate);
-            if (length == wanted) {
+            if (lengthSegments == wanted) {
                 free.removeLong(index);
             } else {
-                free.set(index, range(start + wanted, length - wanted));
+                free.set(index, range(start + wanted, lengthSegments - wanted));
             }
 
-            used += wanted;
+            usedSegmentCount += wanted;
             return start;
         }
 
         return NO_SEGMENT;
     }
 
-    public int replace(int start, int oldQuads, int quads) {
-        free(start, oldQuads);
-        int placed = allocate(quads);
+    public int replace(int start, int oldQuadCount, int quadCount) {
+        free(start, oldQuadCount);
+        int placed = allocate(quadCount);
         if (placed == NO_SEGMENT) {
-            claim(start, segmentsFor(oldQuads));
+            claim(start, segmentsFor(oldQuadCount));
         }
 
         return placed;
     }
 
-    private void claim(int start, int length) {
-        if (length == 0) {
+    private void claim(int start, int lengthSegments) {
+        if (lengthSegments == 0) {
             return;
         }
 
         for (int index = 0; index < free.size(); index++) {
             long run = free.getLong(index);
             int runStart = start(run);
-            int runEnd = runStart + length(run);
-            if (runStart > start || start + length > runEnd) {
+            int runEnd = runStart + lengthSegments(run);
+            if (runStart > start || start + lengthSegments > runEnd) {
                 continue;
             }
 
@@ -123,32 +123,32 @@ public final class ArenaAllocator {
                 free.add(insert++, range(runStart, start - runStart));
             }
 
-            if (start + length < runEnd) {
-                free.add(insert, range(start + length, runEnd - start - length));
+            if (start + lengthSegments < runEnd) {
+                free.add(insert, range(start + lengthSegments, runEnd - start - lengthSegments));
             }
 
-            used += length;
+            usedSegmentCount += lengthSegments;
             return;
         }
 
         throw new IllegalStateException(
-                "Segment range " + start + ".." + (start + length) + " is not free to claim back.");
+                "Segment range " + start + ".." + (start + lengthSegments) + " is not free to claim back.");
     }
 
-    public void free(int start, int quads) {
-        int length = segmentsFor(quads);
-        if (length == 0) {
+    public void free(int start, int quadCount) {
+        int lengthSegments = segmentsFor(quadCount);
+        if (lengthSegments == 0) {
             return;
         }
 
-        if (start < 0 || start + length > segments) {
+        if (start < 0 || start + lengthSegments > segmentCount) {
             throw new IllegalArgumentException(
-                    "Segment range " + start + ".." + (start + length) + " is outside an arena of " + segments + " segments.");
+                    "Segment range " + start + ".." + (start + lengthSegments) + " is outside an arena of " + segmentCount + " segments.");
         }
 
         int index = insertionPoint(start);
-        free.add(index, range(start, length));
-        used -= length;
+        free.add(index, range(start, lengthSegments));
+        usedSegmentCount -= lengthSegments;
 
         if (index + 1 < free.size()) {
             mergeWithNext(index);
@@ -173,21 +173,21 @@ public final class ArenaAllocator {
         long left = free.getLong(index);
         long right = free.getLong(index + 1);
 
-        if (start(left) + length(left) == start(right)) {
-            free.set(index, range(start(left), length(left) + length(right)));
+        if (start(left) + lengthSegments(left) == start(right)) {
+            free.set(index, range(start(left), lengthSegments(left) + lengthSegments(right)));
             free.removeLong(index + 1);
         }
     }
 
-    private static long range(int start, int length) {
-        return ((long) start << START_SHIFT) | (length & LENGTH_MASK);
+    private static long range(int start, int lengthSegments) {
+        return ((long) start << START_SHIFT) | (lengthSegments & LENGTH_MASK);
     }
 
     private static int start(long range) {
         return (int) (range >>> START_SHIFT);
     }
 
-    private static int length(long range) {
+    private static int lengthSegments(long range) {
         return (int) (range & LENGTH_MASK);
     }
 }

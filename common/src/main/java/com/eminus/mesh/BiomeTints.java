@@ -3,9 +3,9 @@ package com.eminus.mesh;
 public interface BiomeTints {
     int NO_COLOR = -1;
 
-    boolean positional(int biomeId);
+    boolean isPositional(int biomeId);
 
-    int constant(int row);
+    int getConstant(int row);
 
     int color(int row, int biomeId, int blockX, int blockZ);
 }

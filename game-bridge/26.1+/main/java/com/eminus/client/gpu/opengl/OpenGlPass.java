@@ -40,12 +40,12 @@ final class OpenGlPass implements Pass {
     private static final int RECT_HEIGHT = 3;
 
     private final OpenGlGpu gpu;
-    private final int colorTargets;
+    private final int colorTargetCount;
     private final Found found;
     private @Nullable OpenGlPipeline pipeline;
 
-    private record Found(int viewportX, int viewportY, int viewportWidth, int viewportHeight, boolean scissored,
-            int scissorX, int scissorY, int scissorWidth, int scissorHeight) {
+    private record Found(int viewportX, int viewportY, int viewportWidthPixels, int viewportHeightPixels, boolean isScissored,
+            int scissorX, int scissorY, int scissorWidthPixels, int scissorHeightPixels) {
         static Found now() {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 IntBuffer viewport = stack.mallocInt(RECT_INTS);
@@ -59,23 +59,23 @@ final class OpenGlPass implements Pass {
         }
 
         void restore() {
-            GameHandles.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
-            GameHandles.scissor(scissored, scissorX, scissorY, scissorWidth, scissorHeight);
+            GameHandles.viewport(viewportX, viewportY, viewportWidthPixels, viewportHeightPixels);
+            GameHandles.scissor(isScissored, scissorX, scissorY, scissorWidthPixels, scissorHeightPixels);
         }
     }
 
-    private OpenGlPass(OpenGlGpu gpu, int colorTargets, Found found) {
+    private OpenGlPass(OpenGlGpu gpu, int colorTargetCount, Found found) {
         this.gpu = gpu;
-        this.colorTargets = colorTargets;
+        this.colorTargetCount = colorTargetCount;
         this.found = found;
     }
 
-    static OpenGlPass openForeign(OpenGlGpu gpu, int framebuffer, int width, int height, int colorTargets) {
+    static OpenGlPass openForeign(OpenGlGpu gpu, int framebuffer, int widthPixels, int heightPixels, int colorTargetCount) {
         Found found = Found.now();
         GameHandles.bindFramebuffer(framebuffer);
-        GameHandles.viewport(0, 0, width, height);
-        GameHandles.scissor(0, 0, width, height);
-        return new OpenGlPass(gpu, colorTargets, found);
+        GameHandles.viewport(0, 0, widthPixels, heightPixels);
+        GameHandles.scissor(0, 0, widthPixels, heightPixels);
+        return new OpenGlPass(gpu, colorTargetCount, found);
     }
 
     static OpenGlPass open(OpenGlGpu gpu, PassSpec spec) {
@@ -84,8 +84,8 @@ final class OpenGlPass implements Pass {
         int framebuffer = gpu.framebuffer(color, depth);
         Found found = Found.now();
         GameHandles.bindFramebuffer(framebuffer);
-        GameHandles.viewport(0, 0, color.width(), color.height());
-        GameHandles.scissor(0, 0, color.width(), color.height());
+        GameHandles.viewport(0, 0, color.getWidthTexels(), color.getHeightTexels());
+        GameHandles.scissor(0, 0, color.getWidthTexels(), color.getHeightTexels());
         GL20C.glDrawBuffers(GL30C.GL_COLOR_ATTACHMENT0);
         clear(spec, depth);
         return new OpenGlPass(gpu, ONE_TARGET, found);
@@ -111,10 +111,10 @@ final class OpenGlPass implements Pass {
     public void pipeline(Pipeline pipeline) {
         OpenGlPipeline own = (OpenGlPipeline) pipeline;
         this.pipeline = own;
-        GL20C.glUseProgram(own.program());
-        GL30C.glBindVertexArray(gpu.vertexArray());
+        GL20C.glUseProgram(own.getProgramId());
+        GL30C.glBindVertexArray(gpu.getVertexArray());
 
-        PipelineSpec spec = own.spec();
+        PipelineSpec spec = own.getSpec();
         setDepth(spec.depth());
         setColor(spec.color());
         GameHandles.fillBothFaces();
@@ -124,13 +124,13 @@ final class OpenGlPass implements Pass {
         if (depth == null) {
             GameHandles.noDepthTest();
         } else {
-            GameHandles.depthTest(OpenGlTypes.depthFunction(depth.compare()), depth.writes());
+            GameHandles.depthTest(OpenGlTypes.depthFunction(depth.compare()), depth.isWriting());
         }
     }
 
     private void setColor(PipelineSpec.ColorTarget color) {
-        for (int index = COLOR_INDEX; index < colorTargets; index++) {
-            GameHandles.colorMask(index, color.writes() ? WRITE_ALL : WRITE_NONE);
+        for (int index = COLOR_INDEX; index < colorTargetCount; index++) {
+            GameHandles.colorMask(index, color.isWriting() ? WRITE_ALL : WRITE_NONE);
             if (color.blend() == null) {
                 GameHandles.noBlend(index);
             } else {
@@ -145,7 +145,7 @@ final class OpenGlPass implements Pass {
     public void bind(String name, Buffer uniform) {
         OpenGlPipeline.Slot slot = slot(name);
         if (slot != null) {
-            GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, slot.index(), ((OpenGlBuffer) uniform).handle());
+            GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, slot.index(), ((OpenGlBuffer) uniform).getHandle());
         }
     }
 
@@ -155,7 +155,7 @@ final class OpenGlPass implements Pass {
         if (slot != null) {
             slot.requireFormat(name, texels.format());
             GameHandles.activeTexture(slot.index());
-            GL11C.glBindTexture(GL31C.GL_TEXTURE_BUFFER, ((OpenGlTexelView) texels).texture());
+            GL11C.glBindTexture(GL31C.GL_TEXTURE_BUFFER, ((OpenGlTexelView) texels).getTextureId());
         }
     }
 
@@ -164,7 +164,7 @@ final class OpenGlPass implements Pass {
         OpenGlPipeline.Slot slot = slot(name);
         if (slot != null) {
             GameHandles.activeTexture(slot.index());
-            GameHandles.bindTexture(((OpenGlTexture) texture).id());
+            GameHandles.bindTexture(((OpenGlTexture) texture).getId());
             GL33C.glBindSampler(slot.index(), gpu.sampler(sampler));
         }
     }
@@ -177,18 +177,18 @@ final class OpenGlPass implements Pass {
     }
 
     @Override
-    public void quadIndices(int maxIndices) {
-        gpu.bindQuadIndices(maxIndices);
+    public void quadIndices(int maxIndexCount) {
+        gpu.bindQuadIndices(maxIndexCount);
     }
 
     @Override
-    public void draw(int vertices) {
-        GL11C.glDrawArrays(GL11C.GL_TRIANGLES, FIRST_VERTEX, vertices);
+    public void draw(int vertexCount) {
+        GL11C.glDrawArrays(GL11C.GL_TRIANGLES, FIRST_VERTEX, vertexCount);
     }
 
     @Override
     public void drawIndexedIndirect(Buffer commands, int firstCommand, int count) {
-        GL15C.glBindBuffer(ARBDrawIndirect.GL_DRAW_INDIRECT_BUFFER, ((OpenGlBuffer) commands).handle());
+        GL15C.glBindBuffer(ARBDrawIndirect.GL_DRAW_INDIRECT_BUFFER, ((OpenGlBuffer) commands).getHandle());
         ARBMultiDrawIndirect.glMultiDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT,
                 (long) firstCommand * INDEXED_INDIRECT_BYTES, count, TIGHTLY_PACKED);
         GL15C.glBindBuffer(ARBDrawIndirect.GL_DRAW_INDIRECT_BUFFER, UNBOUND);

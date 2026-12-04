@@ -34,12 +34,12 @@ public final class GlslSource {
         }
 
         StringBuilder composed = new StringBuilder();
-        boolean versionSeen = false;
+        boolean isVersionSeen = false;
         for (String line : lines) {
-            if (versionSeen || !line.stripLeading().startsWith(VERSION)) {
+            if (isVersionSeen || !line.stripLeading().startsWith(VERSION)) {
                 composed.append(line).append(LINE);
             } else {
-                versionSeen = true;
+                isVersionSeen = true;
                 composed.append(raised(line, imported.highest)).append(LINE);
                 composed.append(VERTEX_INDEX_ALIAS).append(LINE);
                 for (PipelineSpec.Define define : defines) {

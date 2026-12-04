@@ -12,8 +12,8 @@ final class OpenGlSparseBuffer extends OpenGlBuffer implements SparseBuffer {
 
     private final String label;
 
-    private OpenGlSparseBuffer(OpenGlName name, long size, String label) {
-        super(name, size);
+    private OpenGlSparseBuffer(OpenGlName name, long sizeBytes, String label) {
+        super(name, sizeBytes);
         this.label = label;
     }
 
@@ -35,9 +35,9 @@ final class OpenGlSparseBuffer extends OpenGlBuffer implements SparseBuffer {
         pages(offset, bytes, false);
     }
 
-    private void pages(long offset, long bytes, boolean commit) {
-        GL15C.glBindBuffer(TARGET, handle());
-        ARBSparseBuffer.glBufferPageCommitmentARB(TARGET, offset, bytes, commit);
+    private void pages(long offset, long bytes, boolean shouldCommit) {
+        GL15C.glBindBuffer(TARGET, getHandle());
+        ARBSparseBuffer.glBufferPageCommitmentARB(TARGET, offset, bytes, shouldCommit);
         GL15C.glBindBuffer(TARGET, UNBOUND);
     }
 }

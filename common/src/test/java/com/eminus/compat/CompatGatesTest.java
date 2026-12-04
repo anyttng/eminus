@@ -62,12 +62,12 @@ class CompatGatesTest {
     @MethodSource("configs")
     void everyMixinOfTheConfigHasExactlyOneGate(Path config) throws Exception {
         JsonObject json = read(config);
-        ModPresenceGatePlugin plugin = pluginOf(json);
+        ModPresenceGatePlugin plugin = instantiatePlugin(json);
         String mixinPackage = json.get(PACKAGE_KEY).getAsString();
 
-        for (String mixin : mixinsOf(json)) {
+        for (String mixin : getMixins(json)) {
             String mixinClass = mixinPackage + "." + mixin;
-            long gates = plugin.gates().stream().filter(gate -> gate.covers(mixinClass)).count();
+            long gates = plugin.getGates().stream().filter(gate -> gate.isCovering(mixinClass)).count();
             assertEquals(1, gates, config.getFileName() + ": " + mixin + " is covered by " + gates + " gates");
         }
     }
@@ -75,15 +75,15 @@ class CompatGatesTest {
     @ParameterizedTest
     @MethodSource("configs")
     void everyGateAdmitsTheModBuildTheSuiteCarries(Path config) throws Exception {
-        for (ModPresence gate : pluginOf(read(config)).gates()) {
-            assertTrue(gate.admitted(), config.getFileName() + ": a gate refuses the build this suite runs against; "
+        for (ModPresence gate : instantiatePlugin(read(config)).getGates()) {
+            assertTrue(gate.isAdmitted(), config.getFileName() + ": a gate refuses the build this suite runs against; "
                     + "the refusal line in the test log names the mixin and the member");
         }
     }
 
     @Test
     void theClassIndexListsEveryCompiledClassOfAPluginPackage() throws Exception {
-        assertEquals(compiledPluginClasses(), indexedClasses(),
+        assertEquals(readCompiledPluginClasses(), readIndexedClasses(),
                 "the jar's class index and the compiled packages of the compat plugins hold the same classes");
     }
 
@@ -91,19 +91,19 @@ class CompatGatesTest {
     void everyClassOfAGatePackageBelongsToExactlyOneGate() throws Exception {
         List<Set<String>> owned = new ArrayList<>();
         for (Path config : configs()) {
-            for (ModPresence gate : pluginOf(read(config)).gates()) {
-                owned.add(Set.copyOf(gate.ownedClasses()));
+            for (ModPresence gate : instantiatePlugin(read(config)).getGates()) {
+                owned.add(Set.copyOf(gate.readOwnedClasses()));
             }
         }
 
-        for (String listed : indexedClasses()) {
+        for (String listed : readIndexedClasses()) {
             String className = listed.replace('/', '.');
             long owners = owned.stream().filter(classes -> classes.contains(className)).count();
             assertEquals(1, owners, className + " belongs to " + owners + " gates");
         }
     }
 
-    private static List<String> compiledPluginClasses() throws Exception {
+    private static List<String> readCompiledPluginClasses() throws Exception {
         Path compat = Path.of(Objects.requireNonNull(ModPresence.class.getResource(SHIPPED_CLASS)).toURI())
                 .getParent();
         Path root = classesRoot(compat);
@@ -127,7 +127,7 @@ class CompatGatesTest {
         return compat.getRoot().resolve(compat.subpath(0, compat.getNameCount() - depth));
     }
 
-    private static List<String> indexedClasses() throws IOException {
+    private static List<String> readIndexedClasses() throws IOException {
         try (InputStream index = ModPresence.class.getClassLoader().getResourceAsStream(ModPresence.CLASS_INDEX)) {
             assertNotNull(index, ModPresence.CLASS_INDEX + " is not in common's main output");
             return new String(index.readAllBytes(), StandardCharsets.UTF_8).lines()
@@ -137,12 +137,12 @@ class CompatGatesTest {
         }
     }
 
-    private static ModPresenceGatePlugin pluginOf(JsonObject config) throws ReflectiveOperationException {
+    private static ModPresenceGatePlugin instantiatePlugin(JsonObject config) throws ReflectiveOperationException {
         return Class.forName(config.get(PLUGIN_KEY).getAsString()).asSubclass(ModPresenceGatePlugin.class)
                 .getDeclaredConstructor().newInstance();
     }
 
-    private static List<String> mixinsOf(JsonObject config) {
+    private static List<String> getMixins(JsonObject config) {
         List<String> mixins = new ArrayList<>();
         for (String key : MIXIN_LIST_KEYS) {
             if (config.get(key) instanceof JsonArray list) {

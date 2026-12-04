@@ -25,10 +25,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 public final class MeshWiring {
     public static MeshService service(Minecraft client, DimensionRuntime runtime, EminusInstance instance,
             ClientBakery baking, MeshListener listener) {
-        return new MeshService(instance.build(), runtime.cells(), runtime.coverage(), runtime.frame(),
-                models(runtime, baking), new BakeryTints(baking.colors(), runtime.biomes()),
-                client.options.biomeBlendRadius().get(), baking.opacity(runtime.states()),
-                occlusion(SettingsService.get().settings().lodQuality().cornerOcclusion()),
+        return new MeshService(instance.build(), runtime.getCells(), runtime.getCoverage(), runtime.getFrame(),
+                models(runtime, baking), new BakeryTints(baking.colors(), runtime.getBiomes()),
+                client.options.biomeBlendRadius().get(), baking.opacity(runtime.getStates()),
+                occlusion(SettingsService.get().getSettings().lodQuality().cornerOcclusion()),
                 blades(baking.grassAndFlowers()), light(client), listener, EminusInstance.URGENT_BUILD_WEIGHT);
     }
 
@@ -42,7 +42,7 @@ public final class MeshWiring {
     }
 
     public static MeshModels models(DimensionRuntime runtime, ClientBakery baking) {
-        return new BakeryModels(new ModelIndex(runtime.states(), baking.bakery()), baking.bakery());
+        return new BakeryModels(new ModelIndex(runtime.getStates(), baking.bakery()), baking.bakery());
     }
 
     public static MeshOcclusion occlusion(CornerOcclusion occlusion) {
@@ -51,11 +51,11 @@ public final class MeshWiring {
             case FINEST_LEVEL -> MeshOcclusion.FINEST_LEVEL;
             case OFF -> MeshOcclusion.NONE;
         };
-        return levels.withRule(cornerRule()).withWater(SodiumMixinPlugin.sodiumPresent());
+        return levels.withRule(cornerRule()).withWater(SodiumMixinPlugin.isSodiumPresent());
     }
 
     public static CornerRule cornerRule() {
-        return SodiumMixinPlugin.sodiumPresent() || Platforms.get().enhancedBlockLighting()
+        return SodiumMixinPlugin.isSodiumPresent() || Platforms.get().hasEnhancedBlockLighting()
                 ? CornerRule.OWN_SIDE
                 : CornerRule.VANILLA;
     }

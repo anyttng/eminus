@@ -37,13 +37,13 @@ public class IrisSamplersMixin {
     @Inject(method = "addRenderTargetSamplers", at = @At("RETURN"))
     private static void eminus$addFarDepth(SamplerHolder samplers, Supplier<ImmutableSet<Integer>> flipped,
             RenderTargets targets, boolean fullscreenPass, WorldRenderingPipeline pipeline, CallbackInfo callback) {
-        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::depth, TEXTURE_SAMPLER,
+        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getDepthTextureId, TEXTURE_SAMPLER,
                 PackContract.DEPTH_SAMPLER, PackContract.VIEW_FAR_DEPTH);
-        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::opaqueDepth, TEXTURE_SAMPLER,
+        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getOpaqueDepthTextureId, TEXTURE_SAMPLER,
                 PackContract.OPAQUE_DEPTH_SAMPLER, PackContract.VIEW_FAR_OPAQUE_DEPTH);
-        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::mergedDepth, TEXTURE_SAMPLER,
+        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getMergedDepthTextureId, TEXTURE_SAMPLER,
                 PackContract.MERGED_DEPTH_SAMPLER);
-        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::mergedOpaqueDepth, TEXTURE_SAMPLER,
+        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getMergedOpaqueDepthTextureId, TEXTURE_SAMPLER,
                 PackContract.MERGED_OPAQUE_DEPTH_SAMPLER);
     }
 

@@ -2,50 +2,50 @@ package com.eminus.render.far;
 
 import com.eminus.settings.FarDistance;
 
-public record CompositeFog(float gameFogStart, float gameFogEnd, float reach, float fogStart, float fogEnd,
-        float fadeStart, float fadeEnd, boolean skip) {
+public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, float reachBlocks, float fogStartBlocks, float fogEndBlocks,
+        float fadeStartBlocks, float fadeEndBlocks, boolean shouldSkip) {
     public static final float NONE = Float.MAX_VALUE;
     public static final float FADE_BAND_BLOCKS = FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
 
-    public static CompositeFog of(boolean fog, boolean fade, float environmentalStart, float environmentalEnd,
+    public static CompositeFog of(boolean hasFog, boolean hasFade, float environmentalStart, float environmentalEnd,
             float nearBlocks, float reachBlocks, float horizontalReachBlocks, int farCells) {
         float farBlocks = (float) farCells * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
 
         return new CompositeFog(
-                fog ? environmentalStart : NONE,
-                fog ? environmentalEnd : NONE,
-                fog ? reachBlocks : NONE,
-                fog ? stretchedStart(environmentalStart, environmentalEnd, reachBlocks, farBlocks) : NONE,
-                fog ? stretchedEnd(environmentalEnd, reachBlocks, farBlocks) : NONE,
-                fade ? bandStart(horizontalReachBlocks, farBlocks) : NONE,
-                fade ? farBlocks : NONE,
-                skipped(environmentalEnd, nearBlocks));
+                hasFog ? environmentalStart : NONE,
+                hasFog ? environmentalEnd : NONE,
+                hasFog ? reachBlocks : NONE,
+                hasFog ? stretchedStart(environmentalStart, environmentalEnd, reachBlocks, farBlocks) : NONE,
+                hasFog ? stretchedEnd(environmentalEnd, reachBlocks, farBlocks) : NONE,
+                hasFade ? bandStart(horizontalReachBlocks, farBlocks) : NONE,
+                hasFade ? farBlocks : NONE,
+                isSkipped(environmentalEnd, nearBlocks));
     }
 
     private static float bandStart(float horizontalReachBlocks, float farBlocks) {
         return Math.min(Math.max(farBlocks - FADE_BAND_BLOCKS, horizontalReachBlocks), farBlocks);
     }
 
-    public static boolean skipped(float environmentalEnd, float nearBlocks) {
+    public static boolean isSkipped(float environmentalEnd, float nearBlocks) {
         return environmentalEnd <= nearBlocks;
     }
 
     // Mirrors far_composite.fsh.
-    public float valueAt(float distance) {
-        return distance <= reach
-                ? linear(distance, gameFogStart, gameFogEnd)
-                : linear(distance, fogStart, fogEnd);
+    public float valueAt(float distanceBlocks) {
+        return distanceBlocks <= reachBlocks
+                ? linear(distanceBlocks, gameFogStartBlocks, gameFogEndBlocks)
+                : linear(distanceBlocks, fogStartBlocks, fogEndBlocks);
     }
 
-    private static float linear(float distance, float start, float end) {
-        if (distance <= start) {
+    private static float linear(float distanceBlocks, float start, float end) {
+        if (distanceBlocks <= start) {
             return 0.0F;
         }
-        if (distance >= end) {
+        if (distanceBlocks >= end) {
             return 1.0F;
         }
 
-        return (distance - start) / (end - start);
+        return (distanceBlocks - start) / (end - start);
     }
 
     // The line through the game's fog value at the reach and full fog at the far render distance.

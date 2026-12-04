@@ -130,21 +130,21 @@ public final class SettingsFile {
         }
 
         Settings loaded = new Settings(
-                bool(json, INGESTION_KEY, defaults.ingestion()),
+                isTrueAt(json, INGESTION_KEY, defaults.isIngestionOn()),
                 lodChoice(json, defaults.lodChoice()),
                 customLod(json, defaults.customLod()),
                 bounded(json, FAR_RENDER_CELLS_KEY, defaults.farRenderCells(),
                         Settings.MIN_FAR_RENDER_CELLS, Settings.MAX_FAR_RENDER_CELLS),
-                bounded(json, WORKER_THREADS_KEY, defaults.workerThreads(),
-                        Settings.MIN_WORKER_THREADS, Settings.MAX_WORKER_THREADS),
+                bounded(json, WORKER_THREADS_KEY, defaults.workerThreadCount(),
+                        Settings.MIN_WORKER_THREAD_COUNT, Settings.MAX_WORKER_THREAD_COUNT),
                 keyed(json, DETAIL_DISTANCE_KEY, defaults.detailDistance(), DetailDistance::fromKey),
-                bool(json, FOG_KEY, defaults.fog()),
-                bool(json, FADE_KEY, defaults.fade()),
+                isTrueAt(json, FOG_KEY, defaults.hasFog()),
+                isTrueAt(json, FADE_KEY, defaults.hasFade()),
                 keyed(json, SHADER_PACK_LOD_KEY, defaults.shaderPackLod(), ShaderPackLod::fromKey),
-                bool(json, LOD_ANIMATIONS_KEY, defaults.lodAnimations()));
+                isTrueAt(json, LOD_ANIMATIONS_KEY, defaults.areLodAnimationsOn()));
         List<Entry> entries = entries(loaded);
-        if (holdsStoredLevelOnly(json) || holdsFormerMinimal(json) || holdsFormerGrassToggle(json)
-                || lacksAKeyAlone(json, entries)) {
+        if (isHoldingStoredLevelOnly(json) || isHoldingFormerMinimal(json) || isHoldingFormerGrassToggle(json)
+                || isLackingAKeyAlone(json, entries)) {
             write(file, entries);
         }
 
@@ -155,45 +155,45 @@ public final class SettingsFile {
         write(file, entries(settings));
     }
 
-    private static boolean lacksAKeyAlone(JsonObject json, List<Entry> entries) {
-        boolean lacksAKey = false;
+    private static boolean isLackingAKeyAlone(JsonObject json, List<Entry> entries) {
+        boolean isLackingAKey = false;
         for (Entry entry : entries) {
             JsonElement stored = json.get(entry.key());
             if (stored == null) {
-                lacksAKey = true;
+                isLackingAKey = true;
             } else if (!stored.equals(entry.value())) {
                 return false;
             }
         }
 
-        return lacksAKey;
+        return isLackingAKey;
     }
 
     private static List<Entry> entries(Settings settings) {
         List<Entry> entries = new ArrayList<>();
-        entries.add(new Entry(INGESTION_KEY, new JsonPrimitive(settings.ingestion()), null));
+        entries.add(new Entry(INGESTION_KEY, new JsonPrimitive(settings.isIngestionOn()), null));
         LodQuality custom = settings.customLod();
-        entries.add(new Entry(LOD_QUALITY_KEY, new JsonPrimitive(settings.lodChoice().key()), LOD_QUALITY_COMMENT));
+        entries.add(new Entry(LOD_QUALITY_KEY, new JsonPrimitive(settings.lodChoice().getKey()), LOD_QUALITY_COMMENT));
         entries.add(new Entry(LOD_NEAREST_VOXEL_KEY, new JsonPrimitive(LodQuality.voxelBlocks(custom.storedLevel())),
                 LOD_CUSTOM_COMMENT));
         entries.add(new Entry(LOD_SEE_THROUGH_LEAVES_KEY, new JsonPrimitive(custom.leaves() == LeafMode.SEE_THROUGH),
                 null));
-        entries.add(new Entry(LOD_GRASS_AND_FLOWERS_KEY, new JsonPrimitive(custom.grassAndFlowers().key()), null));
+        entries.add(new Entry(LOD_GRASS_AND_FLOWERS_KEY, new JsonPrimitive(custom.grassAndFlowers().getKey()), null));
         entries.add(new Entry(LOD_TEXTURES_KEY,
-                new JsonPrimitive(custom.fullTextures() ? TEXTURES_FULL : TEXTURES_HALF), null));
-        entries.add(new Entry(LOD_CORNER_OCCLUSION_KEY, new JsonPrimitive(custom.cornerOcclusion().key()), null));
+                new JsonPrimitive(custom.hasFullTextures() ? TEXTURES_FULL : TEXTURES_HALF), null));
+        entries.add(new Entry(LOD_CORNER_OCCLUSION_KEY, new JsonPrimitive(custom.cornerOcclusion().getKey()), null));
 
         entries.add(new Entry(FAR_RENDER_CELLS_KEY, new JsonPrimitive(settings.farRenderCells()),
                 FAR_RENDER_CELLS_COMMENT));
-        entries.add(new Entry(WORKER_THREADS_KEY, new JsonPrimitive(settings.workerThreads()),
+        entries.add(new Entry(WORKER_THREADS_KEY, new JsonPrimitive(settings.workerThreadCount()),
                 WORKER_THREADS_COMMENT));
-        entries.add(new Entry(DETAIL_DISTANCE_KEY, new JsonPrimitive(settings.detailDistance().key()),
+        entries.add(new Entry(DETAIL_DISTANCE_KEY, new JsonPrimitive(settings.detailDistance().getKey()),
                 DETAIL_DISTANCE_COMMENT));
-        entries.add(new Entry(FOG_KEY, new JsonPrimitive(settings.fog()), FOG_COMMENT));
-        entries.add(new Entry(FADE_KEY, new JsonPrimitive(settings.fade()), FADE_COMMENT));
-        entries.add(new Entry(SHADER_PACK_LOD_KEY, new JsonPrimitive(settings.shaderPackLod().key()),
+        entries.add(new Entry(FOG_KEY, new JsonPrimitive(settings.hasFog()), FOG_COMMENT));
+        entries.add(new Entry(FADE_KEY, new JsonPrimitive(settings.hasFade()), FADE_COMMENT));
+        entries.add(new Entry(SHADER_PACK_LOD_KEY, new JsonPrimitive(settings.shaderPackLod().getKey()),
                 SHADER_PACK_LOD_COMMENT));
-        entries.add(new Entry(LOD_ANIMATIONS_KEY, new JsonPrimitive(settings.lodAnimations()),
+        entries.add(new Entry(LOD_ANIMATIONS_KEY, new JsonPrimitive(settings.areLodAnimationsOn()),
                 LOD_ANIMATIONS_COMMENT));
         return entries;
     }
@@ -265,14 +265,14 @@ public final class SettingsFile {
     }
 
     private static LodChoice lodChoice(JsonObject json, LodChoice fallback) {
-        if (holdsStoredLevelOnly(json)) {
+        if (isHoldingStoredLevelOnly(json)) {
             int fallbackLevel = fallback.presetQuality().map(LodQuality::storedLevel)
                     .orElse(FORMER_STORED_LEVEL_MIN);
             return LodChoice.fromLowestStoredLevel(bounded(json, LOWEST_STORED_LEVEL_KEY, fallbackLevel,
                     FORMER_STORED_LEVEL_MIN, FORMER_STORED_LEVEL_MAX));
         }
 
-        if (holdsFormerMinimal(json)) {
+        if (isHoldingFormerMinimal(json)) {
             return LodChoice.LOW;
         }
 
@@ -280,43 +280,43 @@ public final class SettingsFile {
     }
 
     private static LodQuality customLod(JsonObject json, LodQuality fallback) {
-        if (!holdsCustomLod(json)) {
+        if (!isHoldingCustomLod(json)) {
             return fallback;
         }
 
         return new LodQuality(
                 nearestVoxelLevel(json, fallback.storedLevel()),
-                LeafMode.of(bool(json, LOD_SEE_THROUGH_LEAVES_KEY, fallback.leaves() == LeafMode.SEE_THROUGH)),
+                LeafMode.of(isTrueAt(json, LOD_SEE_THROUGH_LEAVES_KEY, fallback.leaves() == LeafMode.SEE_THROUGH)),
                 grassAndFlowers(json, fallback.grassAndFlowers()),
-                keyed(json, LOD_TEXTURES_KEY, fallback.fullTextures(),
+                keyed(json, LOD_TEXTURES_KEY, fallback.hasFullTextures(),
                         key -> named(key, TEXTURES_FULL, TEXTURES_HALF)),
                 keyed(json, LOD_CORNER_OCCLUSION_KEY, fallback.cornerOcclusion(), CornerOcclusion::fromKey));
     }
 
-    private static boolean holdsStoredLevelOnly(JsonObject json) {
+    private static boolean isHoldingStoredLevelOnly(JsonObject json) {
         return !json.has(LOD_QUALITY_KEY) && json.has(LOWEST_STORED_LEVEL_KEY);
     }
 
-    private static boolean holdsFormerMinimal(JsonObject json) {
+    private static boolean isHoldingFormerMinimal(JsonObject json) {
         JsonElement value = json.get(LOD_QUALITY_KEY);
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
                 && FORMER_MINIMAL_KEY.equals(value.getAsString());
     }
 
     private static GrassAndFlowers grassAndFlowers(JsonObject json, GrassAndFlowers fallback) {
-        if (holdsFormerGrassToggle(json)) {
+        if (isHoldingFormerGrassToggle(json)) {
             return GrassAndFlowers.of(json.get(LOD_GRASS_AND_FLOWERS_KEY).getAsBoolean());
         }
 
         return keyed(json, LOD_GRASS_AND_FLOWERS_KEY, fallback, GrassAndFlowers::fromKey);
     }
 
-    private static boolean holdsFormerGrassToggle(JsonObject json) {
+    private static boolean isHoldingFormerGrassToggle(JsonObject json) {
         JsonElement value = json.get(LOD_GRASS_AND_FLOWERS_KEY);
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
     }
 
-    private static boolean holdsCustomLod(JsonObject json) {
+    private static boolean isHoldingCustomLod(JsonObject json) {
         return json.has(LOD_NEAREST_VOXEL_KEY) || json.has(LOD_SEE_THROUGH_LEAVES_KEY)
                 || json.has(LOD_GRASS_AND_FLOWERS_KEY) || json.has(LOD_TEXTURES_KEY)
                 || json.has(LOD_CORNER_OCCLUSION_KEY);
@@ -341,13 +341,13 @@ public final class SettingsFile {
         return whenFalse.equals(key) ? Optional.of(false) : Optional.empty();
     }
 
-    private static boolean bool(JsonObject json, String key, boolean fallback) {
+    private static boolean isTrueAt(JsonObject json, String key, boolean isTrueByDefault) {
         JsonElement value = json.get(key);
         if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
             return value.getAsBoolean();
         }
 
-        return fellBack(key, value, fallback);
+        return fellBack(key, value, isTrueByDefault);
     }
 
     private static int bounded(JsonObject json, String key, int fallback, int min, int max) {

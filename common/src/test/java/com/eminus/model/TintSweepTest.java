@@ -23,8 +23,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class TintSweepTest {
-    private static final int BIOMES = 3;
-    private static final int SETS = 10;
+    private static final int BIOME_COUNT = 3;
+    private static final int SET_COUNT = 10;
     private static final int BIOME_STEP = 100;
     private static final int SPRUCE = 0xFF61_9961;
     private static final int WHITE = 0xFFFF_FFFF;
@@ -37,7 +37,7 @@ class TintSweepTest {
     @BeforeAll
     static void bootstrapVanilla() {
         VanillaBootstrap.ensure();
-        blocks = BuiltInRegistries.BLOCK.stream().limit(SETS * (SETS + 1) / 2).toList();
+        blocks = BuiltInRegistries.BLOCK.stream().limit(SET_COUNT * (SET_COUNT + 1) / 2).toList();
     }
 
     @Test
@@ -46,7 +46,7 @@ class TintSweepTest {
         List<TintSource> sources = new ArrayList<>();
         int next = 0;
 
-        for (int set = 0; set < SETS; set++) {
+        for (int set = 0; set < SET_COUNT; set++) {
             TintSource source = varying(set);
             sources.add(source);
             for (Block user : blocks.subList(next, next + set + 1)) {
@@ -59,9 +59,9 @@ class TintSweepTest {
         BiomeColors colors = colors();
         TintSweep.sweep(states(blocks), tints(byBlock), TintSweepTest::noFluidTints, OWN_SHAPE, colors);
 
-        assertEquals(SETS, colors.rowCount());
-        assertEquals(Tint.row(0), colors.resolve(sources.get(SETS - 1), blocks.getLast().defaultBlockState()));
-        assertEquals(Tint.row(SETS - 1), colors.resolve(sources.getFirst(), blocks.getFirst().defaultBlockState()));
+        assertEquals(SET_COUNT, colors.getRowCount());
+        assertEquals(Tint.row(0), colors.resolve(sources.get(SET_COUNT - 1), blocks.getLast().defaultBlockState()));
+        assertEquals(Tint.row(SET_COUNT - 1), colors.resolve(sources.getFirst(), blocks.getFirst().defaultBlockState()));
     }
 
     @Test
@@ -74,7 +74,7 @@ class TintSweepTest {
         TintSweep.sweep(states(blocks.subList(0, 2)), tints(byBlock), TintSweepTest::noFluidTints, OWN_SHAPE,
                 colors);
 
-        assertEquals(1, colors.rowCount());
+        assertEquals(1, colors.getRowCount());
         assertEquals(Tint.row(0), colors.resolve(spruce, blocks.get(0).defaultBlockState()));
         assertEquals(SPRUCE & RGB_MASK, colors.constant(0));
         assertEquals(Tint.UNTINTED, colors.resolve(blank, blocks.get(1).defaultBlockState()));
@@ -92,7 +92,7 @@ class TintSweepTest {
         TintSweep.sweep(states(blocks.subList(0, 2)), tints(byBlock), TintSweepTest::noFluidTints, OWN_SHAPE,
                 colors);
 
-        assertEquals(1, colors.rowCount());
+        assertEquals(1, colors.getRowCount());
         assertEquals(Tint.row(0), colors.resolve(spruce, blocks.get(0).defaultBlockState()));
         assertEquals(Tint.UNTINTED, colors.resolve(throwing, blocks.get(1).defaultBlockState()));
     }
@@ -101,9 +101,9 @@ class TintSweepTest {
     void theSameStatesSweptInAnotherOrderGiveTheSameRows() {
         Map<Block, TintSource> byBlock = new HashMap<>();
         List<TintSource> sources = new ArrayList<>();
-        List<Block> users = blocks.subList(0, SETS);
+        List<Block> users = blocks.subList(0, SET_COUNT);
 
-        for (int set = 0; set < SETS; set++) {
+        for (int set = 0; set < SET_COUNT; set++) {
             TintSource source = varying(set);
             sources.add(source);
             byBlock.put(users.get(set), source);
@@ -114,7 +114,7 @@ class TintSweepTest {
         TintSweep.sweep(states(users), tints(byBlock), TintSweepTest::noFluidTints, OWN_SHAPE, forward);
         TintSweep.sweep(states(users.reversed()), tints(byBlock), TintSweepTest::noFluidTints, OWN_SHAPE, backward);
 
-        for (int set = 0; set < SETS; set++) {
+        for (int set = 0; set < SET_COUNT; set++) {
             BlockState state = users.get(set).defaultBlockState();
             assertEquals(forward.resolve(sources.get(set), state), backward.resolve(sources.get(set), state));
         }
@@ -122,7 +122,7 @@ class TintSweepTest {
 
     private static BiomeColors colors() {
         List<TintBiome> biomes = new ArrayList<>();
-        for (int biome = 0; biome < BIOMES; biome++) {
+        for (int biome = 0; biome < BIOME_COUNT; biome++) {
             biomes.add(new FakeBiome(biome));
         }
 
@@ -132,7 +132,7 @@ class TintSweepTest {
     private static BlockTints tints(Map<Block, TintSource> byBlock) {
         return new BlockTints() {
             @Override
-            public List<TintSource> sources(BlockState state) {
+            public List<TintSource> getSources(BlockState state) {
                 TintSource source = byBlock.get(state.getBlock());
                 return source == null ? List.of() : List.of(source);
             }

@@ -8,8 +8,8 @@ import org.joml.Matrix4fc;
 import org.joml.Vector4fc;
 
 public final class Std140 {
-    private static final int SCALAR = 4;
-    private static final int VECTOR = 16;
+    private static final int SCALAR_BYTES = 4;
+    private static final int VECTOR_BYTES = 16;
     private static final int VEC3_BYTES = 12;
     private static final int MAT4_BYTES = 64;
     private static final int MAX_MEMBERS = Long.SIZE;
@@ -21,29 +21,29 @@ public final class Std140 {
         return new Block(name);
     }
 
-    private static int aligned(int offset, int alignment) {
-        return (offset + alignment - 1) & -alignment;
+    private static int aligned(int offsetBytes, int alignmentBytes) {
+        return (offsetBytes + alignmentBytes - 1) & -alignmentBytes;
     }
 
     public enum Type {
-        FLOAT("float", SCALAR, SCALAR),
-        INT("int", SCALAR, SCALAR),
-        IVEC3("ivec3", VECTOR, VEC3_BYTES),
-        VEC3("vec3", VECTOR, VEC3_BYTES),
-        VEC4("vec4", VECTOR, VECTOR),
-        MAT4("mat4", VECTOR, MAT4_BYTES);
+        FLOAT("float", SCALAR_BYTES, SCALAR_BYTES),
+        INT("int", SCALAR_BYTES, SCALAR_BYTES),
+        IVEC3("ivec3", VECTOR_BYTES, VEC3_BYTES),
+        VEC3("vec3", VECTOR_BYTES, VEC3_BYTES),
+        VEC4("vec4", VECTOR_BYTES, VECTOR_BYTES),
+        MAT4("mat4", VECTOR_BYTES, MAT4_BYTES);
 
         private final String glsl;
-        private final int alignment;
+        private final int alignmentBytes;
         private final int bytes;
 
-        Type(String glsl, int alignment, int bytes) {
+        Type(String glsl, int alignmentBytes, int bytes) {
             this.glsl = glsl;
-            this.alignment = alignment;
+            this.alignmentBytes = alignmentBytes;
             this.bytes = bytes;
         }
 
-        public String glsl() {
+        public String getGlsl() {
             return glsl;
         }
     }
@@ -53,41 +53,41 @@ public final class Std140 {
         private final int index;
         private final String name;
         private final Type type;
-        private final int offset;
+        private final int offsetBytes;
 
-        private Member(Block block, int index, String name, Type type, int offset) {
+        private Member(Block block, int index, String name, Type type, int offsetBytes) {
             this.block = block;
             this.index = index;
             this.name = name;
             this.type = type;
-            this.offset = offset;
+            this.offsetBytes = offsetBytes;
         }
 
-        public String name() {
+        public String getName() {
             return name;
         }
 
-        public Type type() {
+        public Type getType() {
             return type;
         }
 
-        public int offset() {
-            return offset;
+        public int getOffsetBytes() {
+            return offsetBytes;
         }
     }
 
     public static final class Block {
         private final String name;
         private final List<Member> members = new ArrayList<>();
-        private int size;
-        private boolean sealed;
+        private int sizeBytes;
+        private boolean isSealed;
 
         private Block(String name) {
             this.name = name;
         }
 
         public Member add(Type type, String memberName) {
-            if (sealed) {
+            if (isSealed) {
                 throw new IllegalStateException("Uniform block " + name + " was sized before " + memberName
                         + " was added");
             }
@@ -96,24 +96,24 @@ public final class Std140 {
                         + " members");
             }
 
-            int offset = aligned(size, type.alignment);
+            int offset = aligned(sizeBytes, type.alignmentBytes);
             Member member = new Member(this, members.size(), memberName, type, offset);
             members.add(member);
-            size = offset + type.bytes;
+            sizeBytes = offset + type.bytes;
             return member;
         }
 
-        public String name() {
+        public String getName() {
             return name;
         }
 
-        public List<Member> members() {
+        public List<Member> getMembers() {
             return List.copyOf(members);
         }
 
-        public int size() {
-            sealed = true;
-            return size;
+        public int sealSizeBytes() {
+            isSealed = true;
+            return sizeBytes;
         }
 
         public Writer into(ByteBuffer buffer) {
@@ -149,13 +149,13 @@ public final class Std140 {
 
         public Writer putIVec3(Member member, int x, int y, int z) {
             int at = at(member, Type.IVEC3);
-            buffer.putInt(at, x).putInt(at + SCALAR, y).putInt(at + 2 * SCALAR, z);
+            buffer.putInt(at, x).putInt(at + SCALAR_BYTES, y).putInt(at + 2 * SCALAR_BYTES, z);
             return this;
         }
 
         public Writer putVec3(Member member, float x, float y, float z) {
             int at = at(member, Type.VEC3);
-            buffer.putFloat(at, x).putFloat(at + SCALAR, y).putFloat(at + 2 * SCALAR, z);
+            buffer.putFloat(at, x).putFloat(at + SCALAR_BYTES, y).putFloat(at + 2 * SCALAR_BYTES, z);
             return this;
         }
 
@@ -174,7 +174,7 @@ public final class Std140 {
                 throw new IllegalStateException("Uniform block " + block.name + " was handed over with a member"
                         + " left unwritten");
             }
-            return buffer.limit(start + block.size()).position(start);
+            return buffer.limit(start + block.sealSizeBytes()).position(start);
         }
 
         private int at(Member member, Type type) {
@@ -183,7 +183,7 @@ public final class Std140 {
                         + block.name);
             }
             written |= 1L << member.index;
-            return start + member.offset;
+            return start + member.offsetBytes;
         }
     }
 }

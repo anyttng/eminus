@@ -14,29 +14,29 @@ public enum LodChoice {
     private static final int FORMER_MEDIUM_LEVEL = 1;
 
     private final String key;
-    private final boolean preset;
+    private final boolean isPreset;
     private final LeafMode leaves;
     private final GrassAndFlowers grassAndFlowers;
-    private final boolean fullTextures;
+    private final boolean hasFullTextures;
     private final CornerOcclusion cornerOcclusion;
 
-    LodChoice(String key, boolean preset, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean fullTextures,
+    LodChoice(String key, boolean isPreset, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean hasFullTextures,
             CornerOcclusion cornerOcclusion) {
         this.key = key;
-        this.preset = preset;
+        this.isPreset = isPreset;
         this.leaves = leaves;
         this.grassAndFlowers = grassAndFlowers;
-        this.fullTextures = fullTextures;
+        this.hasFullTextures = hasFullTextures;
         this.cornerOcclusion = cornerOcclusion;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 
     public Optional<LodQuality> presetQuality() {
-        return preset
-                ? Optional.of(new LodQuality(PRESET_STORED_LEVEL, leaves, grassAndFlowers, fullTextures,
+        return isPreset
+                ? Optional.of(new LodQuality(PRESET_STORED_LEVEL, leaves, grassAndFlowers, hasFullTextures,
                         cornerOcclusion))
                 : Optional.empty();
     }

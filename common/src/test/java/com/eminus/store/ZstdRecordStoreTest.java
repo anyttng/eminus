@@ -35,7 +35,7 @@ class ZstdRecordStoreTest {
     private static final long COLUMN = ColumnCoverage.pack(3, -7);
     private static final long SEED = 257L;
     private static final int VOXELS_SET = 400;
-    private static final int STATES = 300;
+    private static final int STATE_COUNT = 300;
     private static final String REPLACE_DATA = "UPDATE cells SET data = ? WHERE key = ?";
     private static final String READ_DATA = "SELECT data FROM cells WHERE key = ?";
 
@@ -62,22 +62,22 @@ class ZstdRecordStoreTest {
         Map<Long, Integer> columns = new HashMap<>();
         try (SqliteCellStore store = open()) {
             for (Cell cell : cells) {
-                Cell read = store.read(cell.key());
+                Cell read = store.read(cell.getKey());
 
                 assertNotNull(read);
                 assertArrayEquals(cell.copyPalette(), read.copyPalette());
-                assertArrayEquals(cell.indices(), read.indices());
+                assertArrayEquals(cell.getIndices(), read.getIndices());
             }
 
             store.readDictionary(BLOCKS, blocks::put);
-            store.readColumns((chunk, lowestLevel, current) -> columns.put(chunk, lowestLevel));
+            store.readColumns((chunk, lowestLevel, isCurrent) -> columns.put(chunk, lowestLevel));
         }
 
         assertEquals(Map.of(0, AIR), blocks);
         assertEquals(Map.of(COLUMN, LOWEST_LEVEL), columns);
         assertEquals(StoreFormat.VERSION, readUserVersion());
         for (Cell cell : cells) {
-            assertEquals(StoreFormat.ZSTD_RECORD_VERSION, storedRecord(cell.key())[0]);
+            assertEquals(StoreFormat.ZSTD_RECORD_VERSION, storedRecord(cell.getKey())[0]);
         }
     }
 
@@ -86,7 +86,7 @@ class ZstdRecordStoreTest {
                 PreparedStatement replace = connection.prepareStatement(REPLACE_DATA)) {
             for (Cell cell : cells) {
                 replace.setBytes(1, LegacyRecords.zstd(cell));
-                replace.setLong(2, cell.key());
+                replace.setLong(2, cell.getKey());
 
                 assertEquals(1, replace.executeUpdate());
             }
@@ -115,9 +115,9 @@ class ZstdRecordStoreTest {
     private static Cell scatteredCell(long key, Random random) {
         Cell cell = Cell.blank(key);
         for (int voxel = 0; voxel < VOXELS_SET; voxel++) {
-            cell.set(random.nextInt(DetailLevel.VOXELS_PER_SIDE), random.nextInt(DetailLevel.VOXELS_PER_SIDE),
+            cell.trySet(random.nextInt(DetailLevel.VOXELS_PER_SIDE), random.nextInt(DetailLevel.VOXELS_PER_SIDE),
                     random.nextInt(DetailLevel.VOXELS_PER_SIDE),
-                    VoxelEntry.pack(random.nextInt(STATES) + 1, 4, VoxelEntry.light(0, 0)));
+                    VoxelEntry.pack(random.nextInt(STATE_COUNT) + 1, 4, VoxelEntry.light(0, 0)));
         }
 
         return cell;

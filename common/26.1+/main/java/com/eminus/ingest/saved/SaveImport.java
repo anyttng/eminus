@@ -29,7 +29,7 @@ public final class SaveImport {
     public static final int READS_IN_FLIGHT = 8;
 
     private static final String JUDGED = "an accepted column has its own chunk";
-    private static final int BORDER_CHUNKS = SavedColumn.NEIGHBOR_REACH;
+    private static final int BORDER_CHUNKS = SavedColumn.NEIGHBOR_REACH_SECTIONS;
     private static final int SIDE_CHUNKS = ImportTiles.TILE_CHUNKS + 2 * BORDER_CHUNKS;
     private static final int READ_CHUNKS = SIDE_CHUNKS * SIDE_CHUNKS;
     private static final long[] NO_TILES = new long[0];
@@ -65,17 +65,17 @@ public final class SaveImport {
     private final Long2ObjectLinkedOpenHashMap<Waiting> waiting = new Long2ObjectLinkedOpenHashMap<>();
     private final LongSet refused = new LongOpenHashSet();
     private final Long2ObjectOpenHashMap<BitSet> heldBack = new Long2ObjectOpenHashMap<>();
-    private boolean viewMoved;
+    private boolean hasViewMoved;
     private long dirtySinceNanos;
-    private boolean dirtyOverdue;
+    private boolean isDirtyOverdue;
     private long[] pending = NO_TILES;
     private int next;
-    private int tiles;
+    private int tileCount;
     private @Nullable TileRun current;
-    private boolean running = true;
-    private boolean planned;
-    private boolean planning;
-    private boolean scanning;
+    private boolean isRunning = true;
+    private boolean isPlanned;
+    private boolean isPlanning;
+    private boolean isScanning;
     private int centerChunkX;
     private int centerChunkZ;
     private int viewChunks;
@@ -94,48 +94,49 @@ public final class SaveImport {
     private record Waiting(SavedChunk chunk, long sinceNanos) {
     }
 
-    public record Tally(int tiles, int imported, int notSaved, int notFull, int unlit, int noNeighbors, int upgraded,
-            int failed, int reads, int parsed, int coverageChecks, int fromSnapshot) {
+    public record Tally(int tileCount, int importedCount, int notSavedCount, int notFullCount, int unlitCount,
+            int noNeighborsCount, int upgradedCount, int failedCount, int readCount, int parsedCount,
+            int coverageCheckCount, int fromSnapshotCount) {
     }
 
     public synchronized Tally tally() {
-        return new Tally(tiles, imported.get(), notSaved.get(), notFull.get(), unlit.get(), noNeighbors.get(),
+        return new Tally(tileCount, imported.get(), notSaved.get(), notFull.get(), unlit.get(), noNeighbors.get(),
                 upgraded.get(), failed.get(), reads.get(), parsed.get(), coverageChecks.get(), fromSnapshot.get());
     }
 
     public synchronized void tick(int playerChunkX, int playerChunkZ, int radiusChunks, int clientViewChunks) {
-        boolean moved = playerChunkX != centerChunkX || playerChunkZ != centerChunkZ
+        boolean hasMoved = playerChunkX != centerChunkX || playerChunkZ != centerChunkZ
                 || clientViewChunks != viewChunks;
         centerChunkX = playerChunkX;
         centerChunkZ = playerChunkZ;
         viewChunks = clientViewChunks;
         long region = ImportTiles.regionOfChunk(playerChunkX, playerChunkZ);
-        if (!running) {
+        if (!isRunning) {
             return;
         }
 
-        viewMoved |= moved && !heldBack.isEmpty();
+        hasViewMoved |= hasMoved && !heldBack.isEmpty();
         expireWaiting();
-        if (planned && region == plannedRegion && radiusChunks == plannedRadiusChunks) {
+        if (isPlanned && region == plannedRegion && radiusChunks == plannedRadiusChunks) {
             replay(radiusChunks);
             return;
         }
 
-        viewMoved = false;
-        planned = true;
-        planning = true;
+        hasViewMoved = false;
+        isPlanned = true;
+        isPlanning = true;
         plannedRegion = region;
         plannedRadiusChunks = radiusChunks;
         service.enqueue(pyramid -> plan(playerChunkX, playerChunkZ, radiusChunks));
     }
 
     public void saved(SavedChunk chunk) {
-        int chunkX = chunk.chunkX();
-        int chunkZ = chunk.chunkZ();
-        boolean importable = chunk.full() && chunk.lit() && !coverage.covers(chunkX, chunkZ);
+        int chunkX = chunk.getChunkX();
+        int chunkZ = chunk.getChunkZ();
+        boolean isImportable = chunk.isFull() && chunk.isLit() && !coverage.isCovering(chunkX, chunkZ);
         List<SavedColumn> ready = new ArrayList<>();
         synchronized (this) {
-            if (!running) {
+            if (!isRunning) {
                 return;
             }
 
@@ -147,7 +148,7 @@ public final class SaveImport {
                 }
             }
 
-            if (importable && !inView(chunkX, chunkZ)) {
+            if (isImportable && !isInView(chunkX, chunkZ)) {
                 waiting.putAndMoveToLast(ChunkPos.pack(chunkX, chunkZ), new Waiting(chunk, System.nanoTime()));
                 if (waiting.size() > WAITING_KEPT) {
                     markDirty(waiting.removeFirst().chunk());
@@ -176,7 +177,7 @@ public final class SaveImport {
 
     private void importSnapshotColumn(SavedColumn column, SectionPyramid pyramid) {
         try {
-            if (ingest.ingestColumn(column, pyramid)) {
+            if (ingest.tryIngestColumn(column, pyramid)) {
                 imported.incrementAndGet();
                 fromSnapshot.incrementAndGet();
             }
@@ -185,7 +186,7 @@ public final class SaveImport {
         }
     }
 
-    private boolean inView(int chunkX, int chunkZ) {
+    private boolean isInView(int chunkX, int chunkZ) {
         return ChunkTrackingView.isInViewDistance(centerChunkX, centerChunkZ, viewChunks, chunkX, chunkZ);
     }
 
@@ -196,11 +197,11 @@ public final class SaveImport {
         }
 
         SavedChunk center = held.chunk();
-        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
+        SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
         for (int dz = -BORDER_CHUNKS; dz <= BORDER_CHUNKS; dz++) {
             for (int dx = -BORDER_CHUNKS; dx <= BORDER_CHUNKS; dx++) {
                 SavedChunk neighbor = dx == 0 && dz == 0 ? center
-                        : neighbors.get(ChunkPos.pack(center.chunkX() + dx, center.chunkZ() + dz));
+                        : neighbors.get(ChunkPos.pack(center.getChunkX() + dx, center.getChunkZ() + dz));
                 if (neighbor == null) {
                     return null;
                 }
@@ -214,7 +215,7 @@ public final class SaveImport {
     }
 
     private void markDirty(SavedChunk chunk) {
-        markDirty(chunk.chunkX(), chunk.chunkZ());
+        markDirty(chunk.getChunkX(), chunk.getChunkZ());
     }
 
     private void markDirty(int chunkX, int chunkZ) {
@@ -231,24 +232,24 @@ public final class SaveImport {
         long now = System.nanoTime();
         while (!waiting.isEmpty() && now - waiting.get(waiting.firstLongKey()).sinceNanos() >= WAITING_NANOS) {
             markDirty(waiting.removeFirst().chunk());
-            dirtyOverdue = true;
+            isDirtyOverdue = true;
         }
     }
 
     private void replay(int radiusChunks) {
-        boolean idle = !planning && !scanning && current == null && next >= pending.length;
-        if (!idle) {
+        boolean isIdle = !isPlanning && !isScanning && current == null && next >= pending.length;
+        if (!isIdle) {
             return;
         }
 
-        boolean due = dirtyOverdue || System.nanoTime() - dirtySinceNanos >= DIRTY_DELAY_NANOS;
-        if (!dirty.isEmpty() && due) {
-            dirtyOverdue = false;
+        boolean isDue = isDirtyOverdue || System.nanoTime() - dirtySinceNanos >= DIRTY_DELAY_NANOS;
+        if (!dirty.isEmpty() && isDue) {
+            isDirtyOverdue = false;
             forgetDirty();
             pending = ImportTiles.nearestFirst(dirty, centerChunkX, centerChunkZ, radiusChunks);
             dirty.clear();
-        } else if (viewMoved) {
-            viewMoved = false;
+        } else if (hasViewMoved) {
+            hasViewMoved = false;
             pending = ImportTiles.nearestFirst(heldBack.keySet(), centerChunkX, centerChunkZ, radiusChunks);        } else {
             return;
         }
@@ -265,20 +266,20 @@ public final class SaveImport {
     }
 
     public synchronized void stop() {
-        running = false;
+        isRunning = false;
     }
 
-    private synchronized boolean stopped() {
-        return !running;
+    private synchronized boolean isStopped() {
+        return !isRunning;
     }
 
     private void plan(int playerChunkX, int playerChunkZ, int radiusChunks) {
         LongSet listed;
         try {
-            listed = source.regions();
+            listed = source.listRegions();
         } catch (RuntimeException failure) {
             synchronized (this) {
-                planning = false;
+                isPlanning = false;
             }
 
             throw failure;
@@ -296,7 +297,7 @@ public final class SaveImport {
         synchronized (this) {
             pending = planned;
             next = 0;
-            planning = false;
+            isPlanning = false;
         }
 
         advance();
@@ -311,11 +312,11 @@ public final class SaveImport {
 
     private @Nullable TileRun scan() {
         synchronized (this) {
-            if (!running || scanning || current != null) {
+            if (!isRunning || isScanning || current != null) {
                 return null;
             }
 
-            scanning = true;
+            isScanning = true;
         }
 
         try {
@@ -332,7 +333,7 @@ public final class SaveImport {
             }
         } catch (RuntimeException failure) {
             synchronized (this) {
-                scanning = false;
+                isScanning = false;
             }
 
             throw failure;
@@ -340,7 +341,7 @@ public final class SaveImport {
     }
 
     private synchronized @Nullable Candidate nextCandidate() {
-        while (running && next < pending.length) {
+        while (isRunning && next < pending.length) {
             long tile = pending[next++];
             BitSet held = heldBack.get(tile);
             if (!settled.contains(tile) && (held != null || !finished.contains(tile))) {
@@ -348,13 +349,13 @@ public final class SaveImport {
             }
         }
 
-        scanning = false;
+        isScanning = false;
         return null;
     }
 
     private synchronized @Nullable TileRun start(long tile, BitSet wanted) {
-        scanning = false;
-        if (!running) {
+        isScanning = false;
+        if (!isRunning) {
             return null;
         }
 
@@ -379,15 +380,15 @@ public final class SaveImport {
 
                 int chunkX = minChunkX + dx;
                 int chunkZ = minChunkZ + dz;
-                boolean inView = ChunkTrackingView.isInViewDistance(candidate.centerChunkX(),
+                boolean isInView = ChunkTrackingView.isInViewDistance(candidate.centerChunkX(),
                         candidate.centerChunkZ(), candidate.viewChunks(), chunkX, chunkZ);
-                if (inView) {
+                if (isInView) {
                     held.set(column);
                     continue;
                 }
 
                 checked++;
-                if (!coverage.covers(chunkX, chunkZ)) {
+                if (!coverage.isCovering(chunkX, chunkZ)) {
                     wanted.set(column);
                 }
             }
@@ -430,7 +431,7 @@ public final class SaveImport {
         private final BitSet asked = new BitSet(READ_CHUNKS);
 
         private int[] batch = NO_READS;
-        private boolean neighborsAsked;
+        private boolean areNeighborsAsked;
         private int nextRead;
         private int inFlight;
         private int readsDone;
@@ -474,15 +475,15 @@ public final class SaveImport {
         @SuppressWarnings("FutureReturnValueIgnored")
         private void pump() {
             List<Integer> reads = new ArrayList<>(READS_IN_FLIGHT);
-            boolean allRead = false;
+            boolean isAllRead = false;
             synchronized (SaveImport.this) {
-                while (running && inFlight < READS_IN_FLIGHT && nextRead < batch.length) {
+                while (isRunning && inFlight < READS_IN_FLIGHT && nextRead < batch.length) {
                     int index = batch[nextRead++];
                     if (regions.contains(ImportTiles.regionOfChunk(chunkX(index), chunkZ(index)))) {
                         inFlight++;
                         reads.add(index);
                     } else {
-                        allRead = ++readsDone == batch.length;
+                        isAllRead = ++readsDone == batch.length;
                     }
                 }
             }
@@ -493,20 +494,20 @@ public final class SaveImport {
                         .whenComplete((tag, failure) -> read(index, tag == null ? null : tag.orElse(null)));
             }
 
-            if (allRead) {
+            if (isAllRead) {
                 onWorker(this::parse);
             }
         }
 
         private void read(int index, @Nullable CompoundTag tag) {
-            boolean allRead;
+            boolean isAllRead;
             synchronized (SaveImport.this) {
                 tags[index] = tag;
                 inFlight--;
-                allRead = ++readsDone == batch.length;
+                isAllRead = ++readsDone == batch.length;
             }
 
-            if (allRead) {
+            if (isAllRead) {
                 onWorker(this::parse);
             } else {
                 pump();
@@ -514,13 +515,13 @@ public final class SaveImport {
         }
 
         private void onWorker(Runnable step) {
-            if (!stopped()) {
+            if (!isStopped()) {
                 service.enqueue(pyramid -> step.run());
             }
         }
 
         private void parse() {
-            if (stopped()) {
+            if (isStopped()) {
                 return;
             }
 
@@ -558,16 +559,16 @@ public final class SaveImport {
         }
 
         private void parsed() {
-            if (stopped()) {
+            if (isStopped()) {
                 return;
             }
 
-            if (neighborsAsked) {
+            if (areNeighborsAsked) {
                 ingest();
                 return;
             }
 
-            neighborsAsked = true;
+            areNeighborsAsked = true;
             ask(missingNeighbors());
         }
 
@@ -578,7 +579,7 @@ public final class SaveImport {
                     int x = column % ImportTiles.TILE_CHUNKS + BORDER_CHUNKS;
                     int z = column / ImportTiles.TILE_CHUNKS + BORDER_CHUNKS;
                     SavedChunk center = chunks[index(x, z)];
-                    if (center == null || !center.full() || !center.lit()) {
+                    if (center == null || !center.isFull() || !center.isLit()) {
                         continue;
                     }
 
@@ -614,7 +615,7 @@ public final class SaveImport {
         }
 
         private void ingest() {
-            if (stopped()) {
+            if (isStopped()) {
                 return;
             }
 
@@ -640,7 +641,7 @@ public final class SaveImport {
 
         private void importColumn(SavedColumn column, SectionPyramid pyramid, AtomicInteger remaining) {
             try {
-                if (ingest.ingestColumn(column, pyramid)) {
+                if (ingest.tryIngestColumn(column, pyramid)) {
                     imported.incrementAndGet();
                 }
             } catch (RuntimeException failure) {
@@ -653,7 +654,7 @@ public final class SaveImport {
         }
 
         private @Nullable SavedColumn accept(int x, int z) {
-            SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE * SavedColumn.NEIGHBOR_SIDE];
+            SavedChunk[] around = new SavedChunk[SavedColumn.NEIGHBOR_SIDE_SECTIONS * SavedColumn.NEIGHBOR_SIDE_SECTIONS];
             for (int dz = -BORDER_CHUNKS; dz <= BORDER_CHUNKS; dz++) {
                 for (int dx = -BORDER_CHUNKS; dx <= BORDER_CHUNKS; dx++) {
                     around[SavedColumn.neighborIndex(dx, dz)] = chunks[(z + dz) * SIDE_CHUNKS + x + dx];
@@ -677,7 +678,7 @@ public final class SaveImport {
                 case UNLIT -> unlit.incrementAndGet();
                 case NO_NEIGHBORS -> noNeighbors.incrementAndGet();
                 case ACCEPTED -> {
-                    if (Objects.requireNonNull(center, JUDGED).upgraded()) {
+                    if (Objects.requireNonNull(center, JUDGED).isUpgraded()) {
                         upgraded.incrementAndGet();
                     }
 
@@ -691,7 +692,7 @@ public final class SaveImport {
         private void finish() {
             synchronized (SaveImport.this) {
                 finished.add(tile);
-                tiles++;
+                tileCount++;
                 current = null;
             }
 

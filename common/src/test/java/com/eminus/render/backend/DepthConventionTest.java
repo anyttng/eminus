@@ -15,10 +15,8 @@ import org.joml.Vector4f;
 import org.junit.jupiter.api.Test;
 
 class DepthConventionTest {
-    private static final boolean ZERO_TO_ONE = true;
-    private static final boolean MINUS_ONE_TO_ONE = false;
-    private static final boolean REVERSED = true;
-    private static final boolean FORWARD = false;
+    private static final boolean IS_ZERO_TO_ONE = true;
+    private static final boolean IS_REVERSED = true;
     private static final Location PIPELINE = new Location("eminus", "test");
     private static final float FOV = (float) Math.toRadians(70.0);
     private static final float ASPECT = 16.0F / 9.0F;
@@ -30,7 +28,7 @@ class DepthConventionTest {
 
     @Test
     void reversedDepthKeepsTheNearerFragmentOnTheGreaterValue() {
-        DepthConvention depth = DepthConvention.of(ZERO_TO_ONE, REVERSED);
+        DepthConvention depth = DepthConvention.of(IS_ZERO_TO_ONE, IS_REVERSED);
 
         assertEquals(DepthCompare.GREATER_OR_EQUAL, depth.compare());
         assertEquals(DepthCompare.LESS_OR_EQUAL, depth.fartherWins());
@@ -40,7 +38,7 @@ class DepthConventionTest {
 
     @Test
     void forwardDepthKeepsTheNearerFragmentOnTheLesserValue() {
-        DepthConvention depth = DepthConvention.of(MINUS_ONE_TO_ONE, FORWARD);
+        DepthConvention depth = DepthConvention.of(!IS_ZERO_TO_ONE, !IS_REVERSED);
 
         assertEquals(DepthCompare.LESS_OR_EQUAL, depth.compare());
         assertEquals(DepthCompare.GREATER_OR_EQUAL, depth.fartherWins());
@@ -53,9 +51,9 @@ class DepthConventionTest {
         assertEquals(List.of(new PipelineSpec.Define("FARTHEST", 0.0F), new PipelineSpec.Define("NEAREST", 1.0F),
                         new PipelineSpec.Define("DEPTH_ZERO_TO_ONE", null),
                         new PipelineSpec.Define("DEPTH_REVERSED", null)),
-                defines(DepthConvention.of(ZERO_TO_ONE, REVERSED)));
+                defines(DepthConvention.of(IS_ZERO_TO_ONE, IS_REVERSED)));
         assertEquals(List.of(new PipelineSpec.Define("FARTHEST", 1.0F), new PipelineSpec.Define("NEAREST", 0.0F)),
-                defines(DepthConvention.of(MINUS_ONE_TO_ONE, FORWARD)));
+                defines(DepthConvention.of(!IS_ZERO_TO_ONE, !IS_REVERSED)));
     }
 
     @Test
@@ -65,20 +63,20 @@ class DepthConventionTest {
         Matrix4f reversedMinusOneToOne = new Matrix4f().m22(-1.0F).mul(forward);
         Matrix4f forwardZeroToOne = new Matrix4f().m22(HALF).m32(HALF).mul(forward);
 
-        assertSameClip(forward, DepthConvention.of(ZERO_TO_ONE, REVERSED).forward(reversedZeroToOne, new Matrix4f()));
+        assertSameClip(forward, DepthConvention.of(IS_ZERO_TO_ONE, IS_REVERSED).forward(reversedZeroToOne, new Matrix4f()));
         assertSameClip(forward,
-                DepthConvention.of(MINUS_ONE_TO_ONE, REVERSED).forward(reversedMinusOneToOne, new Matrix4f()));
-        assertSameClip(forward, DepthConvention.of(ZERO_TO_ONE, FORWARD).forward(forwardZeroToOne, new Matrix4f()));
-        assertSameClip(forward, DepthConvention.of(MINUS_ONE_TO_ONE, FORWARD).forward(forward, new Matrix4f()));
+                DepthConvention.of(!IS_ZERO_TO_ONE, IS_REVERSED).forward(reversedMinusOneToOne, new Matrix4f()));
+        assertSameClip(forward, DepthConvention.of(IS_ZERO_TO_ONE, !IS_REVERSED).forward(forwardZeroToOne, new Matrix4f()));
+        assertSameClip(forward, DepthConvention.of(!IS_ZERO_TO_ONE, !IS_REVERSED).forward(forward, new Matrix4f()));
     }
 
     private static void assertSameClip(Matrix4fc expected, Matrix4fc actual) {
-        for (float distance : DISTANCES) {
-            Vector4f point = new Vector4f(1.0F, 2.0F, -distance, 1.0F);
+        for (float distanceBlocks : DISTANCES) {
+            Vector4f point = new Vector4f(1.0F, 2.0F, -distanceBlocks, 1.0F);
             Vector4f wanted = expected.transform(point, new Vector4f());
             Vector4f got = actual.transform(point, new Vector4f());
-            assertEquals(wanted.z / wanted.w, got.z / got.w, TOLERANCE, "depth at " + distance);
-            assertEquals(wanted.w, got.w, TOLERANCE, "w at " + distance);
+            assertEquals(wanted.z / wanted.w, got.z / got.w, TOLERANCE, "depth at " + distanceBlocks);
+            assertEquals(wanted.w, got.w, TOLERANCE, "w at " + distanceBlocks);
         }
     }
 

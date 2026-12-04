@@ -19,7 +19,7 @@ class TreeCleanerTest {
     private static final long OLD = 1L;
     private static final long NEWER = 3L;
     private static final long WALK = 5L;
-    private static final int WHOLE_SET = OccupancyMask.OCTANTS;
+    private static final int WHOLE_SET = OccupancyMask.OCTANT_COUNT;
     private static final int HALF_SET = 4;
     private static final int FIVE_CHILDREN = 5;
     private static final int SETS_OF_FIVE = 13;
@@ -30,14 +30,14 @@ class TreeCleanerTest {
     private static final int ONE_FAR_CELL = 1;
     private static final int MANY_FAR_CELLS = 64;
     private static final float ONE_PIXEL_PER_BLOCK = 1.0F;
-    private static final double NEAR_ROOT_DISTANCE = NEAR_CELL * CELL - INSIDE;
-    private static final double NEAR_ROOT_REACH = NEAR_ROOT_DISTANCE / (1.5 * 1.5 * 1.5);
+    private static final double NEAR_ROOT_DISTANCE_BLOCKS = NEAR_CELL * CELL - INSIDE;
+    private static final double NEAR_ROOT_REACH_BLOCKS = NEAR_ROOT_DISTANCE_BLOCKS / (1.5 * 1.5 * 1.5);
     private static final double REACH_TOLERANCE = 0.001;
     private static final double LOW_HORIZON = 100.0;
-    private static final double BUILT_AHEAD_DISTANCE = FIRST_FAR_CELL * CELL - INSIDE;
+    private static final double BUILT_AHEAD_DISTANCE_BLOCKS = FIRST_FAR_CELL * CELL - INSIDE;
     private static final double BAND_MIDDLE = (1.0 + ChildDemand.PREFETCH_SHARE) / 2.0;
     private static final float BUILT_AHEAD_PIXELS_PER_BLOCK =
-            (float) (BAND_MIDDLE * FakeCameras.THRESHOLD_PIXELS * BUILT_AHEAD_DISTANCE / CELL);
+            (float) (BAND_MIDDLE * FakeCameras.THRESHOLD_PIXELS * BUILT_AHEAD_DISTANCE_BLOCKS / CELL);
 
     private final NodeTable nodes = new NodeTable(NodeTable.CAPACITY);
     private final TreeCleaner cleaner = new TreeCleaner();
@@ -48,7 +48,7 @@ class TreeCleanerTest {
     void nothingIsEvictedWithoutPressure() {
         children(root(0), WHOLE_SET, OLD);
 
-        assertTrue(cleaner.pick(nodes.all(), FakeCameras.everything(INSIDE, INSIDE, INSIDE, MANY_FAR_CELLS,
+        assertTrue(cleaner.pick(nodes.getAll(), FakeCameras.everything(INSIDE, INSIDE, INSIDE, MANY_FAR_CELLS,
                 ONE_PIXEL_PER_BLOCK), frame, horizon).isEmpty());
     }
 
@@ -66,7 +66,7 @@ class TreeCleanerTest {
 
         pick(FakeCameras.CLOSE_PIXELS_PER_BLOCK, WIDE_FAR_CELLS);
 
-        assertEquals(NEAR_ROOT_REACH, horizon.horizon(), REACH_TOLERANCE);
+        assertEquals(NEAR_ROOT_REACH_BLOCKS, horizon.getHorizon(), REACH_TOLERANCE);
     }
 
     @Test
@@ -76,8 +76,8 @@ class TreeCleanerTest {
 
         pick(FakeCameras.CLOSE_PIXELS_PER_BLOCK, WIDE_FAR_CELLS);
 
-        assertEquals(WHOLE_SET, cleaner.unwantedPicked());
-        assertEquals(LOW_HORIZON, horizon.horizon());
+        assertEquals(WHOLE_SET, cleaner.getUnwantedPickedCount());
+        assertEquals(LOW_HORIZON, horizon.getHorizon());
     }
 
     @Test
@@ -88,8 +88,8 @@ class TreeCleanerTest {
         List<TreeNode> picked = pick(BUILT_AHEAD_PIXELS_PER_BLOCK, MANY_FAR_CELLS);
 
         assertEquals(concat(unwanted, builtAhead), picked);
-        assertEquals(WHOLE_SET, cleaner.unwantedPicked());
-        assertEquals(TreeHorizon.key(BUILT_AHEAD_DISTANCE, DetailLevel.MAX), horizon.horizon(), REACH_TOLERANCE);
+        assertEquals(WHOLE_SET, cleaner.getUnwantedPickedCount());
+        assertEquals(TreeHorizon.key(BUILT_AHEAD_DISTANCE_BLOCKS, DetailLevel.MAX), horizon.getHorizon(), REACH_TOLERANCE);
     }
 
     @Test
@@ -125,7 +125,7 @@ class TreeCleanerTest {
     @Test
     void theRefinableSetsWaitWhileAnUnwantedOneIsLeft() {
         List<TreeNode> unwanted = new ArrayList<>();
-        for (int x = 0; x < TreeCleaner.PRESSURE_EVICTIONS / WHOLE_SET; x++) {
+        for (int x = 0; x < TreeCleaner.PRESSURE_EVICTION_COUNT / WHOLE_SET; x++) {
             unwanted.addAll(children(root(FIRST_FAR_CELL + x), WHOLE_SET, OLD));
         }
         children(root(0), WHOLE_SET, OLD);
@@ -134,7 +134,7 @@ class TreeCleanerTest {
 
         assertEquals(unwanted.size(), picked.size());
         assertTrue(picked.containsAll(unwanted));
-        assertEquals(picked.size(), cleaner.unwantedPicked());
+        assertEquals(picked.size(), cleaner.getUnwantedPickedCount());
     }
 
     @Test
@@ -145,7 +145,7 @@ class TreeCleanerTest {
         List<TreeNode> picked = pick(ONE_PIXEL_PER_BLOCK, MANY_FAR_CELLS);
 
         assertEquals(concat(unwanted, outOfView), picked);
-        assertEquals(WHOLE_SET, cleaner.unwantedPicked());
+        assertEquals(WHOLE_SET, cleaner.getUnwantedPickedCount());
     }
 
     @Test
@@ -156,7 +156,7 @@ class TreeCleanerTest {
         List<TreeNode> picked = pick(FakeCameras.CLOSE_PIXELS_PER_BLOCK, WIDE_FAR_CELLS);
 
         assertEquals(concat(farther, nearer), picked);
-        assertEquals(0, cleaner.unwantedPicked());
+        assertEquals(0, cleaner.getUnwantedPickedCount());
     }
 
     @Test
@@ -167,7 +167,7 @@ class TreeCleanerTest {
         List<TreeNode> picked = pick(FakeCameras.CLOSE_PIXELS_PER_BLOCK, ONE_FAR_CELL);
 
         assertEquals(concat(beyond, inside), picked);
-        assertEquals(WHOLE_SET, cleaner.unwantedPicked());
+        assertEquals(WHOLE_SET, cleaner.getUnwantedPickedCount());
     }
 
     @Test
@@ -185,8 +185,8 @@ class TreeCleanerTest {
         CameraFrame zoomed = FakeCameras.zoomed(FakeCameras.underPressure(FakeCameras.everything(INSIDE, INSIDE,
                 INSIDE, MANY_FAR_CELLS, ONE_PIXEL_PER_BLOCK)), FakeCameras.CLOSE_PIXELS_PER_BLOCK);
 
-        assertEquals(concat(zoomOnly, outOfView), cleaner.pick(nodes.all(), zoomed, frame, horizon));
-        assertEquals(WHOLE_SET, cleaner.unwantedPicked());
+        assertEquals(concat(zoomOnly, outOfView), cleaner.pick(nodes.getAll(), zoomed, frame, horizon));
+        assertEquals(WHOLE_SET, cleaner.getUnwantedPickedCount());
     }
 
     @Test
@@ -196,18 +196,18 @@ class TreeCleanerTest {
             subdivide(full, full.root(CellKey.pack(DetailLevel.MAX, x, 0, 0)));
         }
 
-        assertTrue(cleaner.pick(full.all(), FakeCameras.everything(INSIDE, INSIDE, INSIDE, MANY_FAR_CELLS,
+        assertTrue(cleaner.pick(full.getAll(), FakeCameras.everything(INSIDE, INSIDE, INSIDE, MANY_FAR_CELLS,
                 ONE_PIXEL_PER_BLOCK), frame, horizon).isEmpty());
     }
 
     private List<TreeNode> pick(float pixelsPerBlock, int farCells) {
-        return cleaner.pick(nodes.all(), FakeCameras.underPressure(
+        return cleaner.pick(nodes.getAll(), FakeCameras.underPressure(
                 FakeCameras.everything(INSIDE, INSIDE, INSIDE, farCells, pixelsPerBlock)), frame, horizon);
     }
 
     private TreeNode root(int cellX) {
         TreeNode root = nodes.root(CellKey.pack(DetailLevel.MAX, cellX, 0, 0));
-        root.meshed(TestMeshes.summary(root.key(), OccupancyMask.EMPTY));
+        root.meshed(TestMeshes.summary(root.getKey(), OccupancyMask.EMPTY));
         return root;
     }
 
@@ -215,7 +215,7 @@ class TreeCleanerTest {
         List<TreeNode> children = new ArrayList<>();
         for (int octant = 0; octant < count; octant++) {
             TreeNode child = nodes.child(parent, octant);
-            child.meshed(TestMeshes.summary(child.key(), OccupancyMask.EMPTY));
+            child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
             child.seen(seen);
             children.add(child);
         }
@@ -230,13 +230,13 @@ class TreeCleanerTest {
     }
 
     private static void subdivide(NodeTable table, TreeNode node) {
-        node.meshed(TestMeshes.summary(node.key(), OccupancyMask.EMPTY));
+        node.meshed(TestMeshes.summary(node.getKey(), OccupancyMask.EMPTY));
         node.seen(OLD);
-        if (CellKey.level(node.key()) == DetailLevel.MIN) {
+        if (CellKey.level(node.getKey()) == DetailLevel.MIN) {
             return;
         }
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             TreeNode child = table.child(node, octant);
             if (child == null) {
                 return;

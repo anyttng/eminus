@@ -33,8 +33,8 @@ class TreeBatchTest {
         batch.add(newer, NEWER_REQUEST);
 
         assertEquals(List.of(newer, other), batch.meshes());
-        assertEquals(NEWER_REQUEST, batch.request(FIRST));
-        assertEquals(OTHER_REQUEST, batch.request(SECOND));
+        assertEquals(NEWER_REQUEST, batch.getRequest(FIRST));
+        assertEquals(OTHER_REQUEST, batch.getRequest(SECOND));
     }
 
     @Test
@@ -44,8 +44,8 @@ class TreeBatchTest {
         batch.evict(FIRST);
 
         assertTrue(batch.meshes().isEmpty());
-        assertEquals(ONE_KEY, batch.evicted().size());
-        assertTrue(batch.evicted().contains(FIRST));
+        assertEquals(ONE_KEY, batch.getEvicted().size());
+        assertTrue(batch.getEvicted().contains(FIRST));
     }
 
     @Test
@@ -54,7 +54,7 @@ class TreeBatchTest {
         batch.evict(FIRST);
         batch.add(mesh, OLDER_REQUEST);
 
-        assertTrue(batch.evicted().isEmpty());
+        assertTrue(batch.getEvicted().isEmpty());
         assertEquals(List.of(mesh), batch.meshes());
     }
 }

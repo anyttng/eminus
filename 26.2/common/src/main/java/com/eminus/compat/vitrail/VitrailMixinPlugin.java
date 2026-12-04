@@ -20,7 +20,7 @@ public final class VitrailMixinPlugin extends ModPresenceGatePlugin {
         super(VITRAIL);
     }
 
-    public static boolean vitrailPresent() {
-        return VITRAIL.admitted();
+    public static boolean isVitrailPresent() {
+        return VITRAIL.isAdmitted();
     }
 }

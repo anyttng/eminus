@@ -15,7 +15,7 @@ public final class CellMerger {
     private static final long UNCHANGED = -1L;
     private static final int OCCUPANCY = 0;
     private static final int SEQUENCE = 1;
-    private static final int WRITTEN_FIELDS = 2;
+    private static final int WRITTEN_FIELD_COUNT = 2;
     private static final AtomicLong SEQUENCES = new AtomicLong();
 
     private final CellAccess cells;
@@ -38,39 +38,40 @@ public final class CellMerger {
         merge(pyramid, sectionX, sectionY, sectionZ, false);
     }
 
-    private void merge(SectionPyramid pyramid, int sectionX, int sectionY, int sectionZ, boolean stopWhenUnchanged) {
-        int blockX = sectionX * SectionPyramid.SECTION_SIDE;
-        int blockY = sectionY * SectionPyramid.SECTION_SIDE;
-        int blockZ = sectionZ * SectionPyramid.SECTION_SIDE;
+    private void merge(SectionPyramid pyramid, int sectionX, int sectionY, int sectionZ,
+            boolean shouldStopWhenUnchanged) {
+        int blockX = sectionX * SectionPyramid.SECTION_SIDE_BLOCKS;
+        int blockY = sectionY * SectionPyramid.SECTION_SIDE_BLOCKS;
+        int blockZ = sectionZ * SectionPyramid.SECTION_SIDE_BLOCKS;
 
         for (int level = lowestStoredLevel; level <= DetailLevel.MAX; level++) {
-            if (!mergeLevel(pyramid, level, blockX, blockY, blockZ) && stopWhenUnchanged) {
+            if (!tryMergeLevel(pyramid, level, blockX, blockY, blockZ) && shouldStopWhenUnchanged) {
                 return;
             }
         }
     }
 
-    public boolean storesBeyondOpenSky(int sectionX, int sectionY, int sectionZ) {
-        int blockX = sectionX * SectionPyramid.SECTION_SIDE;
-        int blockY = sectionY * SectionPyramid.SECTION_SIDE;
-        int blockZ = sectionZ * SectionPyramid.SECTION_SIDE;
-        int side = SectionPyramid.sideOf(lowestStoredLevel);
+    public boolean isStoringBeyondOpenSky(int sectionX, int sectionY, int sectionZ) {
+        int blockX = sectionX * SectionPyramid.SECTION_SIDE_BLOCKS;
+        int blockY = sectionY * SectionPyramid.SECTION_SIDE_BLOCKS;
+        int blockZ = sectionZ * SectionPyramid.SECTION_SIDE_BLOCKS;
+        int sideVoxels = SectionPyramid.sideOf(lowestStoredLevel);
         int originX = CellFrame.voxelX(blockX, lowestStoredLevel);
         int originY = frame.voxelY(blockY, lowestStoredLevel);
         int originZ = CellFrame.voxelZ(blockZ, lowestStoredLevel);
         CellHandle handle = cells.open(frame.keyAt(lowestStoredLevel, blockX, blockY, blockZ));
 
         try {
-            return handle.withCell(cell -> holdsBeyondOpenSky(cell, side, originX, originY, originZ));
+            return handle.withCell(cell -> isHoldingBeyondOpenSky(cell, sideVoxels, originX, originY, originZ));
         } finally {
             cells.release(handle);
         }
     }
 
-    private static boolean holdsBeyondOpenSky(Cell cell, int side, int originX, int originY, int originZ) {
-        for (int y = 0; y < side; y++) {
-            for (int z = 0; z < side; z++) {
-                for (int x = 0; x < side; x++) {
+    private static boolean isHoldingBeyondOpenSky(Cell cell, int sideVoxels, int originX, int originY, int originZ) {
+        for (int y = 0; y < sideVoxels; y++) {
+            for (int z = 0; z < sideVoxels; z++) {
+                for (int x = 0; x < sideVoxels; x++) {
                     if (!VoxelEntry.isOpenSky(cell.get(originX + x, originY + y, originZ + z))) {
                         return true;
                     }
@@ -81,22 +82,22 @@ public final class CellMerger {
         return false;
     }
 
-    private boolean mergeLevel(SectionPyramid pyramid, int level, int blockX, int blockY, int blockZ) {
+    private boolean tryMergeLevel(SectionPyramid pyramid, int level, int blockX, int blockY, int blockZ) {
         CellHandle handle = cells.open(frame.keyAt(level, blockX, blockY, blockZ));
-        long[] source = pyramid.level(level);
-        int side = SectionPyramid.sideOf(level);
+        long[] source = pyramid.getLevel(level);
+        int sideVoxels = SectionPyramid.sideOf(level);
         int originX = CellFrame.voxelX(blockX, level);
         int originY = frame.voxelY(blockY, level);
         int originZ = CellFrame.voxelZ(blockZ, level);
 
-        long[] written = new long[WRITTEN_FIELDS];
+        long[] written = new long[WRITTEN_FIELD_COUNT];
         long reach;
         try {
             reach = handle.withCell(cell -> {
-                long changed = writeLevel(cell, source, side, originX, originY, originZ);
-                written[OCCUPANCY] = cell.occupancy();
+                long levelReach = writeLevel(cell, source, sideVoxels, originX, originY, originZ);
+                written[OCCUPANCY] = cell.getOccupancy();
                 written[SEQUENCE] = SEQUENCES.incrementAndGet();
-                return changed;
+                return levelReach;
             });
         } catch (RuntimeException failure) {
             cells.release(handle);
@@ -114,24 +115,24 @@ public final class CellMerger {
         return true;
     }
 
-    private static long writeLevel(Cell cell, long[] source, int side, int originX, int originY, int originZ) {
+    private static long writeLevel(Cell cell, long[] source, int sideVoxels, int originX, int originY, int originZ) {
         int faceMask = FaceMask.NONE;
         int edgeMask = EdgeMask.NONE;
-        boolean changed = false;
+        boolean isChanged = false;
 
-        for (int y = 0; y < side; y++) {
-            for (int z = 0; z < side; z++) {
-                for (int x = 0; x < side; x++) {
+        for (int y = 0; y < sideVoxels; y++) {
+            for (int z = 0; z < sideVoxels; z++) {
+                for (int x = 0; x < sideVoxels; x++) {
                     int voxelX = originX + x;
                     int voxelY = originY + y;
                     int voxelZ = originZ + z;
-                    long entry = source[SectionPyramid.indexAt(side, x, y, z)];
+                    long entry = source[SectionPyramid.indexAt(sideVoxels, x, y, z)];
                     if (VoxelEntry.biome(entry) == VoxelEntry.KEPT_BIOME) {
                         entry = VoxelEntry.withBiome(entry, VoxelEntry.biome(cell.get(voxelX, voxelY, voxelZ)));
                     }
 
-                    if (cell.set(voxelX, voxelY, voxelZ, entry)) {
-                        changed = true;
+                    if (cell.trySet(voxelX, voxelY, voxelZ, entry)) {
+                        isChanged = true;
                         int voxelFaces = FaceMask.of(voxelX, voxelY, voxelZ);
                         faceMask |= voxelFaces;
                         edgeMask |= EdgeMask.of(voxelFaces);
@@ -140,6 +141,6 @@ public final class CellMerger {
             }
         }
 
-        return changed ? (long) edgeMask << Integer.SIZE | faceMask : UNCHANGED;
+        return isChanged ? (long) edgeMask << Integer.SIZE | faceMask : UNCHANGED;
     }
 }

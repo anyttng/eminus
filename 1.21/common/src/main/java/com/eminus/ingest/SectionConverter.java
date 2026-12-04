@@ -24,18 +24,18 @@ public final class SectionConverter {
     private static final String UNREGISTERED_BIOME = Eminus.MODID + ":unregistered";
     private static final int FALLBACK_BIOME_ID = 0;
     private static final int NIBBLE_BITS = 4;
-    private static final int ROW_BYTES = DataLayer.SIZE / SectionPyramid.SECTION_SIDE;
+    private static final int ROW_BYTES = DataLayer.SIZE / SectionPyramid.SECTION_SIDE_BLOCKS;
 
     public static void convert(PalettedContainer<BlockState> blocks, BiomeWindow window, DataLayer skyLight,
             @Nullable DataLayer blockLight, StateTable states, Dictionary<String> biomes, SectionPyramid into) {
         into.reset();
 
-        long[] level = into.level(DetailLevel.MIN);
-        Reference2IntMap<BlockState> known = into.stateIds();
+        long[] level = into.getLevel(DetailLevel.MIN);
+        Reference2IntMap<BlockState> known = into.getStateIds();
 
-        for (int y = 0; y < SectionPyramid.SECTION_SIDE; y++) {
-            for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-                for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int y = 0; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                     BlockState state = blocks.get(x, y, z);
                     int stateId = known.getInt(state);
                     if (stateId == SectionPyramid.ABSENT) {
@@ -48,15 +48,15 @@ public final class SectionConverter {
                             skyLight == null ? DEFAULT_SKY_LIGHT : skyLight.get(x, y, z),
                             blockLight == null ? DEFAULT_BLOCK_LIGHT : blockLight.get(x, y, z));
 
-                    level[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE, x, y, z)] =
+                    level[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE_BLOCKS, x, y, z)] =
                             VoxelEntry.pack(stateId, biomeId, light);
                 }
             }
         }
     }
 
-    public static boolean lightDiffersFromBlank(@Nullable DataLayer skyLight, @Nullable DataLayer blockLight) {
-        return !filledWith(skyLight, DEFAULT_SKY_LIGHT) || !filledWith(blockLight, DEFAULT_BLOCK_LIGHT);
+    public static boolean isLightDifferentFromBlank(@Nullable DataLayer skyLight, @Nullable DataLayer blockLight) {
+        return !isFilledWith(skyLight, DEFAULT_SKY_LIGHT) || !isFilledWith(blockLight, DEFAULT_BLOCK_LIGHT);
     }
 
     public static DataLayer repeatBottomRow(DataLayer layer) {
@@ -66,14 +66,14 @@ public final class SectionConverter {
 
         byte[] source = layer.getData();
         byte[] repeated = new byte[DataLayer.SIZE];
-        for (int y = 0; y < SectionPyramid.SECTION_SIDE; y++) {
+        for (int y = 0; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
             System.arraycopy(source, 0, repeated, y * ROW_BYTES, ROW_BYTES);
         }
 
         return new DataLayer(repeated);
     }
 
-    private static boolean filledWith(@Nullable DataLayer layer, int value) {
+    private static boolean isFilledWith(@Nullable DataLayer layer, int value) {
         if (layer == null || layer.isDefinitelyFilledWith(value)) {
             return true;
         }
@@ -97,7 +97,7 @@ public final class SectionConverter {
             return VoxelEntry.KEPT_BIOME;
         }
 
-        Reference2IntMap<Holder<Biome>> known = into.biomeIds();
+        Reference2IntMap<Holder<Biome>> known = into.getBiomeIds();
         int id = known.getInt(holder);
         if (id == SectionPyramid.ABSENT) {
             id = idOf(holder, biomes);

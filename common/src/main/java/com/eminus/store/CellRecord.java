@@ -37,7 +37,7 @@ public final class CellRecord {
 
     private static byte[] plain(Cell cell) {
         long[] palette = cell.copyPalette();
-        short[] indices = cell.indices();
+        short[] indices = cell.getIndices();
 
         int highStart = PALETTE_SIZE_BYTES + palette.length * Long.BYTES;
         ByteBuffer plain = ByteBuffer.allocate(highStart + INDEX_BYTES);
@@ -63,19 +63,19 @@ public final class CellRecord {
             deflater.setInput(plain);
             deflater.finish();
             byte[] record = new byte[HEADER_BYTES + (plain.length >> FIRST_GUESS_SHIFT)];
-            int length = HEADER_BYTES;
+            int lengthBytes = HEADER_BYTES;
             while (!deflater.finished()) {
-                if (length == record.length) {
+                if (lengthBytes == record.length) {
                     record = Arrays.copyOf(record, record.length * GROWTH);
                 }
 
-                length += deflater.deflate(record, length, record.length - length);
+                lengthBytes += deflater.deflate(record, lengthBytes, record.length - lengthBytes);
             }
 
             ByteBuffer header = ByteBuffer.wrap(record);
             header.put((byte) StoreFormat.RECORD_VERSION);
             header.putInt(plain.length);
-            return Arrays.copyOf(record, length);
+            return Arrays.copyOf(record, lengthBytes);
         } finally {
             deflater.reset();
         }
@@ -93,35 +93,35 @@ public final class CellRecord {
                     + StoreFormat.RECORD_VERSION + " or " + StoreFormat.ZSTD_RECORD_VERSION);
         }
 
-        int plainLength = header.getInt();
-        if (plainLength < MIN_PLAIN_BYTES || plainLength > MAX_PLAIN_BYTES) {
-            throw new DamagedRecordException("record claims " + plainLength + " plain bytes");
+        int plainLengthBytes = header.getInt();
+        if (plainLengthBytes < MIN_PLAIN_BYTES || plainLengthBytes > MAX_PLAIN_BYTES) {
+            throw new DamagedRecordException("record claims " + plainLengthBytes + " plain bytes");
         }
 
-        boolean planes = version == StoreFormat.RECORD_VERSION;
-        byte[] plainBytes = planes ? inflated(record, plainLength) : zstdDecompressed(record, plainLength);
+        boolean hasPlanes = version == StoreFormat.RECORD_VERSION;
+        byte[] plainBytes = hasPlanes ? inflated(record, plainLengthBytes) : zstdDecompressed(record, plainLengthBytes);
 
-        ByteBuffer plain = ByteBuffer.wrap(plainBytes, 0, plainLength);
-        int paletteSize = plain.getInt();
-        if (paletteSize < 1 || paletteSize > Cell.MAX_PALETTE
-                || plainLength != PALETTE_SIZE_BYTES + paletteSize * Long.BYTES + INDEX_BYTES) {
-            throw new DamagedRecordException("record claims a palette of " + paletteSize + " entries");
+        ByteBuffer plain = ByteBuffer.wrap(plainBytes, 0, plainLengthBytes);
+        int paletteEntryCount = plain.getInt();
+        if (paletteEntryCount < 1 || paletteEntryCount > Cell.MAX_PALETTE
+                || plainLengthBytes != PALETTE_SIZE_BYTES + paletteEntryCount * Long.BYTES + INDEX_BYTES) {
+            throw new DamagedRecordException("record claims a palette of " + paletteEntryCount + " entries");
         }
 
-        long[] palette = new long[paletteSize];
-        for (int entry = 0; entry < paletteSize; entry++) {
+        long[] palette = new long[paletteEntryCount];
+        for (int entry = 0; entry < paletteEntryCount; entry++) {
             palette[entry] = plain.getLong();
         }
 
-        short[] indices = planes ? fromPlanes(plainBytes, plain.position()) : interleaved(plain);
+        short[] indices = hasPlanes ? fromPlanes(plainBytes, plain.position()) : interleaved(plain);
         return Cell.of(key, palette, indices);
     }
 
-    private static byte[] inflated(byte[] record, int plainLength) {
+    private static byte[] inflated(byte[] record, int plainLengthBytes) {
         Inflater inflater = INFLATERS.get();
         try {
             inflater.setInput(record, HEADER_BYTES, record.length - HEADER_BYTES);
-            byte[] plain = new byte[plainLength + OVERRUN_BYTES];
+            byte[] plain = new byte[plainLengthBytes + OVERRUN_BYTES];
             int filled = 0;
             while (!inflater.finished() && filled < plain.length) {
                 int remainingBefore = inflater.getRemaining();
@@ -133,9 +133,9 @@ public final class CellRecord {
                 filled += inflatedNow;
             }
 
-            if (!inflater.finished() || filled != plainLength) {
+            if (!inflater.finished() || filled != plainLengthBytes) {
                 throw new DamagedRecordException("record body inflates to " + filled + " bytes"
-                        + (inflater.finished() ? "" : " and more") + ", its header claims " + plainLength);
+                        + (inflater.finished() ? "" : " and more") + ", its header claims " + plainLengthBytes);
             }
 
             return plain;
@@ -146,9 +146,9 @@ public final class CellRecord {
         }
     }
 
-    private static byte[] zstdDecompressed(byte[] record, int plainLength) {
-        byte[] plain = new byte[plainLength];
-        new ZstdDecompressor().decompress(record, HEADER_BYTES, record.length - HEADER_BYTES, plain, 0, plainLength);
+    private static byte[] zstdDecompressed(byte[] record, int plainLengthBytes) {
+        byte[] plain = new byte[plainLengthBytes];
+        new ZstdDecompressor().decompress(record, HEADER_BYTES, record.length - HEADER_BYTES, plain, 0, plainLengthBytes);
         return plain;
     }
 

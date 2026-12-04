@@ -20,9 +20,9 @@ class ArenaPagesTest {
         return new ArenaPages(SEGMENTS, SEGMENTS_PER_PAGE);
     }
 
-    private static List<Run> place(ArenaPages pages, int segment, int segments) {
+    private static List<Run> place(ArenaPages pages, int segment, int segmentCount) {
         List<Run> committed = new ArrayList<>();
-        pages.place(segment, segments, (first, count) -> committed.add(new Run(first, count)));
+        pages.place(segment, segmentCount, (first, count) -> committed.add(new Run(first, count)));
         return committed;
     }
 
@@ -37,7 +37,7 @@ class ArenaPagesTest {
         ArenaPages pages = pages();
 
         assertEquals(List.of(new Run(1, 1)), place(pages, 5, 2));
-        assertEquals(1, pages.committed());
+        assertEquals(1, pages.getCommittedPageCount());
     }
 
     @Test
@@ -46,7 +46,7 @@ class ArenaPagesTest {
         place(pages, 4, 1);
 
         assertEquals(NONE, place(pages, 6, 2));
-        assertEquals(1, pages.committed());
+        assertEquals(1, pages.getCommittedPageCount());
     }
 
     @Test
@@ -55,7 +55,7 @@ class ArenaPagesTest {
         place(pages, 0, 3);
 
         assertEquals(List.of(new Run(1, 2)), place(pages, 3, 9));
-        assertEquals(3, pages.committed());
+        assertEquals(3, pages.getCommittedPageCount());
     }
 
     @Test
@@ -67,7 +67,7 @@ class ArenaPagesTest {
 
         assertEquals(NONE, place(pages, 8, 5));
         assertEquals(NONE, endStep(pages));
-        assertEquals(2, pages.committed());
+        assertEquals(2, pages.getCommittedPageCount());
     }
 
     @Test
@@ -77,9 +77,9 @@ class ArenaPagesTest {
 
         pages.free(8, 6);
 
-        assertEquals(2, pages.committed());
+        assertEquals(2, pages.getCommittedPageCount());
         assertEquals(List.of(new Run(2, 2)), endStep(pages));
-        assertEquals(0, pages.committed());
+        assertEquals(0, pages.getCommittedPageCount());
     }
 
     @Test
@@ -91,7 +91,7 @@ class ArenaPagesTest {
 
         assertEquals(List.of(new Run(0, 1), new Run(2, 1)), place(pages, 0, 12));
         assertEquals(NONE, endStep(pages));
-        assertEquals(3, pages.committed());
+        assertEquals(3, pages.getCommittedPageCount());
     }
 
     @Test
@@ -104,7 +104,7 @@ class ArenaPagesTest {
         pages.free(8, 1);
 
         assertEquals(List.of(new Run(2, 1)), endStep(pages));
-        assertEquals(0, pages.committed());
+        assertEquals(0, pages.getCommittedPageCount());
     }
 
     @Test
@@ -126,7 +126,7 @@ class ArenaPagesTest {
         pages.free(9, 3);
 
         assertEquals(NONE, endStep(pages));
-        assertEquals(1, pages.committed());
+        assertEquals(1, pages.getCommittedPageCount());
     }
 
     @Test
@@ -139,14 +139,14 @@ class ArenaPagesTest {
         pages.free(2, 12);
 
         assertEquals(List.of(new Run(1, 2)), endStep(pages));
-        assertEquals(2, pages.committed());
+        assertEquals(2, pages.getCommittedPageCount());
     }
 
     @Test
     void theLastPageMayBeShorterThanTheOthers() {
         ArenaPages pages = new ArenaPages(SEGMENTS + 1, SEGMENTS_PER_PAGE);
 
-        assertEquals(5, pages.pages());
+        assertEquals(5, pages.getPageCount());
         assertEquals(List.of(new Run(4, 1)), place(pages, SEGMENTS, 1));
     }
 

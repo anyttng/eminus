@@ -20,17 +20,22 @@ import org.junit.jupiter.api.Test;
 
 class ReadbackRingTest {
     private static final int SLOT_BYTES = 64;
-    private static final int SIDE = 2;
+    private static final int SIDE_TEXELS = 2;
 
     private record FakeTexture(Format format) implements Texture {
         @Override
-        public int width() {
-            return SIDE;
+        public Format getFormat() {
+            return format;
         }
 
         @Override
-        public int height() {
-            return SIDE;
+        public int getWidthTexels() {
+            return SIDE_TEXELS;
+        }
+
+        @Override
+        public int getHeightTexels() {
+            return SIDE_TEXELS;
         }
 
         @Override
@@ -40,8 +45,8 @@ class ReadbackRingTest {
 
     private static final class Slot {
         private final int id;
-        private boolean fenced;
-        private boolean done;
+        private boolean isFenced;
+        private boolean isDone;
 
         private Slot(int id) {
             this.id = id;
@@ -51,7 +56,7 @@ class ReadbackRingTest {
     private static final class FakeRing extends ReadbackRing<Slot> {
         private final List<Slot> slots;
         private final Set<Integer> destroyed = new HashSet<>();
-        private boolean closedHook;
+        private boolean hasClosedAfterClose;
 
         private FakeRing(List<Slot> slots) {
             super(SLOT_BYTES, slots);
@@ -60,21 +65,21 @@ class ReadbackRingTest {
 
         static FakeRing create() {
             List<Slot> slots = new ArrayList<>();
-            for (int id = 0; id < Readback.SLOTS; id++) {
+            for (int id = 0; id < Readback.SLOT_COUNT; id++) {
                 slots.add(new Slot(id));
             }
             return new FakeRing(slots);
         }
 
         @Override
-        protected void copy(Slot slot, Texture source, int mip, int x, int y, int width, int height) {
-            slot.fenced = true;
-            slot.done = false;
+        protected void copy(Slot slot, Texture source, int mip, int x, int y, int widthTexels, int heightTexels) {
+            slot.isFenced = true;
+            slot.isDone = false;
         }
 
         @Override
-        protected boolean signalled(Slot slot) {
-            return slot.done;
+        protected boolean isSignalled(Slot slot) {
+            return slot.isDone;
         }
 
         @Override
@@ -86,7 +91,7 @@ class ReadbackRingTest {
 
         @Override
         protected void forget(Slot slot) {
-            slot.fenced = false;
+            slot.isFenced = false;
         }
 
         @Override
@@ -95,12 +100,12 @@ class ReadbackRingTest {
         }
 
         @Override
-        protected void closed() {
-            closedHook = true;
+        protected void afterClose() {
+            hasClosedAfterClose = true;
         }
 
         void finishAll() {
-            slots.forEach(slot -> slot.done = slot.fenced);
+            slots.forEach(slot -> slot.isDone = slot.isFenced);
         }
     }
 
@@ -110,51 +115,51 @@ class ReadbackRingTest {
     void aRequestPastEveryFreeSlotIsRefusedAndSequencesCount() {
         FakeRing ring = FakeRing.create();
 
-        assertEquals(0L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
-        assertEquals(1L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
-        assertEquals(2L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
-        assertEquals(Readback.REFUSED, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
+        assertEquals(0L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
+        assertEquals(1L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
+        assertEquals(2L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
+        assertEquals(Readback.REFUSED, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
     }
 
     @Test
     void nothingIsReadBeforeItsFenceSignals() {
         FakeRing ring = FakeRing.create();
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
 
-        assertFalse(ring.poll(read -> { }));
+        assertFalse(ring.tryPoll(read -> { }));
     }
 
     @Test
     void aPollHandsOverTheNewestReadAndFreesEveryOlderSlot() {
         FakeRing ring = FakeRing.create();
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
         ring.finishAll();
         List<Readback.Read> reads = new ArrayList<>();
 
-        assertTrue(ring.poll(reads::add));
+        assertTrue(ring.tryPoll(reads::add));
         assertEquals(1, reads.size());
         assertEquals(2L, reads.getFirst().sequence());
-        assertEquals(SIDE * SIDE * Format.R32_UINT.bytesPerTexel(), reads.getFirst().texels().remaining());
-        assertFalse(ring.poll(read -> { }));
-        assertEquals(3L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
-        assertEquals(4L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
-        assertEquals(5L, ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE));
+        assertEquals(SIDE_TEXELS * SIDE_TEXELS * Format.R32_UINT.getBytesPerTexel(), reads.getFirst().texels().remaining());
+        assertFalse(ring.tryPoll(read -> { }));
+        assertEquals(3L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
+        assertEquals(4L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
+        assertEquals(5L, ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS));
     }
 
     @Test
     void aSignalledReadWaitsBehindAnOlderOneStillInFlight() {
         FakeRing ring = FakeRing.create();
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
         List<Readback.Read> reads = new ArrayList<>();
         ring.finishAll();
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
 
-        assertTrue(ring.poll(reads::add));
+        assertTrue(ring.tryPoll(reads::add));
         assertEquals(1L, reads.getFirst().sequence());
-        assertFalse(ring.poll(reads::add));
+        assertFalse(ring.tryPoll(reads::add));
     }
 
     @Test
@@ -162,19 +167,19 @@ class ReadbackRingTest {
         FakeRing ring = FakeRing.create();
         Texture wide = new FakeTexture(Format.RGBA32_FLOAT);
 
-        assertThrows(IllegalArgumentException.class, () -> ring.request(wide, 0, 0, 0, SIDE * SIDE, SIDE));
+        assertThrows(IllegalArgumentException.class, () -> ring.request(wide, 0, 0, 0, SIDE_TEXELS * SIDE_TEXELS, SIDE_TEXELS));
     }
 
     @Test
     void closingForgetsWhatIsInFlightAndDestroysEverySlotOnce() {
         FakeRing ring = FakeRing.create();
-        ring.request(TEXTURE, 0, 0, 0, SIDE, SIDE);
+        ring.request(TEXTURE, 0, 0, 0, SIDE_TEXELS, SIDE_TEXELS);
 
         ring.close();
         ring.close();
 
         assertEquals(Set.of(0, 1, 2), ring.destroyed);
-        assertTrue(ring.closedHook);
-        assertTrue(ring.slots.stream().noneMatch(slot -> slot.fenced));
+        assertTrue(ring.hasClosedAfterClose);
+        assertTrue(ring.slots.stream().noneMatch(slot -> slot.isFenced));
     }
 }

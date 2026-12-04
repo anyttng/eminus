@@ -37,16 +37,16 @@ public final class MipReading {
     public static final int SYMMETRY = 6;
     public static final int LEVELS = 7;
     public static final int FIRST_OFF = 8;
-    public static final int OFF_LEVEL = FIRST_OFF + Mips.levelCount(BakedModel.FACE_SIDE);
+    public static final int OFF_LEVEL = FIRST_OFF + Mips.levelCount(BakedModel.FACE_SIDE_TEXELS);
     public static final int OFF_TEXEL = OFF_LEVEL + 1;
     public static final int OFF_OURS = OFF_TEXEL + 1;
     public static final int OFF_GAME = OFF_OURS + 1;
     public static final int NOT_COMPARED = -1;
-    private static final int ROW_WIDTH = OFF_GAME + 1;
+    private static final int FIELD_COUNT = OFF_GAME + 1;
 
     private static final String THREAD_NAME = "eminus-mip-reading";
     private static final int ALPHA_MASK = 0xFF00_0000;
-    private static final int SYMMETRIES = 8;
+    private static final int SYMMETRY_COUNT = 8;
     private static final int FLIP_X = 1;
     private static final int FLIP_Y = 2;
     private static final int TRANSPOSE = 4;
@@ -60,8 +60,8 @@ public final class MipReading {
         Thread thread = new Thread(() -> {
             try {
                 List<long[]> rows = new ArrayList<>();
-                for (boolean seeThroughLeaves : LEAF_MODES) {
-                    rows.addAll(run(client, seeThroughLeaves));
+                for (boolean areLeavesSeeThrough : LEAF_MODES) {
+                    rows.addAll(run(client, areLeavesSeeThrough));
                 }
 
                 result.complete(rows);
@@ -74,9 +74,9 @@ public final class MipReading {
         return result;
     }
 
-    private static List<long[]> run(Minecraft client, boolean seeThroughLeaves) {
-        ClientBakery baking = ClientBakery.start(client, seeThroughLeaves);
-        GameModels game = GameModels.of(client, seeThroughLeaves);
+    private static List<long[]> run(Minecraft client, boolean areLeavesSeeThrough) {
+        ClientBakery baking = ClientBakery.start(client, areLeavesSeeThrough);
+        GameModels game = GameModels.of(client, areLeavesSeeThrough);
         List<long[]> rows = new ArrayList<>();
 
         try {
@@ -85,12 +85,12 @@ public final class MipReading {
             ModelReading.bake(bakery, states, Integer.MAX_VALUE);
 
             for (BlockState state : states) {
-                BakedModel model = bakery.model(bakery.modelId(state));
+                BakedModel model = bakery.getModel(bakery.modelId(state));
                 List<ModelQuad> quads = new ArrayList<>();
-                game.blocks().model(state).quads(RandomSource.create(state.getSeed(BlockPos.ZERO)), quads);
+                game.blocks().getModel(state).quads(RandomSource.create(state.getSeed(BlockPos.ZERO)), quads);
 
                 for (Direction face : FACES) {
-                    rows.add(row(state, face, model, quads, seeThroughLeaves));
+                    rows.add(row(state, face, model, quads, areLeavesSeeThrough));
                 }
             }
         } finally {
@@ -113,10 +113,10 @@ public final class MipReading {
     }
 
     private static long[] row(BlockState state, Direction face, BakedModel model, List<ModelQuad> quads,
-            boolean seeThroughLeaves) {
+            boolean areLeavesSeeThrough) {
         int index = face.get3DDataValue();
-        boolean opaque = ModelMetadata.has(model.metadata(), ModelMetadata.OPAQUE);
-        long[] row = header(state, index, model, opaque, seeThroughLeaves);
+        boolean isOpaque = ModelMetadata.has(model.metadata(), ModelMetadata.OPAQUE);
+        long[] row = header(state, index, model, isOpaque, areLeavesSeeThrough);
         ModelQuad quad = wholeSpriteQuad(quads, face);
         if (quad == null) {
             return row;
@@ -128,47 +128,47 @@ public final class MipReading {
         }
 
         row[WHOLE_SPRITE] = 1;
-        compare(row, ourLevels(model, index, opaque), gameLevels, opaque);
+        compare(row, ourLevels(model, index, isOpaque), gameLevels, isOpaque);
         return row;
     }
 
     @SuppressWarnings("EnumOrdinal")
-    private static long[] header(BlockState state, int index, BakedModel model, boolean opaque,
-            boolean seeThroughLeaves) {
-        long[] row = new long[ROW_WIDTH];
+    private static long[] header(BlockState state, int index, BakedModel model, boolean isOpaque,
+            boolean areLeavesSeeThrough) {
+        long[] row = new long[FIELD_COUNT];
         Arrays.fill(row, FIRST_OFF, OFF_LEVEL, NOT_COMPARED);
         row[STATE_ID] = Block.getId(state);
-        row[SEE_THROUGH_LEAVES] = seeThroughLeaves ? 1 : 0;
+        row[SEE_THROUGH_LEAVES] = areLeavesSeeThrough ? 1 : 0;
         row[FACE] = index;
         row[STRATEGY] = model.mips()[index].strategy().ordinal();
-        row[OPAQUE] = opaque ? 1 : 0;
+        row[OPAQUE] = isOpaque ? 1 : 0;
         row[SYMMETRY] = NOT_COMPARED;
         row[OFF_LEVEL] = NOT_COMPARED;
         return row;
     }
 
-    private static int[][] ourLevels(BakedModel model, int index, boolean opaque) {
+    private static int[][] ourLevels(BakedModel model, int index, boolean isOpaque) {
         int[] face0 = new int[BakedModel.FACE_TEXELS];
         System.arraycopy(model.faces(), index * BakedModel.FACE_TEXELS, face0, 0, BakedModel.FACE_TEXELS);
-        return FaceMips.colorLevels(face0, BakedModel.FACE_SIDE, model.mips()[index], opaque);
+        return FaceMips.colorLevels(face0, BakedModel.FACE_SIDE_TEXELS, model.mips()[index], isOpaque);
     }
 
-    private static void compare(long[] row, int[][] ours, int[][] gameLevels, boolean opaque) {
-        int levels = Math.min(ours.length, gameLevels.length);
-        row[LEVELS] = levels;
-        int symmetry = symmetry(ours[0], gameLevels[0], opaque);
+    private static void compare(long[] row, int[][] ours, int[][] gameLevels, boolean isOpaque) {
+        int levelCount = Math.min(ours.length, gameLevels.length);
+        row[LEVELS] = levelCount;
+        int symmetry = symmetry(ours[0], gameLevels[0], isOpaque);
         row[SYMMETRY] = symmetry;
-        for (int level = 0; level < levels; level++) {
-            row[FIRST_OFF + level] = mismatches(ours[level], gameLevels[level], BakedModel.FACE_SIDE >> level,
-                    symmetry, opaque, row[OFF_LEVEL] == NOT_COMPARED ? row : null, level);
+        for (int level = 0; level < levelCount; level++) {
+            row[FIRST_OFF + level] = mismatchCount(ours[level], gameLevels[level], BakedModel.FACE_SIDE_TEXELS >> level,
+                    symmetry, isOpaque, row[OFF_LEVEL] == NOT_COMPARED ? row : null, level);
         }
     }
 
-    private static int symmetry(int[] ours, int[] game, boolean opaque) {
+    private static int symmetry(int[] ours, int[] game, boolean isOpaque) {
         int symmetry = 0;
         int fewest = Integer.MAX_VALUE;
-        for (int candidate = 0; candidate < SYMMETRIES; candidate++) {
-            int off = mismatches(ours, game, BakedModel.FACE_SIDE, candidate, opaque, null, 0);
+        for (int candidate = 0; candidate < SYMMETRY_COUNT; candidate++) {
+            int off = mismatchCount(ours, game, BakedModel.FACE_SIDE_TEXELS, candidate, isOpaque, null, 0);
             if (off < fewest) {
                 fewest = off;
                 symmetry = candidate;
@@ -192,34 +192,34 @@ public final class MipReading {
             found = quad;
         }
 
-        return found != null && coversSprite(found) ? found : null;
+        return found != null && isCoveringSprite(found) ? found : null;
     }
 
-    private static boolean coversSprite(ModelQuad quad) {
+    private static boolean isCoveringSprite(ModelQuad quad) {
         Sprite sprite = quad.sprite();
         float minU = Float.MAX_VALUE;
         float maxU = -Float.MAX_VALUE;
         float minV = Float.MAX_VALUE;
         float maxV = -Float.MAX_VALUE;
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
-            minU = Math.min(minU, quad.u(corner));
-            maxU = Math.max(maxU, quad.u(corner));
-            minV = Math.min(minV, quad.v(corner));
-            maxV = Math.max(maxV, quad.v(corner));
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
+            minU = Math.min(minU, quad.getU(corner));
+            maxU = Math.max(maxU, quad.getU(corner));
+            minV = Math.min(minV, quad.getV(corner));
+            maxV = Math.max(maxV, quad.getV(corner));
         }
 
-        return Math.abs(minU - sprite.u0()) <= UV_EPSILON && Math.abs(maxU - sprite.u1()) <= UV_EPSILON
-                && Math.abs(minV - sprite.v0()) <= UV_EPSILON && Math.abs(maxV - sprite.v1()) <= UV_EPSILON;
+        return Math.abs(minU - sprite.getU0()) <= UV_EPSILON && Math.abs(maxU - sprite.getU1()) <= UV_EPSILON
+                && Math.abs(minV - sprite.getV0()) <= UV_EPSILON && Math.abs(maxV - sprite.getV1()) <= UV_EPSILON;
     }
 
-    private static int mismatches(int[] ours, int[] game, int side, int symmetry, boolean opaque,
+    private static int mismatchCount(int[] ours, int[] game, int sideTexels, int symmetry, boolean isOpaque,
             long @Nullable [] firstOff, int level) {
         int off = 0;
-        for (int y = 0; y < side; y++) {
-            for (int x = 0; x < side; x++) {
-                int texel = y * side + x;
-                int mine = ours[mapped(x, y, side, symmetry)];
-                int theirs = opaque ? game[texel] | ALPHA_MASK : game[texel];
+        for (int y = 0; y < sideTexels; y++) {
+            for (int x = 0; x < sideTexels; x++) {
+                int texel = y * sideTexels + x;
+                int mine = ours[mapped(x, y, sideTexels, symmetry)];
+                int theirs = isOpaque ? game[texel] | ALPHA_MASK : game[texel];
                 if (mine == theirs) {
                     continue;
                 }
@@ -238,12 +238,12 @@ public final class MipReading {
         return off;
     }
 
-    private static int mapped(int x, int y, int side, int symmetry) {
+    private static int mapped(int x, int y, int sideTexels, int symmetry) {
         int u = (symmetry & TRANSPOSE) != 0 ? y : x;
         int v = (symmetry & TRANSPOSE) != 0 ? x : y;
-        u = (symmetry & FLIP_X) != 0 ? side - 1 - u : u;
-        v = (symmetry & FLIP_Y) != 0 ? side - 1 - v : v;
-        return v * side + u;
+        u = (symmetry & FLIP_X) != 0 ? sideTexels - 1 - u : u;
+        v = (symmetry & FLIP_Y) != 0 ? sideTexels - 1 - v : v;
+        return v * sideTexels + u;
     }
 
     private MipReading() {

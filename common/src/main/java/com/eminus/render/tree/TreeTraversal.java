@@ -20,12 +20,12 @@ import org.jspecify.annotations.Nullable;
 
 final class TreeTraversal {
     private static final Comparator<Candidate> LARGEST_FIRST =
-            (first, second) -> Float.compare(second.size(), first.size());
+            (first, second) -> Float.compare(second.sizePixels(), first.sizePixels());
     private static final Comparator<Candidate> NEAREST_COLUMN_FIRST =
-            ((Comparator<Candidate>) (first, second) -> Float.compare(second.columnSize(), first.columnSize()))
+            ((Comparator<Candidate>) (first, second) -> Float.compare(second.columnSizePixels(), first.columnSizePixels()))
                     .thenComparing(LARGEST_FIRST);
     private static final Comparator<Candidate> CENTER_FIRST =
-            Comparator.comparingDouble(Candidate::angle).thenComparing(LARGEST_FIRST);
+            Comparator.comparingDouble(Candidate::angleRadians).thenComparing(LARGEST_FIRST);
     private static final float SCREEN_CENTER = 0.5F;
     private static final int UNSERVED = -1;
 
@@ -58,13 +58,13 @@ final class TreeTraversal {
     private final TreeBorders borders = new TreeBorders(drawnKeys, outOfViewDrawnKeys, descendedKeys,
             outOfViewDescendedKeys, waitingKeys, outOfViewWaitingKeys);
 
-    private boolean starved;
-    private boolean listing;
+    private boolean isStarved;
+    private boolean isListing;
     private int hiddenBehind;
     private int hiddenUnder;
     private int hiddenUnderOutOfView;
 
-    private record Candidate(TreeNode node, float size, float angle, float columnSize) {
+    private record Candidate(TreeNode node, float sizePixels, float angleRadians, float columnSizePixels) {
     }
 
     TreeTraversal(NodeTable nodes, TreeExtent extent, TreeHorizon horizon) {
@@ -77,7 +77,7 @@ final class TreeTraversal {
         begin(roots, camera);
         double farBlocks = (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
         visitAll(camera, farBlocks, walk);
-        if (!camera.pressure()) {
+        if (!camera.isUnderPressure()) {
             request(camera, farBlocks, budget, outOfViewBudget);
         }
     }
@@ -102,7 +102,7 @@ final class TreeTraversal {
         pendingOutOfView.clear();
         front.begin(camera.eyeX(), camera.eyeZ(), (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL
                 - DetailLevel.blocksPerCell(DetailLevel.MAX));
-        starved = false;
+        isStarved = false;
     }
 
     private void visitAll(CameraFrame camera, double farBlocks, long walk) {
@@ -119,10 +119,10 @@ final class TreeTraversal {
     }
 
     private void request(CameraFrame camera, double farBlocks, int budget, int outOfViewBudget) {
-        starved = hand(candidates, budget, requested, requestedPriorities, camera, camera.inViewPixelsPerBlock(),
-                camera.zoomed()) == UNSERVED;
+        isStarved = hand(candidates, budget, requested, requestedPriorities, camera, camera.inViewPixelsPerBlock(),
+                camera.isZoomed()) == UNSERVED;
         int outOfViewLeft = outOfViewBudget - requested.size();
-        if (!starved && outOfViewLeft > 0) {
+        if (!isStarved && outOfViewLeft > 0) {
             requestOutOfView(camera, farBlocks, outOfViewLeft);
         }
     }
@@ -146,7 +146,7 @@ final class TreeTraversal {
         double farBlocks = (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL;
         current.clear();
         current.addAll(outside);
-        listing = true;
+        isListing = true;
 
         while (!current.isEmpty()) {
             next.clear();
@@ -159,7 +159,7 @@ final class TreeTraversal {
             current.addAll(next);
         }
 
-        listing = false;
+        isListing = false;
     }
 
     private List<MeshSummary> uncovered() {
@@ -173,18 +173,18 @@ final class TreeTraversal {
     }
 
     private void keepUncovered(List<MeshSummary> from, LongOpenHashSet keys, LongOpenHashSet waitingKeys,
-            boolean inView, List<MeshSummary> into) {
-        PendingColumns ownView = inView ? pending : pendingOutOfView;
+            boolean isInView, List<MeshSummary> into) {
+        PendingColumns ownView = isInView ? pending : pendingOutOfView;
         for (MeshSummary mesh : from) {
             long key = mesh.key();
-            boolean shown = front.wasShown(key);
-            boolean underInView = pending.under(extent.frame(), key);
-            boolean under = underInView || pendingOutOfView.under(extent.frame(), key);
-            if (under && !shown) {
+            boolean isShown = front.isShownLastWalk(key);
+            boolean isUnderInView = pending.isUnderWaiting(extent.frame(), key);
+            boolean isUnder = isUnderInView || pendingOutOfView.isUnderWaiting(extent.frame(), key);
+            if (isUnder && !isShown) {
                 hiddenUnder++;
-                hiddenUnderOutOfView += inView && !underInView ? 1 : 0;
-            } else if (shown || !ownView.over(extent.frame(), key)) {
-                if (!front.holds(key, inView)) {
+                hiddenUnderOutOfView += isInView && !isUnderInView ? 1 : 0;
+            } else if (isShown || !ownView.isOverWaiting(extent.frame(), key)) {
+                if (!front.isHeldBack(key, isInView)) {
                     into.add(mesh);
                     continue;
                 }
@@ -198,75 +198,75 @@ final class TreeTraversal {
     }
 
     // Reused by the next walk; consumed before it.
-    List<TreeNode> requested() {
+    List<TreeNode> getRequested() {
         return requested;
     }
 
-    float requestedPriority(int index) {
+    float getRequestedPriority(int index) {
         return requestedPriorities.getFloat(index);
     }
 
     // Reused by the next walk; consumed before it.
-    List<TreeNode> outOfViewRequested() {
+    List<TreeNode> getOutOfViewRequested() {
         return outOfViewRequested;
     }
 
-    float outOfViewSize(int index) {
+    float getOutOfViewSizePixels(int index) {
         return outOfViewSizes.getFloat(index);
     }
 
     // Reused by the next walk; consumed before it.
-    List<TreeNode> rebuilds() {
+    List<TreeNode> getRebuilds() {
         return rebuilds;
     }
 
-    boolean starved() {
-        return starved;
+    boolean isStarved() {
+        return isStarved;
     }
 
-    int waitingInView() {
-        return front.waitingNear();
+    int getWaitingInViewCount() {
+        return front.getWaitingNearCount();
     }
 
 
-    FrontState front(long now) {
-        return front.state(extent.frame(), hiddenBehind, hiddenUnder, hiddenUnderOutOfView, now);
+    FrontState front(long nowNanos) {
+        return front.state(extent.frame(), hiddenBehind, hiddenUnder, hiddenUnderOutOfView, nowNanos);
     }
 
 
     private void visit(TreeNode node, CameraFrame camera, double farBlocks, long walk) {
-        box.set(extent.frame(), node.key(), camera);
+        box.set(extent.frame(), node.getKey(), camera);
 
-        if (box.horizontalDistance() > farBlocks) {
+        if (box.horizontalDistanceBlocks() > farBlocks) {
             return;
         }
 
-        if (!box.meets(frustum)) {
+        if (!box.isInFrustum(frustum)) {
             outside.add(node);
             return;
         }
 
         node.seen(walk);
 
-        float size = ProjectedSize.of(box, camera.inViewPixelsPerBlock());
-        float angle = camera.zoomed() && size != ProjectedSize.CONTAINS_CAMERA ? (float) box.angleFrom(axis) : 0.0F;
-        float columnSize = ProjectedSize.ofColumn(box, camera.inViewPixelsPerBlock());
-        if (refines(node, size, camera)) {
+        float sizePixels = ProjectedSize.of(box, camera.inViewPixelsPerBlock());
+        float angle = camera.isZoomed() && sizePixels != ProjectedSize.CONTAINS_CAMERA ? (float) box.angleRadians(axis) : 0.0F;
+        float columnSizePixels = ProjectedSize.ofColumn(box, camera.inViewPixelsPerBlock());
+        if (isRefining(node, sizePixels, camera)) {
             if (node.missingOctants() != OccupancyMask.EMPTY) {
-                candidates.add(new Candidate(node, size, angle, columnSize));
+                candidates.add(new Candidate(node, sizePixels, angle, columnSizePixels));
             }
 
             keepChildren(node, walk);
-            if (givesWay(node, camera)) {
+            if (isGivingWay(node, camera)) {
                 node.gaveWay(true);
                 node.markDescended();
-                descendedKeys.add(node.key());
+                descendedKeys.add(node.getKey());
                 descend(node);
                 return;
             }
-        } else if (prefetches(node, size, camera, farBlocks)) {
+        } else if (isPrefetching(node, sizePixels, camera, farBlocks)) {
             if (node.missingOctants() != OccupancyMask.EMPTY) {
-                candidates.add(new Candidate(node, size, angle, columnSize));
+                candidates.add(new Candidate(node, sizePixels, angle, columnSizePixels));
             }
 
             keepChildren(node, walk);
@@ -276,60 +276,60 @@ final class TreeTraversal {
         draw(node);
     }
 
-    private boolean prefetches(TreeNode node, float size, CameraFrame camera, double farBlocks) {
-        return node.level() > extent.lowestLevel()
-                && ChildDemand.wants(box, size, camera.subdivisionPixels(), farBlocks, horizon);
+    private boolean isPrefetching(TreeNode node, float sizePixels, CameraFrame camera, double farBlocks) {
+        return node.getLevel() > extent.lowestLevel()
+                && ChildDemand.isWanted(box, sizePixels, camera.subdivisionPixels(), farBlocks, horizon);
     }
 
-    private boolean givesWay(TreeNode node, CameraFrame camera) {
-        return node.occupancy() != OccupancyMask.EMPTY
-                && (node.childrenReady() || (!camera.pressure() && !camera.zoomed() && nodes.free() > 0
-                        && !node.childStuck()));
+    private boolean isGivingWay(TreeNode node, CameraFrame camera) {
+        return node.getOccupancy() != OccupancyMask.EMPTY
+                && (node.areChildrenReady() || (!camera.isUnderPressure() && !camera.isZoomed() && nodes.free() > 0
+                        && !node.isChildStuck()));
     }
 
-    private boolean refines(TreeNode node, float size, CameraFrame camera) {
-        return node.level() > extent.lowestLevel() && size > camera.subdivisionPixels()
-                && ChildDemand.withinHorizon(box, horizon);
+    private boolean isRefining(TreeNode node, float sizePixels, CameraFrame camera) {
+        return node.getLevel() > extent.lowestLevel() && sizePixels > camera.subdivisionPixels()
+                && ChildDemand.isWithinHorizon(box, horizon);
     }
 
     private void listOutOfView(TreeNode node, CameraFrame camera, double farBlocks) {
-        box.set(extent.frame(), node.key(), camera);
+        box.set(extent.frame(), node.getKey(), camera);
 
-        if (box.horizontalDistance() > farBlocks) {
+        if (box.horizontalDistanceBlocks() > farBlocks) {
             return;
         }
 
-        if (refines(node, ProjectedSize.of(box, camera.inViewPixelsPerBlock()), camera) && givesWay(node, camera)) {
+        if (isRefining(node, ProjectedSize.of(box, camera.inViewPixelsPerBlock()), camera) && isGivingWay(node, camera)) {
             node.gaveWay(true);
             node.markDescended();
-            outOfViewDescendedKeys.add(node.key());
+            outOfViewDescendedKeys.add(node.getKey());
             descend(node);
             return;
         }
 
         node.gaveWay(false);
-        MeshSummary mesh = node.mesh();
+        MeshSummary mesh = node.getMesh();
         if (mesh == null) {
-            waiting(node.key(), node);
+            waiting(node.getKey(), node);
             return;
         }
 
-        if (childrenStandIn(node)) {
+        if (areChildrenStandingIn(node)) {
             node.markDescended();
-            outOfViewDescendedKeys.add(node.key());
+            outOfViewDescendedKeys.add(node.getKey());
             descend(node);
             return;
         }
 
-        outOfViewDrawnKeys.add(node.key());
+        outOfViewDrawnKeys.add(node.getKey());
         if (!mesh.isEmpty()) {
             outOfViewDrawn.add(mesh);
         }
     }
 
     private static void keepChildren(TreeNode node, long walk) {
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
-            TreeNode child = node.child(octant);
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
+            TreeNode child = node.getChild(octant);
             if (child != null) {
                 child.seen(walk);
             }
@@ -356,24 +356,24 @@ final class TreeTraversal {
     }
 
     private void collectOutOfView(TreeNode node, CameraFrame camera, double farBlocks) {
-        box.set(extent.frame(), node.key(), camera);
+        box.set(extent.frame(), node.getKey(), camera);
 
-        if (box.horizontalDistance() > farBlocks) {
+        if (box.horizontalDistanceBlocks() > farBlocks) {
             return;
         }
 
-        float size = ProjectedSize.of(box, camera.pixelsPerBlock());
-        if (node.level() <= extent.lowestLevel() || size <= camera.subdivisionPixels()
-                || !ChildDemand.withinHorizon(box, horizon)) {
+        float sizePixels = ProjectedSize.of(box, camera.pixelsPerBlock());
+        if (node.getLevel() <= extent.lowestLevel() || sizePixels <= camera.subdivisionPixels()
+                || !ChildDemand.isWithinHorizon(box, horizon)) {
             return;
         }
 
         if (node.missingOctants() != OccupancyMask.EMPTY) {
-            candidates.add(new Candidate(node, size, 0.0F, size));
+            candidates.add(new Candidate(node, sizePixels, 0.0F, sizePixels));
         }
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
-            TreeNode child = node.child(octant);
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
+            TreeNode child = node.getChild(octant);
             if (child != null) {
                 next.add(child);
             }
@@ -381,15 +381,15 @@ final class TreeTraversal {
     }
 
     private int hand(List<Candidate> from, int budget, List<TreeNode> into, FloatArrayList sizes, CameraFrame camera,
-            float pixelsPerBlock, boolean centerFirst) {
-        from.sort(centerFirst ? CENTER_FIRST : NEAREST_COLUMN_FIRST);
+            float pixelsPerBlock, boolean isCenterFirst) {
+        from.sort(isCenterFirst ? CENTER_FIRST : NEAREST_COLUMN_FIRST);
         int left = budget;
 
         for (Candidate candidate : from) {
             TreeNode parent = candidate.node();
             int missing = parent.missingOctants();
-            float priority = centerFirst ? ProjectedSize.offAxis(candidate.size(), candidate.angle())
-                    : candidate.size();
+            float priority = isCenterFirst ? ProjectedSize.offAxis(candidate.sizePixels(), candidate.angleRadians())
+                    : candidate.sizePixels();
 
             while (missing != 0 && left > 0) {
                 int octant = Integer.numberOfTrailingZeros(missing);
@@ -414,9 +414,9 @@ final class TreeTraversal {
     }
 
     private int handGrandchildren(int occupied, TreeNode child, int budget, List<TreeNode> into, FloatArrayList sizes,
-            float size, CameraFrame camera, float pixelsPerBlock) {
-        box.set(extent.frame(), child.key(), camera);
-        if (occupied == OccupancyMask.EMPTY || !refines(child, ProjectedSize.of(box, pixelsPerBlock), camera)) {
+            float sizePixels, CameraFrame camera, float pixelsPerBlock) {
+        box.set(extent.frame(), child.getKey(), camera);
+        if (occupied == OccupancyMask.EMPTY || !isRefining(child, ProjectedSize.of(box, pixelsPerBlock), camera)) {
             return budget;
         }
 
@@ -429,7 +429,7 @@ final class TreeTraversal {
             }
 
             into.add(grandchild);
-            sizes.add(size);
+            sizes.add(sizePixels);
             left--;
             remaining &= remaining - 1;
         }
@@ -438,16 +438,16 @@ final class TreeTraversal {
     }
 
     private void descend(TreeNode node) {
-        int occupied = node.occupancy();
+        int occupied = node.getOccupancy();
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             if (!OccupancyMask.isSet(occupied, octant)) {
                 continue;
             }
 
-            TreeNode child = node.child(octant);
+            TreeNode child = node.getChild(octant);
             if (child == null) {
-                waiting(CellKey.child(node.key(), octant), null);
+                waiting(CellKey.child(node.getKey(), octant), null);
             } else {
                 next.add(child);
             }
@@ -455,39 +455,39 @@ final class TreeTraversal {
     }
 
     private void draw(TreeNode node) {
-        MeshSummary mesh = node.mesh();
+        MeshSummary mesh = node.getMesh();
         if (mesh == null) {
-            waiting(node.key(), node);
+            waiting(node.getKey(), node);
             return;
         }
 
-        if (childrenStandIn(node)) {
+        if (areChildrenStandingIn(node)) {
             node.markDescended();
-            descendedKeys.add(node.key());
+            descendedKeys.add(node.getKey());
             descend(node);
             return;
         }
 
-        drawnKeys.add(node.key());
+        drawnKeys.add(node.getKey());
         if (!mesh.isEmpty()) {
             drawn.add(mesh);
         }
     }
 
-    private boolean childrenStandIn(TreeNode node) {
-        if (!node.stale()) {
+    private boolean areChildrenStandingIn(TreeNode node) {
+        if (!node.isStale()) {
             return false;
         }
 
-        if (!node.building()) {
+        if (!node.isBuilding()) {
             rebuilds.add(node);
         }
 
-        return node.childrenMeshed();
+        return node.areChildrenMeshed();
     }
 
     private void waiting(long key, @Nullable TreeNode node) {
-        if (listing) {
+        if (isListing) {
             outOfViewWaitingKeys.add(key);
             pendingOutOfView.waiting(extent.frame(), key);
             front.waitingOutside(key);

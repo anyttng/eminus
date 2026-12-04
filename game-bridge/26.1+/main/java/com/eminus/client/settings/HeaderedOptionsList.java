@@ -13,19 +13,19 @@ import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
 
 final class HeaderedOptionsList extends OptionsList {
-    private static final int HEADER_LINES = 2;
+    private static final int HEADER_LINE_COUNT = 2;
 
     private final Screen screen;
 
-    HeaderedOptionsList(Minecraft minecraft, int width, OptionsSubScreen screen) {
-        super(minecraft, width, screen);
+    HeaderedOptionsList(Minecraft minecraft, int widthPixels, OptionsSubScreen screen) {
+        super(minecraft, widthPixels, screen);
         this.screen = screen;
     }
 
     void addPlainHeader(Component text) {
-        int lineHeight = this.screen.getFont().lineHeight;
-        int paddingTop = this.children().isEmpty() ? 0 : lineHeight * HEADER_LINES;
-        this.addEntry(new PlainHeader(this.screen, text, paddingTop), paddingTop + lineHeight * HEADER_LINES);
+        int lineHeightPixels = this.screen.getFont().lineHeight;
+        int paddingTop = this.children().isEmpty() ? 0 : lineHeightPixels * HEADER_LINE_COUNT;
+        this.addEntry(new PlainHeader(this.screen, text, paddingTop), paddingTop + lineHeightPixels * HEADER_LINE_COUNT);
     }
 
     private static final class PlainHeader extends OptionsList.AbstractEntry {

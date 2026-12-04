@@ -18,11 +18,11 @@ public final class SectionDebounce {
         this.windowMillis = windowMillis;
     }
 
-    public int size() {
+    public int getSize() {
         return marked.size();
     }
 
-    public boolean holds(long sectionNode) {
+    public boolean isHolding(long sectionNode) {
         return marked.containsKey(sectionNode);
     }
 

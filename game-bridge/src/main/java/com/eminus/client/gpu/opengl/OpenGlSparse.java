@@ -37,7 +37,7 @@ final class OpenGlSparse implements Sparse {
     }
 
     @Override
-    public long pageBytes() {
+    public long getPageBytes() {
         return pageBytes;
     }
 

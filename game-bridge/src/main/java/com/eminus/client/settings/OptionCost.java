@@ -28,7 +28,7 @@ public enum OptionCost {
             this.key = key;
         }
 
-        public String key() {
+        public String getKey() {
             return key;
         }
     }
@@ -41,11 +41,11 @@ public enum OptionCost {
         this.impact = impact;
     }
 
-    public Restart restart() {
+    public Restart getRestart() {
         return restart;
     }
 
-    public @Nullable SettingImpact impact() {
+    public @Nullable SettingImpact getImpact() {
         return impact;
     }
 }

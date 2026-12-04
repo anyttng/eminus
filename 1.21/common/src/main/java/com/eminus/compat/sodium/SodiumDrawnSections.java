@@ -13,14 +13,14 @@ public final class SodiumDrawnSections {
     private static Reach published = Reach.NONE;
 
     public static void traversal(int cameraX, int cameraY, int cameraZ, float fracX, float fracY, float fracZ,
-            float searchDistance) {
-        if (!IrisShaderPack.renderingShadowPass()) {
-            pending = new Reach(cameraX, cameraY, cameraZ, fracX, fracY, fracZ, searchDistance);
+            float searchDistanceBlocks) {
+        if (!IrisShaderPack.isRenderingShadowPass()) {
+            pending = new Reach(cameraX, cameraY, cameraZ, fracX, fracY, fracZ, searchDistanceBlocks);
         }
     }
 
-    public static void visited(int sectionX, int sectionY, int sectionZ, boolean built) {
-        if (built) {
+    public static void visited(int sectionX, int sectionY, int sectionZ, boolean isBuilt) {
+        if (isBuilt) {
             VISITED.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
         }
     }
@@ -36,36 +36,36 @@ public final class SodiumDrawnSections {
     }
 
     public static void publish() {
-        if (IrisShaderPack.renderingShadowPass()) {
+        if (IrisShaderPack.isRenderingShadowPass()) {
             return;
         }
 
         published = pending;
     }
 
-    public static boolean drawn(int sectionX, int sectionY, int sectionZ) {
+    public static boolean isDrawn(int sectionX, int sectionY, int sectionZ) {
         return VISITED.contains(SectionPos.asLong(sectionX, sectionY, sectionZ))
-                && published.covers(sectionX, sectionY, sectionZ);
+                && published.isCovering(sectionX, sectionY, sectionZ);
     }
 
     // Repeats OcclusionCuller.isWithinRenderDistance, which Sodium keeps private.
-    record Reach(int cameraX, int cameraY, int cameraZ, float fracX, float fracY, float fracZ, float searchDistance) {
+    record Reach(int cameraX, int cameraY, int cameraZ, float fracX, float fracY, float fracZ, float searchDistanceBlocks) {
         static final Reach NONE = new Reach(0, 0, 0, 0.0F, 0.0F, 0.0F, 0.0F);
 
         private static final int SECTION_SHIFT = 4;
         private static final int SECTION_BLOCKS = 1 << SECTION_SHIFT;
-        private static final int BOX_MARGIN = 1;
+        private static final int BOX_MARGIN_BLOCKS = 1;
 
-        boolean covers(int sectionX, int sectionY, int sectionZ) {
+        boolean isCovering(int sectionX, int sectionY, int sectionZ) {
             float dx = nearestToZero((sectionX << SECTION_SHIFT) - cameraX) - fracX;
             float dy = nearestToZero((sectionY << SECTION_SHIFT) - cameraY) - fracY;
             float dz = nearestToZero((sectionZ << SECTION_SHIFT) - cameraZ) - fracZ;
-            return dx * dx + dz * dz < searchDistance * searchDistance && Math.abs(dy) < searchDistance;
+            return dx * dx + dz * dz < searchDistanceBlocks * searchDistanceBlocks && Math.abs(dy) < searchDistanceBlocks;
         }
 
         private static int nearestToZero(int offset) {
-            int min = offset - BOX_MARGIN;
-            int max = offset + SECTION_BLOCKS + BOX_MARGIN;
+            int min = offset - BOX_MARGIN_BLOCKS;
+            int max = offset + SECTION_BLOCKS + BOX_MARGIN_BLOCKS;
             if (min > 0) {
                 return min;
             }

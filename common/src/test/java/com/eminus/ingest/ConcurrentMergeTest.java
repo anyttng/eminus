@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Timeout;
 class ConcurrentMergeTest {
     private static final int SECTIONS_PER_SIDE = 2;
     private static final int SECTIONS = SECTIONS_PER_SIDE * SECTIONS_PER_SIDE * SECTIONS_PER_SIDE;
-    private static final int SIDE = SectionPyramid.SECTION_SIDE;
-    private static final int VOXELS_PER_SECTION = SIDE * SIDE * SIDE;
+    private static final int SIDE_BLOCKS = SectionPyramid.SECTION_SIDE_BLOCKS;
+    private static final int VOXELS_PER_SECTION = SIDE_BLOCKS * SIDE_BLOCKS * SIDE_BLOCKS;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int FULL_OPACITY = 15;
@@ -61,7 +61,7 @@ class ConcurrentMergeTest {
 
         for (int section = 0; section < SECTIONS; section++) {
             int index = section;
-            harness.service().enqueue(scratch -> mergeSection(index, start, done, failure));
+            harness.getService().enqueue(scratch -> mergeSection(index, start, done, failure));
         }
 
         start.countDown();
@@ -97,42 +97,42 @@ class ConcurrentMergeTest {
     }
 
     private int countMismatches(Cell cell) {
-        int mismatches = 0;
+        int mismatchCount = 0;
 
         for (int index = 0; index < SECTIONS; index++) {
-            int originX = CellFrame.voxelX(sectionX(index) * SIDE, LOWEST_STORED_LEVEL);
-            int originY = frame.voxelY(sectionY(index) * SIDE, LOWEST_STORED_LEVEL);
-            int originZ = CellFrame.voxelZ(sectionZ(index) * SIDE, LOWEST_STORED_LEVEL);
+            int originX = CellFrame.voxelX(sectionX(index) * SIDE_BLOCKS, LOWEST_STORED_LEVEL);
+            int originY = frame.voxelY(sectionY(index) * SIDE_BLOCKS, LOWEST_STORED_LEVEL);
+            int originZ = CellFrame.voxelZ(sectionZ(index) * SIDE_BLOCKS, LOWEST_STORED_LEVEL);
 
-            for (int y = 0; y < SIDE; y++) {
-                for (int z = 0; z < SIDE; z++) {
-                    for (int x = 0; x < SIDE; x++) {
+            for (int y = 0; y < SIDE_BLOCKS; y++) {
+                for (int z = 0; z < SIDE_BLOCKS; z++) {
+                    for (int x = 0; x < SIDE_BLOCKS; x++) {
                         if (cell.get(originX + x, originY + y, originZ + z) != entryOf(index, x, y, z)) {
-                            mismatches++;
+                            mismatchCount++;
                         }
                     }
                 }
             }
         }
 
-        return mismatches;
+        return mismatchCount;
     }
 
     private static void fill(SectionPyramid pyramid, int index) {
         pyramid.reset();
-        long[] level = pyramid.level(LOWEST_STORED_LEVEL);
+        long[] level = pyramid.getLevel(LOWEST_STORED_LEVEL);
 
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
-                    level[SectionPyramid.indexAt(SIDE, x, y, z)] = entryOf(index, x, y, z);
+        for (int y = 0; y < SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SIDE_BLOCKS; x++) {
+                    level[SectionPyramid.indexAt(SIDE_BLOCKS, x, y, z)] = entryOf(index, x, y, z);
                 }
             }
         }
     }
 
     private static long entryOf(int index, int x, int y, int z) {
-        int stateId = FIRST_STATE_ID + index * VOXELS_PER_SECTION + SectionPyramid.indexAt(SIDE, x, y, z);
+        int stateId = FIRST_STATE_ID + index * VOXELS_PER_SECTION + SectionPyramid.indexAt(SIDE_BLOCKS, x, y, z);
         return VoxelEntry.pack(stateId, 0, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0));
     }
 

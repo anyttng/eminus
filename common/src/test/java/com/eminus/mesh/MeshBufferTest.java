@@ -38,7 +38,7 @@ class MeshBufferTest {
         fill(buffer);
 
         assertEquals(flat, buffer.colorIndex(WATER_BLUE, CORNERS));
-        assertTrue(buffer.lostPlacements());
+        assertTrue(buffer.hasLostPlacements());
     }
 
     @Test
@@ -48,7 +48,7 @@ class MeshBufferTest {
         fill(buffer);
 
         assertEquals(CORNERS, buffer.placementAt(buffer.colorIndex(SWAMP_GREEN, CORNERS)));
-        assertFalse(buffer.lostPlacements());
+        assertFalse(buffer.hasLostPlacements());
     }
 
     @Test
@@ -61,7 +61,7 @@ class MeshBufferTest {
         fill(buffer);
 
         assertEquals(CORNERS, buffer.placementAt(buffer.colorIndex(WATER_BLUE, CORNERS)));
-        assertFalse(buffer.lostPlacements());
+        assertFalse(buffer.hasLostPlacements());
     }
 
     @Test
@@ -73,8 +73,8 @@ class MeshBufferTest {
         CellMesh mesh = buffer.freeze(KEY, OccupancyMask.EMPTY);
 
         assertEquals(0, mesh.occlusion().length);
-        assertEquals(OcclusionWord.NONE, mesh.occlusion(1));
-        assertEquals(mesh.quadCount() + mesh.colors().length, mesh.slotCount());
+        assertEquals(OcclusionWord.NONE, mesh.getOcclusion(1));
+        assertEquals(mesh.getQuadCount() + mesh.colors().length, mesh.getSlotCount());
     }
 
     @Test
@@ -85,8 +85,8 @@ class MeshBufferTest {
 
         CellMesh mesh = buffer.freeze(KEY, OccupancyMask.EMPTY);
 
-        assertEquals(OcclusionWord.slots(2), mesh.occlusion().length);
-        assertEquals(OcclusionWord.LOW_U, mesh.occlusion(1));
+        assertEquals(OcclusionWord.slotCount(2), mesh.occlusion().length);
+        assertEquals(OcclusionWord.LOW_U, mesh.getOcclusion(1));
     }
 
     private static long quad(int x) {

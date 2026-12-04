@@ -63,7 +63,7 @@ public final class ModelBakery implements ModelSource {
     private final Thread thread = new Thread(this::serve, THREAD_NAME);
     private final BakedModel placeholder = BakedModel.solid(PLACEHOLDER_COLOR);
 
-    private volatile boolean running = true;
+    private volatile boolean isRunning = true;
 
     private ModelBakery(StateBaker baker, PackBlocks packBlocks) {
         this.baker = baker;
@@ -93,11 +93,11 @@ public final class ModelBakery implements ModelSource {
         return known == null ? MISSING : known;
     }
 
-    public boolean positional(BlockState state) {
+    public boolean isPositional(BlockState state) {
         return positionalStates.contains(state);
     }
 
-    public boolean fluidOverlaid(BlockState state) {
+    public boolean isFluidOverlaid(BlockState state) {
         return overlaidFluidStates.contains(state);
     }
 
@@ -121,23 +121,23 @@ public final class ModelBakery implements ModelSource {
     }
 
     public int oneSidedModelId(int modelId) {
-        return oneSidedIds.computeIfAbsent(modelId, id -> models.register(model(id).oneSided()));
+        return oneSidedIds.computeIfAbsent(modelId, id -> models.register(getModel(id).oneSided()));
     }
 
     public int inwardModelId(int seabedModelId, int fluidModelId) {
         long pair = (long) seabedModelId << Integer.SIZE | (fluidModelId & LOW_WORD);
         return inwardIds.computeIfAbsent(pair,
-                key -> models.register(model(seabedModelId).inward(model(fluidModelId))));
+                key -> models.register(getModel(seabedModelId).inward(getModel(fluidModelId))));
     }
 
     @Override
-    public BakedModel model(int modelId) {
+    public BakedModel getModel(int modelId) {
         return Objects.requireNonNull(models.value(modelId), "model ids come from register");
     }
 
     @Override
-    public int modelCount() {
-        return models.size();
+    public int getModelCount() {
+        return models.getSize();
     }
 
     public int request(BlockState state, Runnable whenBaked) {
@@ -164,7 +164,7 @@ public final class ModelBakery implements ModelSource {
     }
 
     public void stop() {
-        running = false;
+        isRunning = false;
         thread.interrupt();
 
         try {
@@ -197,7 +197,7 @@ public final class ModelBakery implements ModelSource {
     }
 
     private void serve() {
-        while (running) {
+        while (isRunning) {
             Request request;
 
             try {
@@ -306,11 +306,11 @@ public final class ModelBakery implements ModelSource {
                     models.register(stamped(baked.submerged(), fluid == null ? statePackId : fluidPackId)));
         }
 
-        if (baked.positional()) {
+        if (baked.isPositional()) {
             positionalStates.add(state);
         }
 
-        if (baker.fluidOverlaid(state)) {
+        if (baker.isFluidOverlaid(state)) {
             overlaidFluidStates.add(state);
         }
 

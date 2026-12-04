@@ -24,12 +24,12 @@ public final class LightReading {
     public static final int STATE_ID = 3;
     public static final int SKY = 4;
     public static final int BLOCK = 5;
-    public static final int WIDTH = 6;
+    public static final int FIELD_COUNT = 6;
 
     public static @Nullable CompletableFuture<List<long[]>> start(int minX, int minY, int minZ, int maxX, int maxY,
             int maxZ) {
-        DimensionRuntime runtime = ClientSession.runtime();
-        EminusInstance instance = ClientSession.instance();
+        DimensionRuntime runtime = ClientSession.getRuntime();
+        EminusInstance instance = ClientSession.getInstance();
         if (runtime == null || instance == null) {
             return null;
         }
@@ -47,8 +47,8 @@ public final class LightReading {
 
     private static List<long[]> read(DimensionRuntime runtime, int minX, int minY, int minZ, int maxX, int maxY,
             int maxZ) {
-        CellFrame cells = runtime.frame();
-        CellCache cache = runtime.cells();
+        CellFrame cells = runtime.getFrame();
+        CellCache cache = runtime.getCells();
         Long2ObjectOpenHashMap<CellHandle> open = new Long2ObjectOpenHashMap<>();
         List<long[]> rows = new ArrayList<>();
 
@@ -61,7 +61,7 @@ public final class LightReading {
                         int voxelY = cells.voxelY(y, DetailLevel.MIN);
                         int voxelZ = CellFrame.voxelZ(z, DetailLevel.MIN);
                         long entry = handle.withCell(cell -> cell.get(voxelX, voxelY, voxelZ));
-                        long[] row = new long[WIDTH];
+                        long[] row = new long[FIELD_COUNT];
                         row[X] = x;
                         row[Y] = y;
                         row[Z] = z;

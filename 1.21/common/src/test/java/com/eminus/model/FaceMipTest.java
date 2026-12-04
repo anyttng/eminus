@@ -29,39 +29,39 @@ class FaceMipTest {
                 FaceMip.drawnBy(new Sprite[] {CUTOUT, UNMIPPED_CUTOUT, null, UNMIPPED_CUTOUT}));
     }
 
-    private record MipSprite(MipStrategy mipStrategy, boolean mipped) implements Sprite {
+    private record MipSprite(MipStrategy mipStrategy, boolean isMipped) implements Sprite {
         @Override
-        public int width() {
+        public int getWidthTexels() {
             return 1;
         }
 
         @Override
-        public int height() {
+        public int getHeightTexels() {
             return 1;
         }
 
         @Override
-        public float u0() {
+        public float getU0() {
             return 0.0F;
         }
 
         @Override
-        public float u1() {
+        public float getU1() {
             return 1.0F;
         }
 
         @Override
-        public float v0() {
+        public float getV0() {
             return 0.0F;
         }
 
         @Override
-        public float v1() {
+        public float getV1() {
             return 1.0F;
         }
 
         @Override
-        public int[] argb() {
+        public int[] readArgb() {
             return new int[1];
         }
     }

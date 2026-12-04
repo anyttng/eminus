@@ -18,7 +18,7 @@ public final class RecordedWrites implements WriteLatch.Report {
     }
 
     @Override
-    public void latched(int failures) {
+    public void latched(int failureCount) {
         latches.incrementAndGet();
     }
 
@@ -39,27 +39,27 @@ public final class RecordedWrites implements WriteLatch.Report {
         droppedCells.set(dropped);
     }
 
-    public int firstFailures() {
+    public int getFirstFailureCount() {
         return firstFailures.get();
     }
 
-    public int latches() {
+    public int getLatchCount() {
         return latches.get();
     }
 
-    public int dropAnnouncements() {
+    public int getDropAnnouncementCount() {
         return dropAnnouncements.get();
     }
 
-    public int recoveries() {
+    public int getRecoveryCount() {
         return recoveries.get();
     }
 
-    public int failingCloses() {
+    public int getFailingCloseCount() {
         return failingCloses.get();
     }
 
-    public int droppedCells() {
+    public int getDroppedCellCount() {
         return droppedCells.get();
     }
 }

@@ -22,29 +22,29 @@ final class TreeChurn {
     private final LongOpenHashSet evictedBuilt = new LongOpenHashSet();
 
     private long requestedAgain;
-    private long firstBuilds;
+    private long firstBuildCount;
     private long evictedUnwanted;
     private long evictedFar;
-    private boolean anchored;
+    private boolean isAnchored;
     private double anchorX;
     private double anchorZ;
 
     void requested(TreeNode node) {
-        if (evictedBuilt.remove(node.key())) {
+        if (evictedBuilt.remove(node.getKey())) {
             requestedAgain++;
         } else {
-            firstBuilds++;
+            firstBuildCount++;
         }
     }
 
     void removed(TreeNode node) {
-        if (node.mesh() != null) {
-            evictedBuilt.add(node.key());
+        if (node.getMesh() != null) {
+            evictedBuilt.add(node.getKey());
         }
     }
 
-    void evicted(boolean unwanted) {
-        if (unwanted) {
+    void evicted(boolean isUnwanted) {
+        if (isUnwanted) {
             evictedUnwanted++;
         } else {
             evictedFar++;
@@ -54,26 +54,26 @@ final class TreeChurn {
     void moved(double eyeX, double eyeZ) {
         double dx = eyeX - anchorX;
         double dz = eyeZ - anchorZ;
-        if (!anchored || dx * dx + dz * dz >= FORGET_BLOCKS_SQUARED) {
-            anchored = true;
+        if (!isAnchored || dx * dx + dz * dz >= FORGET_BLOCKS_SQUARED) {
+            isAnchored = true;
             anchorX = eyeX;
             anchorZ = eyeZ;
             evictedBuilt.clear();
         }
     }
 
-    Map<String, Long> reading(int nodes, int capacity, TreeHorizon horizon) {
+    Map<String, Long> reading(int nodeCount, int capacity, TreeHorizon horizon) {
         Map<String, Long> reading = new LinkedHashMap<>();
         reading.put(REQUESTED_AGAIN, requestedAgain);
-        reading.put(FIRST_BUILDS, firstBuilds);
+        reading.put(FIRST_BUILDS, firstBuildCount);
         reading.put(EVICTED_UNWANTED, evictedUnwanted);
         reading.put(EVICTED_FAR, evictedFar);
         reading.put(REMEMBERED, (long) evictedBuilt.size());
-        reading.put(NODES, (long) nodes);
+        reading.put(NODES, (long) nodeCount);
         reading.put(CAPACITY, (long) capacity);
-        reading.put(HORIZON, horizon.horizon() == TreeHorizon.UNBOUNDED
-                ? UNBOUNDED_HORIZON : Math.round(horizon.horizon()));
-        reading.put(HORIZON_LOCKED, horizon.locked() ? 1L : 0L);
+        reading.put(HORIZON, horizon.getHorizon() == TreeHorizon.UNBOUNDED
+                ? UNBOUNDED_HORIZON : Math.round(horizon.getHorizon()));
+        reading.put(HORIZON_LOCKED, horizon.isLocked() ? 1L : 0L);
         return reading;
     }
 }

@@ -115,12 +115,12 @@ class SettingsFileTest {
                 }
                 """);
 
-        assertFalse(loaded.ingestion());
+        assertFalse(loaded.isIngestionOn());
         assertEquals(Settings.DEFAULT_LOD_CHOICE, loaded.lodChoice());
         assertEquals(Settings.DEFAULT_FAR_RENDER_CELLS, loaded.farRenderCells());
         assertEquals(Settings.DEFAULT_DETAIL_DISTANCE, loaded.detailDistance());
-        assertEquals(Settings.DEFAULT_FOG, loaded.fog());
-        assertEquals(Settings.DEFAULT_FADE, loaded.fade());
+        assertEquals(Settings.HAS_FOG_BY_DEFAULT, loaded.hasFog());
+        assertEquals(Settings.HAS_FADE_BY_DEFAULT, loaded.hasFade());
     }
 
     @Test
@@ -133,7 +133,7 @@ class SettingsFileTest {
                 """);
 
         assertEquals(Settings.DEFAULT_LOD_CHOICE, loaded.lodChoice());
-        assertEquals(Settings.defaults().workerThreads(), loaded.workerThreads());
+        assertEquals(Settings.defaults().workerThreadCount(), loaded.workerThreadCount());
     }
 
     @Test
@@ -144,10 +144,10 @@ class SettingsFileTest {
                   "far_render_cells": %d,
                   "worker_threads": %d
                 }
-                """.formatted(Settings.MAX_FAR_RENDER_CELLS + 1, Settings.MAX_WORKER_THREADS + 1));
+                """.formatted(Settings.MAX_FAR_RENDER_CELLS + 1, Settings.MAX_WORKER_THREAD_COUNT + 1));
 
         assertEquals(defaults.farRenderCells(), loaded.farRenderCells());
-        assertEquals(defaults.workerThreads(), loaded.workerThreads());
+        assertEquals(defaults.workerThreadCount(), loaded.workerThreadCount());
     }
 
     @Test
@@ -163,13 +163,13 @@ class SettingsFileTest {
         Settings loaded = loadJson("{\"detail_distance\": \"ultra\"}");
 
         assertEquals(DetailDistance.ULTRA, loaded.detailDistance());
-        assertEquals(defaults.ingestion(), loaded.ingestion());
+        assertEquals(defaults.isIngestionOn(), loaded.isIngestionOn());
         assertEquals(defaults.lodChoice(), loaded.lodChoice());
         assertEquals(defaults.customLod(), loaded.customLod());
         assertEquals(defaults.farRenderCells(), loaded.farRenderCells());
-        assertEquals(defaults.workerThreads(), loaded.workerThreads());
-        assertEquals(defaults.fog(), loaded.fog());
-        assertEquals(defaults.fade(), loaded.fade());
+        assertEquals(defaults.workerThreadCount(), loaded.workerThreadCount());
+        assertEquals(defaults.hasFog(), loaded.hasFog());
+        assertEquals(defaults.hasFade(), loaded.hasFade());
     }
 
     @Test
@@ -183,9 +183,9 @@ class SettingsFileTest {
                 }
                 """);
 
-        assertFalse(loaded.ingestion());
+        assertFalse(loaded.isIngestionOn());
         assertEquals(Settings.DEFAULT_DETAIL_DISTANCE, loaded.detailDistance());
-        assertEquals(Settings.DEFAULT_FOG, loaded.fog());
+        assertEquals(Settings.HAS_FOG_BY_DEFAULT, loaded.hasFog());
     }
 
     @Test
@@ -253,7 +253,7 @@ class SettingsFileTest {
 
             SettingsFile.save(file, written);
 
-            assertEquals(occlusion, SettingsFile.load(file).lodQuality().cornerOcclusion(), occlusion.key());
+            assertEquals(occlusion, SettingsFile.load(file).lodQuality().cornerOcclusion(), occlusion.getKey());
         }
     }
 
@@ -267,8 +267,8 @@ class SettingsFileTest {
             SettingsFile.save(file, written);
             String content = Files.readString(file, StandardCharsets.UTF_8);
 
-            assertTrue(content.contains("\"lod_grass_and_flowers\": \"" + value.key() + "\""), content);
-            assertEquals(value, SettingsFile.load(file).lodQuality().grassAndFlowers(), value.key());
+            assertTrue(content.contains("\"lod_grass_and_flowers\": \"" + value.getKey() + "\""), content);
+            assertEquals(value, SettingsFile.load(file).lodQuality().grassAndFlowers(), value.getKey());
         }
     }
 
@@ -335,7 +335,7 @@ class SettingsFileTest {
                 }
                 """);
 
-        assertEquals(new LodQuality(fallback.storedLevel(), LeafMode.OPAQUE, fallback.grassAndFlowers(), fallback.fullTextures(),
+        assertEquals(new LodQuality(fallback.storedLevel(), LeafMode.OPAQUE, fallback.grassAndFlowers(), fallback.hasFullTextures(),
                 fallback.cornerOcclusion()),
                 loaded.customLod());
     }
@@ -357,11 +357,11 @@ class SettingsFileTest {
         Settings loaded = loadJson(STORED_SETTINGS.formatted("true", ""));
         String content = Files.readString(file, StandardCharsets.UTF_8);
 
-        assertEquals(Settings.DEFAULT_LOD_ANIMATIONS, loaded.lodAnimations());
+        assertEquals(Settings.ARE_LOD_ANIMATIONS_ON_BY_DEFAULT, loaded.areLodAnimationsOn());
         assertEquals(24, loaded.farRenderCells());
         assertTrue(content.contains("// Whether a shader pack that ships the Eminus contract may sway"), content);
         assertTrue(content.contains("\"" + SettingsFile.LOD_ANIMATIONS_KEY + "\": "
-                + Settings.DEFAULT_LOD_ANIMATIONS), content);
+                + Settings.ARE_LOD_ANIMATIONS_ON_BY_DEFAULT), content);
         assertEquals(loaded, SettingsFile.load(file));
     }
 
@@ -371,7 +371,7 @@ class SettingsFileTest {
 
         Settings loaded = loadJson(written);
 
-        assertEquals(Settings.DEFAULT_FOG, loaded.fog());
+        assertEquals(Settings.HAS_FOG_BY_DEFAULT, loaded.hasFog());
         assertEquals(written, Files.readString(configDir.resolve(SettingsService.FILE_NAME), StandardCharsets.UTF_8));
     }
 
@@ -381,8 +381,8 @@ class SettingsFileTest {
 
         Settings loaded = loadJson(written);
 
-        assertEquals(Settings.DEFAULT_FOG, loaded.fog());
-        assertEquals(Settings.DEFAULT_LOD_ANIMATIONS, loaded.lodAnimations());
+        assertEquals(Settings.HAS_FOG_BY_DEFAULT, loaded.hasFog());
+        assertEquals(Settings.ARE_LOD_ANIMATIONS_ON_BY_DEFAULT, loaded.areLodAnimationsOn());
         assertEquals(written, Files.readString(configDir.resolve(SettingsService.FILE_NAME), StandardCharsets.UTF_8));
     }
 

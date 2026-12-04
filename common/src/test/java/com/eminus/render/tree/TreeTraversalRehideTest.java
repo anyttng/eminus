@@ -34,8 +34,8 @@ class TreeTraversalRehideTest {
         TreeNode lower = meshedRoot(lowerKey, OccupancyMask.EMPTY);
         meshedRoot(upperKey, TWO_OCTANTS);
 
-        assertTrue(list(far(), WALK).meshes().contains(lower.mesh()));
-        assertTrue(list(inside(), WALK + 1).meshes().contains(lower.mesh()));
+        assertTrue(list(far(), WALK).meshes().contains(lower.getMesh()));
+        assertTrue(list(inside(), WALK + 1).meshes().contains(lower.getMesh()));
     }
 
     @Test
@@ -43,7 +43,7 @@ class TreeTraversalRehideTest {
         meshedRoot(lowerKey, TWO_OCTANTS);
         TreeNode upper = meshedRoot(upperKey, OccupancyMask.EMPTY);
 
-        assertFalse(list(inside(), WALK).meshes().contains(upper.mesh()));
+        assertFalse(list(inside(), WALK).meshes().contains(upper.getMesh()));
     }
 
     @Test
@@ -53,11 +53,11 @@ class TreeTraversalRehideTest {
         CameraFrame level = FakeCameras.looking(INSIDE, INSIDE_UPPER, INSIDE, 1.0F, 0.0F, 0.0F, FAR_CELLS,
                 FakeCameras.CLOSE_PIXELS_PER_BLOCK);
 
-        assertTrue(list(level, WALK).meshes().contains(upper.mesh()));
+        assertTrue(list(level, WALK).meshes().contains(upper.getMesh()));
     }
 
     private RenderList list(CameraFrame camera, long walk) {
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
         return traversal.list(camera);
     }
 

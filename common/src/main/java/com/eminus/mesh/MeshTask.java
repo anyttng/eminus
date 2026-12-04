@@ -5,8 +5,8 @@ import com.eminus.cell.cache.CellHandle;
 
 import org.jspecify.annotations.Nullable;
 
-public record MeshTask(long key, boolean retried, @Nullable CellHandle held, int references, long request,
-        float priority, boolean fills, long queued) {
+public record MeshTask(long key, boolean isRetried, @Nullable CellHandle held, int referenceCount, long request,
+        float priority, boolean isFirstMesh, long queuedNanos) {
     public static final long NO_REQUEST = 0L;
     public static final float LOWEST_PRIORITY = 0.0F;
 
@@ -16,9 +16,9 @@ public record MeshTask(long key, boolean retried, @Nullable CellHandle held, int
         return new MeshTask(key, false, null, NO_REFERENCES, NO_REQUEST, LOWEST_PRIORITY, true, System.nanoTime());
     }
 
-    public static MeshTask carrying(long key, @Nullable CellHandle held, int references, long request,
-            float priority, boolean fills) {
-        return new MeshTask(key, false, held, references, request, priority, fills, System.nanoTime());
+    public static MeshTask carrying(long key, @Nullable CellHandle held, int referenceCount, long request,
+            float priority, boolean isFirstMesh) {
+        return new MeshTask(key, false, held, referenceCount, request, priority, isFirstMesh, System.nanoTime());
     }
 
     public int level() {
@@ -26,6 +26,6 @@ public record MeshTask(long key, boolean retried, @Nullable CellHandle held, int
     }
 
     public MeshTask retry() {
-        return new MeshTask(key, true, null, NO_REFERENCES, request, priority, fills, System.nanoTime());
+        return new MeshTask(key, true, null, NO_REFERENCES, request, priority, isFirstMesh, System.nanoTime());
     }
 }

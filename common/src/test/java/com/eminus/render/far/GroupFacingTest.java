@@ -20,34 +20,34 @@ class GroupFacingTest {
 
     @Test
     void anUpwardGroupIsDroppedFromBelowTheCell() {
-        assertFalse(GroupFacing.visible(Direction.UP.get3DDataValue(), bounds, INSIDE, BELOW, INSIDE));
+        assertFalse(GroupFacing.isVisible(Direction.UP.get3DDataValue(), bounds, INSIDE, BELOW, INSIDE));
     }
 
     @Test
     void anUpwardGroupIsKeptFromAboveTheCell() {
-        assertTrue(GroupFacing.visible(Direction.UP.get3DDataValue(), bounds, INSIDE, ABOVE, INSIDE));
+        assertTrue(GroupFacing.isVisible(Direction.UP.get3DDataValue(), bounds, INSIDE, ABOVE, INSIDE));
     }
 
     @Test
     void aDownwardGroupIsDroppedFromAboveTheCell() {
-        assertFalse(GroupFacing.visible(Direction.DOWN.get3DDataValue(), bounds, INSIDE, ABOVE, INSIDE));
+        assertFalse(GroupFacing.isVisible(Direction.DOWN.get3DDataValue(), bounds, INSIDE, ABOVE, INSIDE));
     }
 
     @Test
     void bothGroupsOfAnAxisAreKeptWhileTheCameraIsInsideTheCell() {
-        assertTrue(GroupFacing.visible(Direction.EAST.get3DDataValue(), bounds, INSIDE, INSIDE, INSIDE));
-        assertTrue(GroupFacing.visible(Direction.WEST.get3DDataValue(), bounds, INSIDE, INSIDE, INSIDE));
+        assertTrue(GroupFacing.isVisible(Direction.EAST.get3DDataValue(), bounds, INSIDE, INSIDE, INSIDE));
+        assertTrue(GroupFacing.isVisible(Direction.WEST.get3DDataValue(), bounds, INSIDE, INSIDE, INSIDE));
     }
 
     @Test
     void everyDirectionalGroupIsDroppedOnItsOwnAxisAlone() {
-        assertFalse(GroupFacing.visible(Direction.NORTH.get3DDataValue(), bounds, BELOW, BELOW, ABOVE));
-        assertTrue(GroupFacing.visible(Direction.SOUTH.get3DDataValue(), bounds, BELOW, BELOW, ABOVE));
+        assertFalse(GroupFacing.isVisible(Direction.NORTH.get3DDataValue(), bounds, BELOW, BELOW, ABOVE));
+        assertTrue(GroupFacing.isVisible(Direction.SOUTH.get3DDataValue(), bounds, BELOW, BELOW, ABOVE));
     }
 
     @Test
     void theDoubleSidedGroupIsNeverDropped() {
-        assertTrue(GroupFacing.visible(QuadGroups.DOUBLE_SIDED, bounds, BELOW, BELOW, BELOW));
-        assertTrue(GroupFacing.visible(QuadGroups.DOUBLE_SIDED, bounds, ABOVE, ABOVE, ABOVE));
+        assertTrue(GroupFacing.isVisible(QuadGroups.DOUBLE_SIDED, bounds, BELOW, BELOW, BELOW));
+        assertTrue(GroupFacing.isVisible(QuadGroups.DOUBLE_SIDED, bounds, ABOVE, ABOVE, ABOVE));
     }
 }

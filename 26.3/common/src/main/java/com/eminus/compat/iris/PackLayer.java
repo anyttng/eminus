@@ -40,7 +40,7 @@ import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 final class PackLayer {
-    private static final int NO_REACH = 0;
+    private static final int NO_REACH_CHUNKS = 0;
     private static final float HAND_DEPTH = 0.5F + HandRenderer.DEPTH * 0.5F;
 
     private static @Nullable PackLayer current;
@@ -72,7 +72,7 @@ final class PackLayer {
     private FarDraw.@Nullable PackVertex opaqueVertex;
     private final Matrix4f gameInverse = new Matrix4f();
     private final Matrix4f mergedProjection = new Matrix4f();
-    private boolean mergePending;
+    private boolean isMergePending;
 
     private PackLayer(IrisRenderingPipeline pipeline, @Nullable ShaderPack pack, NamespacedId dimension) {
         this.pipeline = pipeline;
@@ -116,27 +116,27 @@ final class PackLayer {
         }
 
         PackPath path = of(iris).path;
-        return path == null ? IntSet.of() : path.movedIds();
+        return path == null ? IntSet.of() : path.getMovedIds();
     }
 
-    static boolean readyFor(FarRenderer renderer) {
-        boolean ready = Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline pipeline
-                && of(pipeline).ready(renderer);
-        if (!ready) {
+    static boolean tryPrepareFor(FarRenderer renderer) {
+        boolean isReady = Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline pipeline
+                && of(pipeline).tryBuild(renderer);
+        if (!isReady) {
             IrisFarState.clear();
         }
-        return ready;
+        return isReady;
     }
 
-    static boolean throughDhPrograms() {
-        return current != null && current.path != null && current.path.distantHorizons();
+    static boolean isDrawingThroughDhPrograms() {
+        return current != null && current.path != null && current.path.isDistantHorizons();
     }
 
     static void draw(FarRenderer renderer, Object pipeline, PackSlot slot) {
         PackLayer layer = of((IrisRenderingPipeline) pipeline);
         if (slot == PackSlot.BEFORE_DEFERRED) {
             layer.drawOpaque(renderer);
-        } else if (layer.path != null && layer.path.translucentSlot() == slot) {
+        } else if (layer.path != null && layer.path.getTranslucentSlot() == slot) {
             layer.drawTranslucent();
         }
         if (slot == PackSlot.BEFORE_COMPOSITES) {
@@ -151,7 +151,7 @@ final class PackLayer {
 
         PackLayer layer = of(pipeline);
         layer.shadowDrawn = null;
-        if (!layer.ready(renderer) || layer.shadow == null || layer.shadowFramebuffer == null
+        if (!layer.tryBuild(renderer) || layer.shadow == null || layer.shadowFramebuffer == null
                 || Boolean.getBoolean(IrisShaderPack.SHADOW_OFF_PROPERTY)) {
             return;
         }
@@ -163,8 +163,8 @@ final class PackLayer {
             return;
         }
 
-        if (drawn.opaqueCount() > 0) {
-            layer.shadow.drawShadow(renderer.farDraw(), drawn, layer.shadowFramebuffer, ShadowRenderer.RESOLUTION,
+        if (drawn.getOpaqueCount() > 0) {
+            layer.shadow.drawShadow(renderer.getFarDraw(), drawn, layer.shadowFramebuffer, ShadowRenderer.RESOLUTION,
                     false);
         }
         layer.shadowDrawn = drawn;
@@ -178,23 +178,23 @@ final class PackLayer {
         PackLayer layer = of(pipeline);
         FarShadow drawn = layer.shadowDrawn;
         layer.shadowDrawn = null;
-        if (drawn == null || drawn.translucentCount() == 0 || layer.shadowTranslucent == null
+        if (drawn == null || drawn.getTranslucentCount() == 0 || layer.shadowTranslucent == null
                 || layer.shadowFramebuffer == null || layer.builtFor != renderer || Boolean.getBoolean(IrisShaderPack.SHADOW_TRANSLUCENT_OFF_PROPERTY)) {
             return;
         }
 
         pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
         try {
-            layer.shadowTranslucent.drawShadow(renderer.farDraw(), drawn, layer.shadowFramebuffer,
+            layer.shadowTranslucent.drawShadow(renderer.getFarDraw(), drawn, layer.shadowFramebuffer,
                     ShadowRenderer.RESOLUTION, true);
         } finally {
             pipeline.setPhase(WorldRenderingPhase.NONE);
         }
     }
 
-    static int shadowReach(int irisChunks) {
-        int ours = current == null || (current.shadow == null && !IrisFarState.distantHorizons()) ? NO_REACH
-                : Math.ceilDiv(IrisFarState.renderDistance(), FarDistance.BLOCKS_PER_CHUNK);
+    static int shadowReachChunks(int irisChunks) {
+        int ours = current == null || (current.shadow == null && !IrisFarState.isDistantHorizons()) ? NO_REACH_CHUNKS
+                : Math.ceilDiv(IrisFarState.getRenderDistanceBlocks(), FarDistance.BLOCKS_PER_CHUNK);
         return Math.max(irisChunks, ours);
     }
 
@@ -237,7 +237,7 @@ final class PackLayer {
         return current;
     }
 
-    private boolean ready(FarRenderer renderer) {
+    private boolean tryBuild(FarRenderer renderer) {
         if (path == null) {
             return false;
         }
@@ -251,11 +251,11 @@ final class PackLayer {
     private void build(FarRenderer renderer, PackPath chosen) {
         builtFor = renderer;
         forgetPrograms();
-        FarDraw draw = renderer.farDraw();
-        Optional<Foreign> foreign = draw.gpu().foreign();
+        FarDraw draw = renderer.getFarDraw();
+        Optional<Foreign> foreign = draw.getGpu().getForeign();
         if (foreign.isEmpty()) {
             Eminus.LOGGER.warn("Shader pack file {} is not used: the far layer runs on the game's GPU path",
-                    chosen.file());
+                    chosen.getFile());
             return;
         }
 
@@ -282,7 +282,7 @@ final class PackLayer {
         }
 
         createFramebuffers(builtOpaque, builtTranslucent);
-        PackPath.Source opaqueSource = chosen.source(PackProgram.Kind.OPAQUE);
+        PackPath.Source opaqueSource = chosen.getSource(PackProgram.Kind.OPAQUE);
         opaqueVertex = opaqueSource == null ? null : opaqueSource.vertexStage();
         opaque = builtOpaque;
         translucentFrontDepth = builtFrontDepth;
@@ -310,10 +310,10 @@ final class PackLayer {
 
     private void createFramebuffers(PackProgram builtOpaque, PackProgram builtTranslucent) {
         if (opaqueFramebuffer == null) {
-            opaqueFramebuffer = pipeline.createDHFramebuffer(builtOpaque.source(), false);
+            opaqueFramebuffer = pipeline.createDHFramebuffer(builtOpaque.getSource(), false);
         }
         if (translucentFramebuffer == null) {
-            translucentFramebuffer = pipeline.createDHFramebuffer(builtTranslucent.source(), true);
+            translucentFramebuffer = pipeline.createDHFramebuffer(builtTranslucent.getSource(), true);
         }
     }
 
@@ -338,7 +338,7 @@ final class PackLayer {
         }
 
         if (shadowFramebuffer == null) {
-            shadowFramebuffer = pipeline.createDHFramebufferShadow(built.source());
+            shadowFramebuffer = pipeline.createDHFramebufferShadow(built.getSource());
         }
         shadow = built;
         shadowTranslucent = program(draw, foreign, PackProgram.Kind.SHADOW_TRANSLUCENT, null);
@@ -355,10 +355,10 @@ final class PackLayer {
         }
 
         if (beamFramebuffer == null) {
-            beamFramebuffer = pipeline.createDHFramebuffer(builtBeam.source(), false);
+            beamFramebuffer = pipeline.createDHFramebuffer(builtBeam.getSource(), false);
         }
         if (beamGlowFramebuffer == null) {
-            beamGlowFramebuffer = pipeline.createDHFramebuffer(builtGlow.source(), true);
+            beamGlowFramebuffer = pipeline.createDHFramebuffer(builtGlow.getSource(), true);
         }
         beam = builtBeam;
         beamGlow = builtGlow;
@@ -375,14 +375,14 @@ final class PackLayer {
             return null;
         }
 
-        PackPath.Source source = path.source(kind);
+        PackPath.Source source = path.getSource(kind);
         return source == null ? null
                 : PackProgram.build(draw, foreign, pipeline, programSet, properties, source, kind, step);
     }
 
     private void drawOpaque(FarRenderer renderer) {
         drawn = null;
-        if (path == null || !ready(renderer) || opaque == null || opaqueFramebuffer == null) {
+        if (path == null || !tryBuild(renderer) || opaque == null || opaqueFramebuffer == null) {
             IrisFarState.clear();
             return;
         }
@@ -393,43 +393,43 @@ final class PackLayer {
             return;
         }
 
-        Foreign foreign = draw.gpu().foreign().orElseThrow();
-        FarTarget target = draw.target();
-        int depth = foreign.texture(target.depth());
-        IrisFarState.write(depth, foreign.texture(target.opaqueDepth()), draw.projection(),
-                draw.previousProjection(), draw.farBlocks(), path.distantHorizons());
-        opaqueFramebuffer.addDepthAttachmentBypass(depth);
+        Foreign foreign = draw.getGpu().getForeign().orElseThrow();
+        FarTarget target = draw.getTarget();
+        int depthTextureId = foreign.getTextureId(target.getDepth());
+        IrisFarState.write(depthTextureId, foreign.getTextureId(target.opaqueDepth()), draw.getProjection(),
+                draw.getPreviousProjection(), draw.getFarBlocks(), path.isDistantHorizons());
+        opaqueFramebuffer.addDepthAttachmentBypass(depthTextureId);
         opaque.drawOpaque(draw, opaqueFramebuffer);
         if (opaqueVertex == FarDraw.PackVertex.OURS) {
             renderer.buildOcclusion();
         } else if (opaqueVertex == FarDraw.PackVertex.HOOK) {
             renderer.buildOccluderOcclusion();
         }
-        if (beam != null && beamFramebuffer != null && draw.beamsDrawn()) {
-            beamFramebuffer.addDepthAttachmentBypass(depth);
+        if (beam != null && beamFramebuffer != null && draw.hasBeams()) {
+            beamFramebuffer.addDepthAttachmentBypass(depthTextureId);
             beam.drawBeams(draw, beamFramebuffer);
         }
-        foreign.copyDepth(target.color(), target.depth(), target.opaqueDepth());
+        foreign.copyDepth(target.getColor(), target.getDepth(), target.opaqueDepth());
         mergeOpaqueDepth(renderer, foreign, target);
         drawn = draw;
     }
 
     private void mergeOpaqueDepth(FarRenderer renderer, Foreign foreign, FarTarget target) {
         Matrix4fc game = CapturedRenderingState.INSTANCE.getGbufferProjection();
-        renderer.mergeOpaqueDepth(game.invert(gameInverse), IrisFarState.projectionInverse(), HAND_DEPTH);
-        IrisFarState.writeMerged(foreign.texture(target.mergedDepth()), foreign.texture(target.mergedOpaqueDepth()),
+        renderer.mergeOpaqueDepth(game.invert(gameInverse), IrisFarState.getProjectionInverse(), HAND_DEPTH);
+        IrisFarState.writeMerged(foreign.getTextureId(target.mergedDepth()), foreign.getTextureId(target.mergedOpaqueDepth()),
                 MergedDepthPass.projection(game, mergedProjection));
-        mergePending = true;
+        isMergePending = true;
     }
 
     private void mergeDepth(FarRenderer renderer) {
-        if (!mergePending) {
+        if (!isMergePending) {
             return;
         }
 
-        mergePending = false;
+        isMergePending = false;
         renderer.mergeDepth(CapturedRenderingState.INSTANCE.getGbufferProjection().invert(gameInverse),
-                IrisFarState.projectionInverse(), HAND_DEPTH);
+                IrisFarState.getProjectionInverse(), HAND_DEPTH);
     }
 
     private void drawTranslucent() {
@@ -441,29 +441,29 @@ final class PackLayer {
             return;
         }
 
-        Foreign foreign = draw.gpu().foreign().orElseThrow();
-        FarTarget target = draw.target();
-        int depth = foreign.texture(target.depth());
-        if (beamGlow != null && beamGlowFramebuffer != null && draw.beamsDrawn()) {
-            beamGlowFramebuffer.addDepthAttachmentBypass(depth);
+        Foreign foreign = draw.getGpu().getForeign().orElseThrow();
+        FarTarget target = draw.getTarget();
+        int depthTextureId = foreign.getTextureId(target.getDepth());
+        if (beamGlow != null && beamGlowFramebuffer != null && draw.hasBeams()) {
+            beamGlowFramebuffer.addDepthAttachmentBypass(depthTextureId);
             beamGlow.drawBeams(draw, beamGlowFramebuffer);
         }
-        int frontDepth = foreign.texture(target.frontDepth());
-        int secondDepth = foreign.texture(target.secondDepth());
+        int frontDepthTextureId = foreign.getTextureId(target.getFrontDepth());
+        int secondDepthTextureId = foreign.getTextureId(target.getSecondDepth());
         draw.clearFrontDepth();
-        translucentFramebuffer.addDepthAttachmentBypass(frontDepth);
+        translucentFramebuffer.addDepthAttachmentBypass(frontDepthTextureId);
         translucentFrontDepth.drawTranslucent(draw, translucentFramebuffer, draw::bindOpaqueDepth);
         // A second depth sampler would take the pack program past the texture units the game tracks.
-        foreign.copyDepth(target.color(), target.depth(), target.secondDepth());
-        translucentFramebuffer.addDepthAttachmentBypass(secondDepth);
+        foreign.copyDepth(target.getColor(), target.getDepth(), target.getSecondDepth());
+        translucentFramebuffer.addDepthAttachmentBypass(secondDepthTextureId);
         translucentSecondDepth.drawTranslucent(draw, translucentFramebuffer, draw::bindFrontDepth);
-        translucentFramebuffer.addDepthAttachmentBypass(depth);
+        translucentFramebuffer.addDepthAttachmentBypass(depthTextureId);
         translucentBehind.drawTranslucent(draw, translucentFramebuffer, draw::bindSecondDepth);
-        translucentFramebuffer.addDepthAttachmentBypass(secondDepth);
+        translucentFramebuffer.addDepthAttachmentBypass(secondDepthTextureId);
         translucent.drawTranslucent(draw, translucentFramebuffer, pass -> { });
-        translucentFramebuffer.addDepthAttachmentBypass(frontDepth);
+        translucentFramebuffer.addDepthAttachmentBypass(frontDepthTextureId);
         translucent.drawTranslucent(draw, translucentFramebuffer, pass -> { });
-        translucentFramebuffer.addDepthAttachmentBypass(depth);
+        translucentFramebuffer.addDepthAttachmentBypass(depthTextureId);
         translucentDepth.drawTranslucent(draw, translucentFramebuffer, pass -> { });
     }
 }
