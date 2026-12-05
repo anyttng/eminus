@@ -68,6 +68,14 @@ final class TreeTraversal {
     private record Candidate(TreeNode node, float sizePixels, float angleRadians, float columnSizePixels) {
     }
 
+    private enum Hiding {
+        NONE,
+        UNDER,
+        UNDER_OUT_OF_VIEW,
+        OVER,
+        BEHIND
+    }
+
     TreeTraversal(NodeTable nodes, TreeExtent extent, TreeHorizon horizon) {
         this.nodes = nodes;
         this.extent = extent;
@@ -174,35 +182,68 @@ final class TreeTraversal {
         hiddenBehind = 0;
         hiddenUnder = 0;
         hiddenUnderOutOfView = 0;
-        List<MeshSummary> meshes = new ArrayList<>(drawn.size() + outOfViewDrawn.size());
-        keepUncovered(drawn, drawnKeys, waitingKeys, true, meshes);
-        keepUncovered(outOfViewDrawn, outOfViewDrawnKeys, outOfViewWaitingKeys, false, meshes);
+        List<MeshSummary> inView = new ArrayList<>(drawn);
+        List<MeshSummary> outOfView = new ArrayList<>(outOfViewDrawn);
+        boolean hasHidden;
+        do {
+            boolean hasHiddenInView = keepUncovered(inView, true);
+            hasHidden = keepUncovered(outOfView, false) || hasHiddenInView;
+        } while (hasHidden);
+
+        List<MeshSummary> meshes = new ArrayList<>(inView.size() + outOfView.size());
+        meshes.addAll(inView);
+        meshes.addAll(outOfView);
         return meshes;
     }
 
-    private void keepUncovered(List<MeshSummary> from, LongOpenHashSet keys, LongOpenHashSet waitingKeys,
-            boolean isInView, List<MeshSummary> into) {
-        PendingColumns ownView = isInView ? pending : pendingOutOfView;
-        for (MeshSummary mesh : from) {
-            long key = mesh.key();
-            boolean isShown = front.isShownLastWalk(key);
-            boolean isUnderInView = pending.isUnderWaiting(extent.frame(), key);
-            boolean isUnder = isUnderInView || pendingOutOfView.isUnderWaiting(extent.frame(), key);
-            if (isUnder && !isShown) {
-                hiddenUnder++;
-                hiddenUnderOutOfView += isInView && !isUnderInView ? 1 : 0;
-            } else if (isShown || !ownView.isOverWaiting(extent.frame(), key)) {
-                if (!front.isHeldBack(key, isInView)) {
-                    into.add(mesh);
-                    continue;
-                }
-
-                hiddenBehind++;
+    private boolean keepUncovered(List<MeshSummary> listed, boolean isInView) {
+        int keptCount = 0;
+        for (int index = 0; index < listed.size(); index++) {
+            MeshSummary mesh = listed.get(index);
+            Hiding hiding = hiding(mesh.key(), isInView);
+            if (hiding == Hiding.NONE) {
+                listed.set(keptCount++, mesh);
+            } else {
+                hide(mesh.key(), isInView, hiding);
             }
-
-            keys.remove(key);
-            waitingKeys.add(key);
         }
+
+        boolean hasHidden = keptCount < listed.size();
+        listed.subList(keptCount, listed.size()).clear();
+        return hasHidden;
+    }
+
+    private Hiding hiding(long key, boolean isInView) {
+        boolean isShown = front.isShownLastWalk(key);
+        boolean isUnderInView = pending.isUnderWaiting(extent.frame(), key);
+        if (!isShown && (isUnderInView || pendingOutOfView.isUnderWaiting(extent.frame(), key))) {
+            return isInView && !isUnderInView ? Hiding.UNDER_OUT_OF_VIEW : Hiding.UNDER;
+        }
+
+        PendingColumns ownView = isInView ? pending : pendingOutOfView;
+        if (!isShown && ownView.isOverWaiting(extent.frame(), key)) {
+            return Hiding.OVER;
+        }
+
+        return front.isHeldBack(key, isInView) ? Hiding.BEHIND : Hiding.NONE;
+    }
+
+    private void hide(long key, boolean isInView, Hiding hiding) {
+        switch (hiding) {
+            case UNDER -> hiddenUnder++;
+            case UNDER_OUT_OF_VIEW -> {
+                hiddenUnder++;
+                hiddenUnderOutOfView++;
+            }
+            case BEHIND -> hiddenBehind++;
+            case OVER, NONE -> {
+            }
+        }
+
+        (isInView ? drawnKeys : outOfViewDrawnKeys).remove(key);
+        (isInView ? waitingKeys : outOfViewWaitingKeys).add(key);
+        (isInView ? pending : pendingOutOfView).waiting(extent.frame(), key);
+        front.hidden(key, isInView);
     }
 
     // Reused by the next walk; consumed before it.

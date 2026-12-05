@@ -18,6 +18,8 @@ final class ArrivalFront {
     private LongOpenHashSet nextAncestors = new LongOpenHashSet();
     private double frontBlocks = NO_FRONT;
     private double outsideFrontBlocks = NO_FRONT;
+    private double hiddenBlocks = NO_FRONT;
+    private double outsideHiddenBlocks = NO_FRONT;
     private double eyeX;
     private double eyeZ;
     private double nearLimitBlocks;
@@ -32,6 +34,8 @@ final class ArrivalFront {
         nearLimitBlocks = nearBlocks;
         frontBlocks = NO_FRONT;
         outsideFrontBlocks = NO_FRONT;
+        hiddenBlocks = NO_FRONT;
+        outsideHiddenBlocks = NO_FRONT;
         waitingNearCount = 0;
         arrivingNearCount = 0;
         holder = null;
@@ -68,6 +72,15 @@ final class ArrivalFront {
         outsideFrontBlocks = Math.min(outsideFrontBlocks, horizontalDistanceBlocks(key));
     }
 
+    void hidden(long key, boolean isInView) {
+        double distanceBlocks = horizontalDistanceBlocks(key);
+        if (isInView) {
+            hiddenBlocks = Math.min(hiddenBlocks, distanceBlocks);
+        } else {
+            outsideHiddenBlocks = Math.min(outsideHiddenBlocks, distanceBlocks);
+        }
+    }
+
     FrontState state(CellFrame frame, int hiddenBehind, int hiddenUnder, int hiddenUnderOutOfView, long now) {
         if (frontBlocks == NO_FRONT) {
             return FrontState.none(hiddenBehind, hiddenUnder, hiddenUnderOutOfView);
@@ -82,7 +95,8 @@ final class ArrivalFront {
     }
 
     boolean isHeldBack(long key, boolean isInView) {
-        double nearestBlocks = isInView ? frontBlocks : outsideFrontBlocks;
+        double nearestBlocks = isInView ? Math.min(frontBlocks, hiddenBlocks)
+                : Math.min(outsideFrontBlocks, outsideHiddenBlocks);
         return nearestBlocks != NO_FRONT && horizontalDistanceBlocks(key) > nearestBlocks && !isShownNear(key);
     }
 
