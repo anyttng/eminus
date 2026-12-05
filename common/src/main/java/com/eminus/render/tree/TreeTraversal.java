@@ -326,6 +326,7 @@ final class TreeTraversal {
             return;
         }
 
+        queueRebuildIfStale(node);
         if (areChildrenStandingIn(node)) {
             node.markDescended();
             outOfViewDescendedKeys.add(node.getKey());
@@ -477,6 +478,7 @@ final class TreeTraversal {
             return;
         }
 
+        queueRebuildIfStale(node);
         if (areChildrenStandingIn(node)) {
             node.markDescended();
             descendedKeys.add(node.getKey());
@@ -494,16 +496,14 @@ final class TreeTraversal {
         }
     }
 
-    private boolean areChildrenStandingIn(TreeNode node) {
-        if (!node.isStale()) {
-            return false;
-        }
-
-        if (!node.isBuilding()) {
+    private void queueRebuildIfStale(TreeNode node) {
+        if (node.isStale() && !node.isBuilding()) {
             rebuilds.add(node);
         }
+    }
 
-        return node.areChildrenMeshed();
+    private static boolean areChildrenStandingIn(TreeNode node) {
+        return node.isStale() && node.areChildrenMeshed();
     }
 
     private void waiting(long key, @Nullable TreeNode node, boolean isArriving) {
