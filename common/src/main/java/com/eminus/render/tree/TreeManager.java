@@ -58,6 +58,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private int lastRequested;
     private boolean isLastWalkStarved;
     private int lastWaiting;
+    private int lastArriving;
     private FrontState lastFront = FrontState.none(0, 0, 0);
     private int lastDrawn;
     private long pressureEvictionCount;
@@ -279,7 +280,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         boolean isSettled = isSettled(building, backlog, isBatchWaiting);
 
         return new TreeState(walkCount, nodes.getSize(), nodes.free(), lastDrawn, backlog, building, lastRequested,
-                isLastWalkStarved, hasTreeChanged, isBatchWaiting, pressureEvictionCount, isSettled, lastWaiting, lastFront,
+                isLastWalkStarved, hasTreeChanged, isBatchWaiting, pressureEvictionCount, isSettled, lastWaiting, lastArriving, lastFront,
                 levels());
     }
 
@@ -471,6 +472,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         lastRequested = traversal.getRequested().size() + traversal.getOutOfViewRequested().size();
         isLastWalkStarved = traversal.isStarved();
         lastWaiting = traversal.getWaitingInViewCount();
+        lastArriving = traversal.getArrivingInViewCount();
         isOutOfViewDue = !isStill;
     }
 

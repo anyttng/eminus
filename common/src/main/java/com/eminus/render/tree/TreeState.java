@@ -16,6 +16,7 @@ public record TreeState(
         long pressureEvictionCount,
         boolean isSettled,
         int waitingInView,
+        int arrivingInView,
         FrontState front,
         List<LevelState> levels) {
 }

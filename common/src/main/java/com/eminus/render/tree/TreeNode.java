@@ -20,6 +20,7 @@ public final class TreeNode {
     private @Nullable CellHandle pending;
     private int pendingReferenceCount;
     private int requestedOctants;
+    private int arrivedOctants;
     private int occupancy = OccupancyMask.EMPTY;
     private long occupancySequence;
     private boolean isOccupancyAhead;
@@ -82,8 +83,43 @@ public final class TreeNode {
         occupancySequence = sequence;
         isOccupancyAhead = isBuilding;
         boolean isChanged = occupied != occupancy;
+        arrivedOctants = (arrivedOctants | meshedChildOctants()) & occupied;
         occupancy = occupied;
         return isChanged;
+    }
+
+    private int meshedChildOctants() {
+        int meshed = OccupancyMask.EMPTY;
+        for (int at = 0; at < OccupancyMask.OCTANT_COUNT; at++) {
+            TreeNode child = getChild(at);
+            if (child != null && child.mesh != null) {
+                meshed = OccupancyMask.set(meshed, at);
+            }
+        }
+
+        return meshed;
+    }
+
+    void shown() {
+        if (mesh != null) {
+            arrivedOctants |= mesh.occupancy() & occupancy;
+        }
+    }
+
+    boolean hasArrivingOctants() {
+        return (getOccupancy() & ~arrivedOctants) != OccupancyMask.EMPTY;
+    }
+
+    boolean isOctantArriving(int at) {
+        return OccupancyMask.isSet(getOccupancy() & ~arrivedOctants, at);
+    }
+
+    boolean isArriving() {
+        if (parent == null) {
+            return false;
+        }
+
+        return parent.mesh == null ? parent.isArriving() : parent.isOctantArriving(octant);
     }
 
     int grandchildren(int octant) {
@@ -227,16 +263,24 @@ public final class TreeNode {
     }
 
     void meshed(MeshSummary built) {
+        if (mesh == null && !isArriving()) {
+            arrivedOctants |= built.occupancy();
+        }
+
         mesh = built;
         if (!isOccupancyAhead) {
             occupancy = built.occupancy();
         }
 
+        arrivedOctants &= occupancy;
         isOccupancyAhead = false;
         failureCount = 0;
         isBuilding = false;
         isOutOfViewBuild = false;
         isStale = false;
+        if (parent != null) {
+            parent.arrivedOctants = OccupancyMask.set(parent.arrivedOctants, octant);
+        }
     }
 
     void refused() {

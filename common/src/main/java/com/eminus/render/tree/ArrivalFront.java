@@ -22,6 +22,7 @@ final class ArrivalFront {
     private double eyeZ;
     private double nearLimitBlocks;
     private int waitingNearCount;
+    private int arrivingNearCount;
     private long holderKey;
     private @Nullable TreeNode holder;
 
@@ -32,6 +33,7 @@ final class ArrivalFront {
         frontBlocks = NO_FRONT;
         outsideFrontBlocks = NO_FRONT;
         waitingNearCount = 0;
+        arrivingNearCount = 0;
         holder = null;
     }
 
@@ -39,7 +41,11 @@ final class ArrivalFront {
         return waitingNearCount;
     }
 
-    void waiting(long key, @Nullable TreeNode node) {
+    int getArrivingNearCount() {
+        return arrivingNearCount;
+    }
+
+    void waiting(long key, @Nullable TreeNode node, boolean isArriving) {
         double distanceBlocks = horizontalDistanceBlocks(key);
         if (distanceBlocks < frontBlocks) {
             frontBlocks = distanceBlocks;
@@ -47,7 +53,13 @@ final class ArrivalFront {
             holder = node;
         }
 
-        if (distanceBlocks < nearLimitBlocks) {
+        if (distanceBlocks >= nearLimitBlocks) {
+            return;
+        }
+
+        if (isArriving) {
+            arrivingNearCount++;
+        } else {
             waitingNearCount++;
         }
     }

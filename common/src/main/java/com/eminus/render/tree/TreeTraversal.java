@@ -52,6 +52,7 @@ final class TreeTraversal {
     private final List<TreeNode> outOfViewRequested = new ArrayList<>();
     private final FloatArrayList outOfViewSizes = new FloatArrayList();
     private final List<TreeNode> rebuilds = new ArrayList<>();
+    private final List<TreeNode> drawnWithArrivals = new ArrayList<>();
     private final PendingColumns pending = new PendingColumns();
     private final PendingColumns pendingOutOfView = new PendingColumns();
     private final ArrivalFront front = new ArrivalFront();
@@ -98,6 +99,7 @@ final class TreeTraversal {
         outOfViewRequested.clear();
         outOfViewSizes.clear();
         rebuilds.clear();
+        drawnWithArrivals.clear();
         pending.clear();
         pendingOutOfView.clear();
         front.begin(camera.eyeX(), camera.eyeZ(), (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL
@@ -132,6 +134,12 @@ final class TreeTraversal {
         List<MeshSummary> meshes = uncovered();
         for (MeshSummary mesh : meshes) {
             front.shown(mesh.key());
+        }
+
+        for (TreeNode node : drawnWithArrivals) {
+            if (drawnKeys.contains(node.getKey()) || outOfViewDrawnKeys.contains(node.getKey())) {
+                node.shown();
+            }
         }
 
         front.finish();
@@ -228,6 +236,10 @@ final class TreeTraversal {
         return front.getWaitingNearCount();
     }
 
+    int getArrivingInViewCount() {
+        return front.getArrivingNearCount();
+    }
+
 
     FrontState front(long nowNanos) {
         return front.state(extent.frame(), hiddenBehind, hiddenUnder, hiddenUnderOutOfView, nowNanos);
@@ -310,7 +322,7 @@ final class TreeTraversal {
         node.gaveWay(false);
         MeshSummary mesh = node.getMesh();
         if (mesh == null) {
-            waiting(node.getKey(), node);
+            waiting(node.getKey(), node, node.isArriving());
             return;
         }
 
@@ -324,6 +336,10 @@ final class TreeTraversal {
         outOfViewDrawnKeys.add(node.getKey());
         if (!mesh.isEmpty()) {
             outOfViewDrawn.add(mesh);
+        }
+
+        if (node.hasArrivingOctants()) {
+            drawnWithArrivals.add(node);
         }
     }
 
@@ -447,7 +463,7 @@ final class TreeTraversal {
 
             TreeNode child = node.getChild(octant);
             if (child == null) {
-                waiting(CellKey.child(node.getKey(), octant), null);
+                waiting(CellKey.child(node.getKey(), octant), null, node.isOctantArriving(octant));
             } else {
                 next.add(child);
             }
@@ -457,7 +473,7 @@ final class TreeTraversal {
     private void draw(TreeNode node) {
         MeshSummary mesh = node.getMesh();
         if (mesh == null) {
-            waiting(node.getKey(), node);
+            waiting(node.getKey(), node, node.isArriving());
             return;
         }
 
@@ -471,6 +487,10 @@ final class TreeTraversal {
         drawnKeys.add(node.getKey());
         if (!mesh.isEmpty()) {
             drawn.add(mesh);
+        }
+
+        if (node.hasArrivingOctants()) {
+            drawnWithArrivals.add(node);
         }
     }
 
@@ -486,7 +506,7 @@ final class TreeTraversal {
         return node.areChildrenMeshed();
     }
 
-    private void waiting(long key, @Nullable TreeNode node) {
+    private void waiting(long key, @Nullable TreeNode node, boolean isArriving) {
         if (isListing) {
             outOfViewWaitingKeys.add(key);
             pendingOutOfView.waiting(extent.frame(), key);
@@ -494,7 +514,7 @@ final class TreeTraversal {
         } else {
             waitingKeys.add(key);
             pending.waiting(extent.frame(), key);
-            front.waiting(key, node);
+            front.waiting(key, node, isArriving);
         }
     }
 }
