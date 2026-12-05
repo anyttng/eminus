@@ -23,12 +23,12 @@ public final class LiveColumn implements IngestColumn {
 
     @Override
     public int getChunkX() {
-        return chunk.getPos().x;
+        return ChunkPositions.chunkX(chunk.getPos());
     }
 
     @Override
     public int getChunkZ() {
-        return chunk.getPos().z;
+        return ChunkPositions.chunkZ(chunk.getPos());
     }
 
     @Override
@@ -82,7 +82,7 @@ public final class LiveColumn implements IngestColumn {
     }
 
     public boolean isLightOn() {
-        return light.lightOnInSection(SectionPos.of(getChunkX(), 0, getChunkZ()));
+        return LightEngineColumns.isLightOn(light, getChunkX(), getChunkZ());
     }
 
     public boolean hasLightData() {

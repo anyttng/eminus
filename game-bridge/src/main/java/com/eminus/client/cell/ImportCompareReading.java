@@ -7,6 +7,7 @@ import java.util.Map;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.Dictionary;
 import com.eminus.cell.StateTable;
+import com.eminus.ingest.ChunkPositions;
 import com.eminus.ingest.IngestColumn;
 import com.eminus.ingest.LiveColumn;
 import com.eminus.ingest.PyramidDownsampler;
@@ -25,7 +26,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.jspecify.annotations.Nullable;
@@ -90,7 +90,7 @@ public final class ImportCompareReading {
         boolean areNeighborsHeld = chunk != null;
         for (int dz = -SavedColumn.NEIGHBOR_REACH_SECTIONS; dz <= SavedColumn.NEIGHBOR_REACH_SECTIONS; dz++) {
             for (int dx = -SavedColumn.NEIGHBOR_REACH_SECTIONS; dx <= SavedColumn.NEIGHBOR_REACH_SECTIONS; dx++) {
-                around[SavedColumn.neighborIndex(dx, dz)] = saved.get(ChunkPos.asLong(chunkX + dx, chunkZ + dz));
+                around[SavedColumn.neighborIndex(dx, dz)] = saved.get(ChunkPositions.pack(chunkX + dx, chunkZ + dz));
                 areNeighborsHeld &= level.getChunkSource().getChunkNow(chunkX + dx, chunkZ + dz) != null;
             }
         }

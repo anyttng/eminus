@@ -15,7 +15,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -209,7 +208,7 @@ public final class ModelBaker implements StateBaker {
     }
 
     static boolean isGroundCover(BlockState state, List<ModelQuad> quads) {
-        if (!(state.getBlock() instanceof BushBlock)
+        if (!VegetationBlocks.isVegetation(state.getBlock())
                 || !state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) {
             return false;
         }

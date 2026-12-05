@@ -15,12 +15,7 @@ import com.eminus.cell.VoxelEntry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.chunk.PalettedContainer;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -41,14 +36,13 @@ class SectionConverterTest {
     @Test
     void aBlockWhoseBiomeLiesInAMissingChunkKeepsItsStoredBiome() {
         Holder<Biome> loaded = Holder.direct(null);
-        BiomeManager.NoiseBiomeSource world = (quartX, quartY, quartZ) ->
-                quartX < QuartPos.fromSection(1) ? loaded : null;
-        BiomeWindow window = BiomeWindow.capture(world, 0, 0, 0, SEED);
+        BiomeWindow window = BiomeWindow.capture(
+                (quartX, quartY, quartZ) -> quartX < QuartPos.fromSection(1) ? loaded : null, 0, 0, 0, SEED);
         SectionPyramid pyramid = new SectionPyramid();
         StateTable states = new StateTable(new Dictionary<>((id, value) -> { }));
         Dictionary<String> biomes = new Dictionary<>((id, value) -> { });
 
-        SectionConverter.convert(airBlocks(), window, null, null, states, biomes, pyramid);
+        SectionConverter.convert(TestSections.airBlocks(), window, null, null, states, biomes, pyramid);
 
         long[] level = pyramid.getLevel(DetailLevel.MIN);
         int kept = 0;
@@ -142,10 +136,5 @@ class SectionConverterTest {
         for (int y = 0; y < SIDE_BLOCKS; y++) {
             assertEquals(SHADED_SKY, below.get(LAST, y, 0));
         }
-    }
-
-    private static PalettedContainer<BlockState> airBlocks() {
-        return new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(),
-                PalettedContainer.Strategy.SECTION_STATES);
     }
 }

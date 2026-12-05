@@ -64,7 +64,7 @@ public final class TintBlend {
             return constant;
         }
 
-        RowLayers layers = rows.computeIfAbsent(row, unused -> new RowLayers());
+        RowLayers layers = rows.computeIfAbsent(row, key -> new RowLayers());
         long bit = 1L << y;
         if ((layers.built & bit) == 0L) {
             build(row, y, layers.colors[y]);
