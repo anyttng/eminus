@@ -2,6 +2,7 @@ package com.eminus.compat.iris;
 
 import java.util.Optional;
 
+import net.irisshaders.iris.gl.blending.AlphaTest;
 import net.irisshaders.iris.pipeline.programs.ShaderKey;
 import net.irisshaders.iris.shaderpack.programs.ProgramFallbackResolver;
 import net.irisshaders.iris.shaderpack.programs.ProgramSet;
@@ -16,6 +17,10 @@ final class GameProgram {
             case SHADOW_TRANSLUCENT -> ShaderKey.SHADOW_SODIUM_TERRAIN_TRANSLUCENT;
             case BEAM, BEAM_GLOW -> ShaderKey.BEACON;
         };
+    }
+
+    static AlphaTest alphaTest(PackProgram.Kind kind) {
+        return key(kind).getAlphaTest();
     }
 
     static Optional<ProgramSource> resolve(ProgramSet programSet, PackProgram.Kind kind) {

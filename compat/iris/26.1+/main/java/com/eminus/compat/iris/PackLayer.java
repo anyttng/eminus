@@ -155,7 +155,8 @@ final class PackLayer {
             return;
         }
 
-        FarShadow drawn = renderer.shadowFrame(Minecraft.getInstance(), shadowView, shadowProjection);
+        FarShadow drawn = renderer.shadowFrame(Minecraft.getInstance(), shadowView,
+                ShadowProjection.toPackRange(shadowProjection));
         if (drawn == null) {
             return;
         }

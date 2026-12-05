@@ -39,7 +39,6 @@ import net.irisshaders.iris.gl.state.FogMode;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 import net.irisshaders.iris.pipeline.transform.ShaderPrinter;
-import net.irisshaders.iris.pipeline.transform.TransformPatcher;
 import net.irisshaders.iris.samplers.IrisSamplers;
 import net.irisshaders.iris.shaderpack.programs.ProgramSet;
 import net.irisshaders.iris.shaderpack.programs.ProgramSource;
@@ -176,8 +175,8 @@ public final class PackProgram {
                     built[0] = new ProgramSource(name, null, null, null, null, spliced, programSet, properties, null);
                     // A vertex stage Iris patches carries its smooth outputs to our fragment divided by w.
                     boolean isHook = source.vertexStage().isHook();
-                    Map<PatchShaderType, String> patched = TransformPatcher.patchDHTerrain(name,
-                            isHook ? null : splicedVertex, null, null, null, spliced, irisPipeline.getTextureMap());
+                    Map<PatchShaderType, String> patched = TerrainPatch.patch(name, isHook ? null : splicedVertex,
+                            spliced, irisPipeline);
                     ShaderPrinter.printProgram(name).addSources(patched).print();
                     String vertex = splicedVertex == null ? ours.vertex()
                             : isHook ? CORE_VERSION.matcher(splicedVertex).replaceFirst(CORE_PROFILE)

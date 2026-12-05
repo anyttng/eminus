@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.eminus.Eminus;
 import com.eminus.client.settings.CustomLodScreen;
+import com.eminus.client.settings.GameScreens;
 import com.eminus.client.settings.OptionCost;
 import com.eminus.client.settings.SettingsText;
 import com.eminus.client.settings.SliderPositions;
@@ -28,7 +29,6 @@ import net.caffeinemc.mods.sodium.client.config.structure.ModOptions;
 import net.caffeinemc.mods.sodium.client.config.structure.OptionPage;
 import net.caffeinemc.mods.sodium.client.config.structure.Page;
 import net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -88,7 +88,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                 .addOption(builder.createExternalButtonOption(id(CUSTOM_LOD_ID))
                         .setName(Component.translatable(SettingsText.CUSTOM_LOD_KEY))
                         .setTooltip(SettingsText.hint(SettingsText.CUSTOM_LOD_KEY))
-                        .setScreenConsumer(screen -> Minecraft.getInstance().gui.setScreen(
+                        .setScreenConsumer(screen -> GameScreens.open(
                                 CustomLodScreen.withOwnDraft(screen, SodiumSettingsPage::returnTo))))
                 .addOption(builder.createIntegerOption(id(FAR_RENDER_CELLS_ID))
                         .setName(Component.translatable(SettingsText.FAR_RENDER_CELLS_KEY))
@@ -191,14 +191,13 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
     }
 
     private static void returnTo(Screen sodium) {
-        Minecraft client = Minecraft.getInstance();
         try {
             OptionPage page = ownPage();
             boolean isGated = sodium instanceof VideoSettingsScreenAccessor;
             Eminus.LOGGER.info("[eminus/sodium-settings] return path={} accessor={} page_found={}",
                     isGated && page != null ? "own_page" : "first_page", isGated, page != null);
             if (sodium instanceof VideoSettingsScreenAccessor accessor && page != null) {
-                client.gui.setScreen(VideoSettingsScreen.createScreen(accessor.eminus$prevScreen(), page));
+                GameScreens.open(VideoSettingsScreen.createScreen(accessor.eminus$prevScreen(), page));
                 return;
             }
 
@@ -208,7 +207,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                     + " its options show as they were until it is opened again: {}", changed.toString());
         }
 
-        client.gui.setScreen(sodium);
+        GameScreens.open(sodium);
     }
 
     private static @Nullable OptionPage ownPage() {
