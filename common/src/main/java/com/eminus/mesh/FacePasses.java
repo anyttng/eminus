@@ -196,8 +196,8 @@ public final class FacePasses {
             high.isFace = masks.isFacingPositive(row, plane);
             low.drawn = MeshModels.AIR;
             high.drawn = MeshModels.AIR;
-            opaqueBorder(low);
-            opaqueBorder(high);
+            low.isBorder = isBorder(low);
+            high.isBorder = isBorder(high);
             place(false);
             return true;
         }
@@ -280,12 +280,11 @@ public final class FacePasses {
                 && !(isLiquid && isSlopingInto(side.facing));
         side.isFace = isKept && isVisible(metadata, occludingFaces(side.facing, side.drawn), side.towards, isCovered)
                 && !isShielded(side.facing, side.towards);
-        side.isBorder = isKept && !side.isFace && plane == side.edgePlane && isBordered(metadata, side.towards);
+        side.isBorder = isBorder(side);
     }
 
-    private void opaqueBorder(FaceSide side) {
-        side.isBorder = !side.isFace && plane == side.edgePlane && isBordered(metadata, side.towards)
-                && !(isLiquid && isSharingFluid(side.facing));
+    private boolean isBorder(FaceSide side) {
+        return !side.isFace && plane == side.edgePlane && isBordered(metadata, side.towards);
     }
 
     private void place(boolean isSidedBlock) {

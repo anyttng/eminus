@@ -847,6 +847,24 @@ class CellMesherTest {
     }
 
     @Test
+    void lavaAgainstLavaOnTheCellBorderTakesABorderFaceOnEveryLevel() {
+        defineLava();
+        for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
+            Cell cell = blank();
+            cell.trySet(LAST, 4, 4, block(SOURCE_LAVA));
+            Map<Direction, Cell> around = airAround();
+            Cell east = blank();
+            east.trySet(0, 4, 4, block(SOURCE_LAVA));
+            around.put(Direction.EAST, east);
+
+            CellMesh mesh = mesh(cell, around, level);
+
+            assertEquals(QuadGroups.border(Direction.EAST),
+                    groupOf(mesh, Direction.EAST, LAST, 4, 4, SOURCE_LAVA_MODEL), "level " + level);
+        }
+    }
+
+    @Test
     void aFaceCoveredInsideTheCellTakesNoBorderFace() {
         defineBlocks();
         Cell cell = blank();
