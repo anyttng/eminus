@@ -10,7 +10,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class LodQualityTest {
-    private static final LodQuality CUSTOM = new LodQuality(2, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false, CornerOcclusion.EVERY_LEVEL);
+    private static final LodQuality CUSTOM = new LodQuality(2, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false, CornerOcclusion.EVERY_LEVEL,
+            false);
 
     @Test
     void ultraDrawsSeeThroughLeaves() {
@@ -59,6 +60,14 @@ class LodQualityTest {
                 default -> GrassAndFlowers.SIMPLIFIED;
             };
             assertEquals(expected, preset(choice).grassAndFlowers(), choice.getKey());
+        }
+    }
+
+    @Test
+    void lowAloneFlattensBlockShapes() {
+        for (LodChoice choice : presets()) {
+            boolean expected = choice != LodChoice.LOW;
+            assertEquals(expected, preset(choice).hasFullShapes(), choice.getKey());
         }
     }
 
@@ -149,9 +158,11 @@ class LodQualityTest {
     @Test
     void aStoredLevelOutsideTheSliderIsRefused() {
         assertThrows(IllegalArgumentException.class,
-                () -> new LodQuality(LodQuality.MAX_STORED_LEVEL + 1, LeafMode.OPAQUE, GrassAndFlowers.OFF, true, CornerOcclusion.EVERY_LEVEL));
+                () -> new LodQuality(LodQuality.MAX_STORED_LEVEL + 1, LeafMode.OPAQUE, GrassAndFlowers.OFF, true,
+                        CornerOcclusion.EVERY_LEVEL, true));
         assertThrows(IllegalArgumentException.class,
-                () -> new LodQuality(LodQuality.MIN_STORED_LEVEL - 1, LeafMode.OPAQUE, GrassAndFlowers.OFF, true, CornerOcclusion.EVERY_LEVEL));
+                () -> new LodQuality(LodQuality.MIN_STORED_LEVEL - 1, LeafMode.OPAQUE, GrassAndFlowers.OFF, true,
+                        CornerOcclusion.EVERY_LEVEL, true));
     }
 
     private static LodQuality preset(LodChoice choice) {

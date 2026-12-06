@@ -27,7 +27,7 @@ final class FakeModels implements MeshModels {
     private final Map<Integer, Integer> ids = new HashMap<>();
     private final Map<Integer, Integer> fluidIds = new HashMap<>();
     private final Map<Integer, Integer> submergedIds = new HashMap<>();
-    private final Map<Integer, Integer> opaqueIds = new HashMap<>();
+    private final Map<Integer, Integer> coarseIds = new HashMap<>();
     private final Map<Integer, int[]> pieceIds = new HashMap<>();
     private final Map<Integer, Integer> overlayIds = new HashMap<>();
     private final Map<Integer, Integer> words = new HashMap<>();
@@ -91,8 +91,8 @@ final class FakeModels implements MeshModels {
         words.put(submergedModelId, words.get(surfaceModelId));
     }
 
-    void opaqueTwin(int modelId, int twinModelId, int metadata) {
-        opaqueIds.put(modelId, twinModelId);
+    void coarseTwin(int modelId, int twinModelId, int metadata) {
+        coarseIds.put(modelId, twinModelId);
         words.put(twinModelId, metadata);
     }
 
@@ -231,8 +231,8 @@ final class FakeModels implements MeshModels {
     }
 
     @Override
-    public int getOpaqueModelId(int modelId) {
-        return opaqueIds.getOrDefault(modelId, modelId);
+    public int getCoarseModelId(int modelId) {
+        return coarseIds.getOrDefault(modelId, modelId);
     }
 
     @Override

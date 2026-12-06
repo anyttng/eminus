@@ -32,6 +32,7 @@ public final class ModelBaker implements StateBaker {
     private final SpriteTexels sprites;
     private final BiomeColors colors;
     private final GrassAndFlowers grassAndFlowers;
+    private final boolean hasFullShapes;
     private final FaceRasterizer rasterizer = new FaceRasterizer();
     private final CountingRandom random = new CountingRandom();
     private final List<ModelQuad> quads = new ArrayList<>();
@@ -39,48 +40,76 @@ public final class ModelBaker implements StateBaker {
     private boolean isSwept;
 
     public ModelBaker(BlockModels blockModels, BlockTints blockTints, FluidBaker fluids, SpriteTexels sprites,
-            BiomeColors colors, GrassAndFlowers grassAndFlowers) {
+            BiomeColors colors, GrassAndFlowers grassAndFlowers, boolean hasFullShapes) {
         this.blockModels = blockModels;
         this.blockTints = blockTints;
         this.fluids = fluids;
         this.sprites = sprites;
         this.colors = colors;
         this.grassAndFlowers = grassAndFlowers;
+        this.hasFullShapes = hasFullShapes;
     }
 
     @Override
     public BakedState bake(BlockState state) {
-        return bake(state, false);
+        return bake(state, false, hasFullShapes);
     }
 
     @Override
-    public @Nullable BakedState bakeOpaqueTwin(BlockState state) {
-        return isTwinned(state) ? bake(state, true) : null;
+    public @Nullable BakedState bakeCoarseTwin(BlockState state) {
+        if (isLeafTwinned(state)) {
+            return bake(state, true, false);
+        }
+
+        return isFullSplit(state) ? bake(state, false, false) : null;
     }
 
     @Override
     public void pick(BlockState state, RandomSource random, List<Object> parts) {
-        blockModels.pick(baseOf(state), random, parts);
+        blockModels.pick(shapeOf(state, hasFullShapes), random, parts);
     }
 
     @Override
     public BakedModel bakeParts(BlockState state, List<Object> picked) {
-        return bakeParts(state, picked, false);
+        return bakeParts(state, picked, false, hasFullShapes);
     }
 
     @Override
-    public @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> picked) {
-        return isTwinned(state) ? bakeParts(state, picked, true) : null;
+    public @Nullable BakedModel bakeCoarseTwinParts(BlockState state, List<Object> picked) {
+        if (isLeafTwinned(state)) {
+            return bakeParts(state, picked, true, false);
+        }
+
+        if (!hasFullShapes) {
+            return null;
+        }
+
+        quads.clear();
+        blockModels.quads(picked, quads);
+        return isBoxSplit(shapeOf(state, true), quads) ? bakeParts(state, picked, false, false) : null;
     }
 
-    private boolean isTwinned(BlockState state) {
+    private boolean isLeafTwinned(BlockState state) {
         BlockState shape = baseOf(state);
         return blockModels.shouldForceOpaqueWithOpaqueLeaves(shape) && !blockModels.shouldForceOpaque(shape);
     }
 
-    private BakedState bake(BlockState state, boolean isOpaque) {
+    private boolean isFullSplit(BlockState state) {
+        if (!hasFullShapes) {
+            return false;
+        }
+
+        if (!baseOf(state).equals(state)) {
+            return true;
+        }
+
+        tryCollect(modelOf(state));
+        return isBoxSplit(state, quads);
+    }
+
+    private BakedState bake(BlockState state, boolean isOpaque, boolean isFull) {
         sweepTintsOnce();
-        BlockState shape = baseOf(state);
+        BlockState shape = shapeOf(state, isFull);
         BlockModel model = modelOf(shape);
         boolean hasDrawn = tryCollect(model);
         FluidState fluid = state.getFluidState();
@@ -94,7 +123,7 @@ public final class ModelBaker implements StateBaker {
             return new BakedState(surface, null, FluidBaker.submerged(surface));
         }
 
-        BakedModel block = blockModel(shape, state, isOpaque, true);
+        BakedModel block = blockModel(shape, state, isOpaque, isFull);
         BakedModel surface = fluid.isEmpty() ? null : fluidModel(fluid, state);
         BakedModel submerged = surface == null ? null : FluidBaker.submerged(surface);
         if (!hasDrawn) {
@@ -107,16 +136,17 @@ public final class ModelBaker implements StateBaker {
 
     private void sweepTintsOnce() {
         if (!isSwept) {
-            TintSweep.sweep(Block.BLOCK_STATE_REGISTRY, blockTints, fluids::tintSource, ModelBaker::baseOf, colors);
+            TintSweep.sweep(Block.BLOCK_STATE_REGISTRY, blockTints, fluids::tintSource,
+                    state -> shapeOf(state, hasFullShapes), colors);
             isSwept = true;
         }
     }
 
-    private BakedModel bakeParts(BlockState state, List<Object> picked, boolean isOpaque) {
-        BlockState shape = baseOf(state);
+    private BakedModel bakeParts(BlockState state, List<Object> picked, boolean isOpaque, boolean isFull) {
+        BlockState shape = shapeOf(state, hasFullShapes);
         quads.clear();
         blockModels.quads(picked, quads);
-        return quads.isEmpty() ? BakedModel.empty() : blockModel(shape, state, isOpaque, true);
+        return quads.isEmpty() ? BakedModel.empty() : blockModel(shape, state, isOpaque, isFull);
     }
 
     private List<WeightedModel> variants(@Nullable BlockModel model, BlockState shape, BlockState state,
@@ -136,7 +166,7 @@ public final class ModelBaker implements StateBaker {
                 return List.of();
             }
 
-            BakedModel variant = blockModel(shape, state, isOpaque, false);
+            BakedModel variant = isHidden(shape) ? BakedModel.empty() : piece(quads, shape, state, isOpaque);
             if (!baked.isEmpty() && !baked.getFirst().model().hasSameGeometry(variant)) {
                 return List.of();
             }
@@ -147,12 +177,12 @@ public final class ModelBaker implements StateBaker {
         return baked;
     }
 
-    private BakedModel blockModel(BlockState shape, BlockState state, boolean isOpaque, boolean isSplit) {
-        if (!grassAndFlowers.isDrawn() && (FaceRasterizer.isBladed(quads) || isGroundCover(shape, quads))) {
+    private BakedModel blockModel(BlockState shape, BlockState state, boolean isOpaque, boolean isFull) {
+        if (isHidden(shape)) {
             return BakedModel.empty();
         }
 
-        List<List<ModelQuad>> pieces = isSplit ? pieces(shape, quads, grassAndFlowers) : List.of(quads);
+        List<List<ModelQuad>> pieces = pieces(shape, quads, grassAndFlowers, isFull);
         BakedModel model = piece(pieces.getFirst(), shape, state, isOpaque);
         if (pieces.size() == 1) {
             return model;
@@ -164,6 +194,10 @@ public final class ModelBaker implements StateBaker {
         }
 
         return model.withPieces(rest);
+    }
+
+    private boolean isHidden(BlockState shape) {
+        return !grassAndFlowers.isDrawn() && (FaceRasterizer.isBladed(quads) || isGroundCover(shape, quads));
     }
 
     private BakedModel piece(List<ModelQuad> pieceQuads, BlockState shape, BlockState state, boolean isOpaque) {
@@ -202,9 +236,18 @@ public final class ModelBaker implements StateBaker {
         return random.hasDrawn();
     }
 
-    static List<List<ModelQuad>> pieces(BlockState shape, List<ModelQuad> quads, GrassAndFlowers grassAndFlowers) {
-        return grassAndFlowers.isSplittingGroundCover() && isGroundCover(shape, quads) ? GroundCoverPieces.split(quads)
-                : List.of(quads);
+    static List<List<ModelQuad>> pieces(BlockState shape, List<ModelQuad> quads, GrassAndFlowers grassAndFlowers,
+            boolean isFull) {
+        if (isGroundCover(shape, quads)) {
+            return grassAndFlowers.isSplittingGroundCover() ? GroundCoverPieces.split(quads) : List.of(quads);
+        }
+
+        return isFull && !FaceRasterizer.isBladed(quads) ? BoxPieces.split(quads) : List.of(quads);
+    }
+
+    static boolean isBoxSplit(BlockState shape, List<ModelQuad> quads) {
+        return !quads.isEmpty() && !isGroundCover(shape, quads) && !FaceRasterizer.isBladed(quads)
+                && BoxPieces.split(quads).size() > 1;
     }
 
     static boolean isGroundCover(BlockState state, List<ModelQuad> quads) {
@@ -224,6 +267,10 @@ public final class ModelBaker implements StateBaker {
         }
 
         return isFlat;
+    }
+
+    private static BlockState shapeOf(BlockState state, boolean isFull) {
+        return isFull ? state : baseOf(state);
     }
 
     private static BlockState baseOf(BlockState state) {

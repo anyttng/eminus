@@ -22,6 +22,7 @@ public final class BladePass {
     private final int originZ;
     private final FaceOcclusion occlusion;
     private final QuadLight light;
+    private final int level;
 
     public BladePass(MeshScratch scratch, MeshModels models, long key, CornerRule corners, MeshBlades blades,
             QuadLight light, Runnable whenBaked) {
@@ -33,6 +34,7 @@ public final class BladePass {
         originX = CellKey.x(key) * SIDE_VOXELS;
         originY = CellKey.y(key) * SIDE_VOXELS;
         originZ = CellKey.z(key) * SIDE_VOXELS;
+        level = CellKey.level(key);
         occlusion = new FaceOcclusion(scratch.getVoxels(), models, CellKey.level(key), corners, false);
     }
 
@@ -116,8 +118,15 @@ public final class BladePass {
             }
 
             int word = occlusion.face(face, x, y, z, VoxelEntry.state(entry), metadata, models.getInsetVoxels(modelId, index));
-            scratch.getBuffer().add(QuadGroups.of(face, metadata), Quad.of(data, index, x, y, z, ONE_VOXEL, ONE_VOXEL),
-                    word, (solid & 1 << index) != 0);
+            int group = QuadGroups.of(face, metadata);
+            long quad = Quad.of(data, index, x, y, z, ONE_VOXEL, ONE_VOXEL);
+            scratch.getBuffer().addOrdered(group, quad, word, (solid & 1 << index) != 0, level, models);
+
+            int overlayId = models.getFaceOverlayId(modelId, index);
+            if (overlayId != MeshModels.NO_OVERLAY) {
+                scratch.getBuffer().addOrdered(group, Quad.withModelId(quad, overlayId), word,
+                        (models.getSolidFaces(overlayId) & 1 << index) != 0, level, models);
+            }
         }
     }
 

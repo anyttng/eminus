@@ -1,7 +1,7 @@
 package com.eminus.settings;
 
 public record LodQuality(int storedLevel, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean hasFullTextures,
-        CornerOcclusion cornerOcclusion) {
+        CornerOcclusion cornerOcclusion, boolean hasFullShapes) {
     public static final int MIN_STORED_LEVEL = 0;
     public static final int MAX_STORED_LEVEL = 3;
 
@@ -24,23 +24,27 @@ public record LodQuality(int storedLevel, LeafMode leaves, GrassAndFlowers grass
     }
 
     public LodQuality withStoredLevel(int value) {
-        return new LodQuality(value, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion);
+        return new LodQuality(value, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withLeaves(LeafMode value) {
-        return new LodQuality(storedLevel, value, grassAndFlowers, hasFullTextures, cornerOcclusion);
+        return new LodQuality(storedLevel, value, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withGrassAndFlowers(GrassAndFlowers value) {
-        return new LodQuality(storedLevel, leaves, value, hasFullTextures, cornerOcclusion);
+        return new LodQuality(storedLevel, leaves, value, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withFullTextures(boolean hasFullTextures) {
-        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion);
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withCornerOcclusion(CornerOcclusion value) {
-        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, value);
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, value, hasFullShapes);
+    }
+
+    public LodQuality withFullShapes(boolean hasFullShapes) {
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public static int voxelBlocks(int storedLevel) {

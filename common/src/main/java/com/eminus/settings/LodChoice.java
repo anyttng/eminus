@@ -3,11 +3,11 @@ package com.eminus.settings;
 import java.util.Optional;
 
 public enum LodChoice {
-    ULTRA("ultra", true, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, true, CornerOcclusion.FINEST_LEVEL),
-    HIGH("high", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, true, CornerOcclusion.FINEST_LEVEL),
-    MEDIUM("medium", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, false, CornerOcclusion.FINEST_LEVEL),
-    LOW("low", true, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF),
-    CUSTOM("custom", false, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF);
+    ULTRA("ultra", true, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, true, CornerOcclusion.FINEST_LEVEL, true),
+    HIGH("high", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, true, CornerOcclusion.FINEST_LEVEL, true),
+    MEDIUM("medium", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, false, CornerOcclusion.FINEST_LEVEL, true),
+    LOW("low", true, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF, false),
+    CUSTOM("custom", false, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF, false);
 
     private static final int PRESET_STORED_LEVEL = LodQuality.MIN_STORED_LEVEL;
     private static final int FORMER_ULTRA_LEVEL = 0;
@@ -19,15 +19,17 @@ public enum LodChoice {
     private final GrassAndFlowers grassAndFlowers;
     private final boolean hasFullTextures;
     private final CornerOcclusion cornerOcclusion;
+    private final boolean hasFullShapes;
 
     LodChoice(String key, boolean isPreset, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean hasFullTextures,
-            CornerOcclusion cornerOcclusion) {
+            CornerOcclusion cornerOcclusion, boolean hasFullShapes) {
         this.key = key;
         this.isPreset = isPreset;
         this.leaves = leaves;
         this.grassAndFlowers = grassAndFlowers;
         this.hasFullTextures = hasFullTextures;
         this.cornerOcclusion = cornerOcclusion;
+        this.hasFullShapes = hasFullShapes;
     }
 
     public String getKey() {
@@ -37,7 +39,7 @@ public enum LodChoice {
     public Optional<LodQuality> presetQuality() {
         return isPreset
                 ? Optional.of(new LodQuality(PRESET_STORED_LEVEL, leaves, grassAndFlowers, hasFullTextures,
-                        cornerOcclusion))
+                        cornerOcclusion, hasFullShapes))
                 : Optional.empty();
     }
 

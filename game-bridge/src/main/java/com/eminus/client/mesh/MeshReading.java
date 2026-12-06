@@ -123,7 +123,7 @@ public final class MeshReading {
 
                 String name = name(states, stateId);
                 entry(out, block, "block", name);
-                entry(out, models.getOpaqueModelId(block), "opaque", name);
+                entry(out, models.getCoarseModelId(block), "coarse", name);
                 entry(out, models.getSubmergedModelId(block), "submerged", name);
                 int fluid = models.fluidModelId(stateId, MeshReading::notWaited);
                 if (fluid != MeshModels.MISSING && fluid != MeshModels.NO_FLUID) {

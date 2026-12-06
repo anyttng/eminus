@@ -38,8 +38,8 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     }
 
     @Override
-    public int getOpaqueModelId(int modelId) {
-        return index.opaqueModelId(modelId);
+    public int getCoarseModelId(int modelId) {
+        return index.coarseModelId(modelId);
     }
 
     @Override

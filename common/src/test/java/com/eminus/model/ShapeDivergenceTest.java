@@ -81,6 +81,29 @@ class ShapeDivergenceTest {
     }
 
     @Test
+    void aStairBakedInBoxPiecesDivergesNowhere() {
+        List<ModelQuad> stair = new ArrayList<>(box(0, 0, 0, 1, HALF, 1));
+        stair.addAll(box(0, HALF, HALF, 1, 1, 1));
+
+        ShapeDivergence divergence = measure(stair, bakeInPieces(BoxPieces.split(stair)));
+
+        assertEquals(0.0F, divergence.deepest(), EPSILON);
+        assertEquals(FaceMask.NONE, divergence.lostFaces());
+    }
+
+    @Test
+    void aFencePostWithAnArmBakedInBoxPiecesDivergesNowhere() {
+        List<ModelQuad> fence = new ArrayList<>(
+                box(6 * SIXTEENTH, 0, 6 * SIXTEENTH, 10 * SIXTEENTH, 1, 10 * SIXTEENTH));
+        fence.addAll(box(7 * SIXTEENTH, 12 * SIXTEENTH, 0, 9 * SIXTEENTH, 15 * SIXTEENTH, 6 * SIXTEENTH));
+
+        ShapeDivergence divergence = measure(fence, bakeInPieces(BoxPieces.split(fence)));
+
+        assertEquals(0.0F, divergence.deepest(), EPSILON);
+        assertEquals(FaceMask.NONE, divergence.lostFaces());
+    }
+
+    @Test
     void aFaceTheBakeDropsIsCountedAsLost() {
         List<ModelQuad> slab = box(0, 0, 0, 1, HALF, 1);
 
@@ -118,13 +141,7 @@ class ShapeDivergenceTest {
     @Test
     void aFlowerBedBakedInPiecesMatchesTheGameModel() {
         List<ModelQuad> bed = FlowerBedQuads.bed();
-        List<List<ModelQuad>> pieces = GroundCoverPieces.split(bed);
-        List<BakedModel> rest = new ArrayList<>();
-        for (List<ModelQuad> piece : pieces.subList(1, pieces.size())) {
-            rest.add(bake(piece));
-        }
-
-        ShapeDivergence divergence = measure(bed, bake(pieces.getFirst()).withPieces(rest));
+        ShapeDivergence divergence = measure(bed, bakeInPieces(GroundCoverPieces.split(bed)));
 
         assertEquals(0.0F, divergence.deepest(), EPSILON);
         assertEquals(FaceMask.NONE, divergence.lostFaces());
@@ -148,11 +165,20 @@ class ShapeDivergenceTest {
         return rasterizer.rasterize(quads, OPAQUE_WHITE, ShapeDivergenceTest::noTints);
     }
 
+    private BakedModel bakeInPieces(List<List<ModelQuad>> pieces) {
+        List<BakedModel> rest = new ArrayList<>();
+        for (List<ModelQuad> piece : pieces.subList(1, pieces.size())) {
+            rest.add(bake(piece));
+        }
+
+        return bake(pieces.getFirst()).withPieces(rest);
+    }
+
     private static ShapeDivergence measure(List<ModelQuad> quads, BakedModel baked) {
         return ShapeDivergence.measure(quads, baked, SIXTEEN_COLUMNS);
     }
 
-    private static List<ModelQuad> box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+    static List<ModelQuad> box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         float[] min = {minX, minY, minZ};
         float[] max = {maxX, maxY, maxZ};
         List<ModelQuad> quads = new ArrayList<>();
@@ -170,7 +196,7 @@ class ShapeDivergenceTest {
         return quads;
     }
 
-    private static ModelQuad quad(float[] positions) {
+    static ModelQuad quad(float[] positions) {
         return new ModelQuad(new Vector3fc[] {
             new Vector3f(positions[0], positions[1], positions[2]),
             new Vector3f(positions[3], positions[4], positions[5]),

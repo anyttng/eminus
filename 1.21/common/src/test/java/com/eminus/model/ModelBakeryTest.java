@@ -439,6 +439,22 @@ class ModelBakeryTest {
     }
 
     @Test
+    void aPieceWithAnOverlayAnswersItsLayer() throws InterruptedException {
+        BakedModel layer = sideLayer(GREEN);
+        ModelBakery bakery = TestBakery.start(state -> new BakedState(
+                BakedModel.solid(WHITE).withPieces(List.of(BakedModel.solid(BLUE).withOverlay(layer))), null));
+
+        try {
+            awaitBake(bakery, stone);
+            int pieceId = bakery.pieceIds(bakery.modelId(stone))[0];
+
+            assertEquals(layer, bakery.getModel(bakery.overlayModelId(pieceId)));
+        } finally {
+            bakery.stop();
+        }
+    }
+
+    @Test
     void aModelWithAnOverlayAnswersItsLayerAndAModelWithoutAnswersNone() throws InterruptedException {
         BakedModel layer = sideLayer(GREEN);
         ModelBakery bakery = TestBakery.start(state -> new BakedState(state.equals(stone)
@@ -549,7 +565,7 @@ class ModelBakeryTest {
 
     @Test
     @SuppressWarnings("ReferenceEquality")
-    void anOpaqueTwinAnswersForItsStatesModelAndEveryOtherModelAnswersItself() throws InterruptedException {
+    void aCoarseTwinAnswersForItsStatesModelAndEveryOtherModelAnswersItself() throws InterruptedException {
         BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState();
         ModelBakery bakery = TestBakery.start(new StateBaker() {
             @Override
@@ -558,7 +574,7 @@ class ModelBakeryTest {
             }
 
             @Override
-            public @Nullable BakedState bakeOpaqueTwin(BlockState state) {
+            public @Nullable BakedState bakeCoarseTwin(BlockState state) {
                 return state == leaves ? new BakedState(BakedModel.solid(BLUE), null) : null;
             }
         });
@@ -568,18 +584,18 @@ class ModelBakeryTest {
             awaitBake(bakery, stone);
 
             int leavesId = bakery.modelId(leaves);
-            assertNotEquals(leavesId, bakery.opaqueModelId(leavesId));
+            assertNotEquals(leavesId, bakery.coarseModelId(leavesId));
             assertEquals(BakedModel.solid(GREEN), bakery.getModel(leavesId));
-            assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.opaqueModelId(leavesId)));
-            assertEquals(bakery.modelId(stone), bakery.opaqueModelId(bakery.modelId(stone)));
-            assertEquals(ModelBakery.MISSING, bakery.opaqueModelId(ModelBakery.MISSING));
+            assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.coarseModelId(leavesId)));
+            assertEquals(bakery.modelId(stone), bakery.coarseModelId(bakery.modelId(stone)));
+            assertEquals(ModelBakery.MISSING, bakery.coarseModelId(ModelBakery.MISSING));
         } finally {
             bakery.stop();
         }
     }
 
     @Test
-    void thePartsOfAPositionalStateTakeTheirOwnOpaqueTwin() throws InterruptedException {
+    void thePartsOfAPositionalStateTakeTheirOwnCoarseTwin() throws InterruptedException {
         ModelBakery bakery = TestBakery.start(new PartBaker(true));
 
         try {
@@ -587,8 +603,8 @@ class ModelBakeryTest {
 
             for (int[] at : POSITIONS) {
                 int partsId = awaitPositional(bakery, stone, at);
-                assertNotEquals(partsId, bakery.opaqueModelId(partsId), "stone at y " + at[1]);
-                assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.opaqueModelId(partsId)));
+                assertNotEquals(partsId, bakery.coarseModelId(partsId), "stone at y " + at[1]);
+                assertEquals(BakedModel.solid(BLUE), bakery.getModel(bakery.coarseModelId(partsId)));
             }
         } finally {
             bakery.stop();
@@ -637,7 +653,7 @@ class ModelBakeryTest {
         }
 
         @Override
-        public @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> picked) {
+        public @Nullable BakedModel bakeCoarseTwinParts(BlockState state, List<Object> picked) {
             return isTwinned ? BakedModel.solid(BLUE) : null;
         }
     }

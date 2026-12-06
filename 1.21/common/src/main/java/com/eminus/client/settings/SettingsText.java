@@ -45,6 +45,7 @@ public final class SettingsText {
     public static final String LEAVES_KEY = "gui.eminus.settings.custom_lod.leaves";
     public static final String GRASS_AND_FLOWERS_KEY = "gui.eminus.settings.custom_lod.grass_and_flowers";
     public static final String TEXTURES_KEY = "gui.eminus.settings.custom_lod.textures";
+    public static final String BLOCK_SHAPES_KEY = "gui.eminus.settings.custom_lod.block_shapes";
     public static final String CORNER_OCCLUSION_KEY = "gui.eminus.settings.custom_lod.corner_occlusion";
 
     private static final String HINT_SUFFIX = ".hint";
@@ -63,6 +64,7 @@ public final class SettingsText {
     private static final String OFF = "off";
     private static final String FULL = "full";
     private static final String HALF = "half";
+    private static final String SIMPLIFIED = "simplified";
     private static final ChatFormatting VALUE_STYLE = ChatFormatting.YELLOW;
     private static final ChatFormatting NOTE_STYLE = ChatFormatting.GRAY;
 
@@ -107,6 +109,11 @@ public final class SettingsText {
     public static Component texturesHint() {
         return valuesHint(TEXTURES_KEY, List.of(new ValueHint(textures(true), FULL),
                 new ValueHint(textures(false), HALF)));
+    }
+
+    public static Component blockShapesHint() {
+        return valuesHint(BLOCK_SHAPES_KEY, List.of(new ValueHint(blockShapes(true), FULL),
+                new ValueHint(blockShapes(false), SIMPLIFIED)));
     }
 
     public static Component grassAndFlowersHint() {
@@ -190,6 +197,10 @@ public final class SettingsText {
 
     public static Component textures(boolean hasFullTextures) {
         return Component.translatable(TEXTURES_KEY + (hasFullTextures ? TEXTURES_FULL_SUFFIX : TEXTURES_HALF_SUFFIX));
+    }
+
+    public static Component blockShapes(boolean hasFullShapes) {
+        return Component.translatable(BLOCK_SHAPES_KEY + "." + (hasFullShapes ? FULL : SIMPLIFIED));
     }
 
     public static Component grassAndFlowers(GrassAndFlowers value) {

@@ -117,6 +117,14 @@ public final class MeshBuffer {
         solids[group].add(isSolid);
     }
 
+    void addOrdered(int group, long quad, int occlusion, boolean isSolid, int level, MeshModels models) {
+        if (group == QuadGroups.TRANSLUCENT) {
+            addTranslucent(quad, TranslucentOrder.of(quad, level, placementAt(Quad.colorIndex(quad)), models), occlusion);
+        } else {
+            add(group, quad, occlusion, isSolid);
+        }
+    }
+
     public void addTranslucent(long quad, int order, int occlusion) {
         LongArrayList quads = groups[QuadGroups.TRANSLUCENT];
         if (quads.size() == MAX_QUADS_PER_GROUP) {

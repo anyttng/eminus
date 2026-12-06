@@ -1,6 +1,7 @@
 package com.eminus.mesh;
 
 import com.eminus.model.ModelBakery;
+import com.eminus.model.ModelMetadata;
 
 import net.minecraft.core.Direction;
 
@@ -19,11 +20,17 @@ public interface MeshModels {
 
     int getSubmergedModelId(int modelId);
 
-    int getOpaqueModelId(int modelId);
+    int getCoarseModelId(int modelId);
 
     int[] getPieceIds(int modelId);
 
     int getOverlayModelId(int modelId);
+
+    default int getFaceOverlayId(int modelId, int face) {
+        int overlayId = getOverlayModelId(modelId);
+        return overlayId != NO_OVERLAY && Quad.canFitModelId(overlayId)
+                && (ModelMetadata.present(getMetadata(overlayId)) & 1 << face) != 0 ? overlayId : NO_OVERLAY;
+    }
 
     int getOneSidedModelId(int modelId);
 

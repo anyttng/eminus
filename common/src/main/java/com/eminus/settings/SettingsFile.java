@@ -32,6 +32,7 @@ public final class SettingsFile {
     public static final String LOD_GRASS_AND_FLOWERS_KEY = "lod_grass_and_flowers";
     public static final String LOD_TEXTURES_KEY = "lod_textures";
     public static final String LOD_CORNER_OCCLUSION_KEY = "lod_corner_occlusion";
+    public static final String LOD_BLOCK_SHAPES_KEY = "lod_block_shapes";
     public static final String LOWEST_STORED_LEVEL_KEY = "lowest_stored_level";
     public static final String FAR_RENDER_CELLS_KEY = "far_render_cells";
     public static final String WORKER_THREADS_KEY = "worker_threads";
@@ -46,8 +47,9 @@ public final class SettingsFile {
             1 block per voxel and differs by its details alone: ultra draws see-through
             leaves and full grass and flowers; high draws leaves opaque and grass and
             flowers simplified; medium is high with textures at half resolution; low is
-            medium with no grass, flowers or corner darkening. custom takes the five
-            lod_ keys below it, which the Custom LOD Quality screen sets.""";
+            medium with no grass, flowers or corner darkening, and with simplified block
+            shapes. custom takes the six lod_ keys below it, which the Custom LOD Quality
+            screen sets.""";
 
     private static final String LOD_CUSTOM_COMMENT = """
             Act under custom alone, and stay under a preset so custom comes back as it
@@ -61,7 +63,10 @@ public final class SettingsFile {
             lod_corner_occlusion: where the game's
             Smooth Lighting darkens the corners blocks meet in, every_level darkens them
             at every LOD level, finest_level at the finest level alone, so a brightness
-            step shows where it meets the next level, and off at none.""";
+            step shows where it meets the next level, and off at none.
+            lod_block_shapes: full keeps the shape of stairs, fences, walls, panes and
+            other blocks smaller than a full block in the nearest part of LOD; simplified
+            lays each of their faces on one plane and draws stairs as full blocks.""";
 
     private static final String FAR_RENDER_CELLS_COMMENT = """
             Radius of LOD, in top-level cells of 512 blocks (32 chunks each):
@@ -109,6 +114,8 @@ public final class SettingsFile {
 
     private static final String TEXTURES_FULL = "full";
     private static final String TEXTURES_HALF = "half";
+    private static final String SHAPES_FULL = "full";
+    private static final String SHAPES_SIMPLIFIED = "simplified";
     private static final int FORMER_STORED_LEVEL_MIN = 0;
     private static final int FORMER_STORED_LEVEL_MAX = 4;
     private static final String FORMER_MINIMAL_KEY = "minimal";
@@ -182,6 +189,8 @@ public final class SettingsFile {
         entries.add(new Entry(LOD_TEXTURES_KEY,
                 new JsonPrimitive(custom.hasFullTextures() ? TEXTURES_FULL : TEXTURES_HALF), null));
         entries.add(new Entry(LOD_CORNER_OCCLUSION_KEY, new JsonPrimitive(custom.cornerOcclusion().getKey()), null));
+        entries.add(new Entry(LOD_BLOCK_SHAPES_KEY,
+                new JsonPrimitive(custom.hasFullShapes() ? SHAPES_FULL : SHAPES_SIMPLIFIED), null));
 
         entries.add(new Entry(FAR_RENDER_CELLS_KEY, new JsonPrimitive(settings.farRenderCells()),
                 FAR_RENDER_CELLS_COMMENT));
@@ -290,7 +299,9 @@ public final class SettingsFile {
                 grassAndFlowers(json, fallback.grassAndFlowers()),
                 keyed(json, LOD_TEXTURES_KEY, fallback.hasFullTextures(),
                         key -> named(key, TEXTURES_FULL, TEXTURES_HALF)),
-                keyed(json, LOD_CORNER_OCCLUSION_KEY, fallback.cornerOcclusion(), CornerOcclusion::fromKey));
+                keyed(json, LOD_CORNER_OCCLUSION_KEY, fallback.cornerOcclusion(), CornerOcclusion::fromKey),
+                keyed(json, LOD_BLOCK_SHAPES_KEY, fallback.hasFullShapes(),
+                        key -> named(key, SHAPES_FULL, SHAPES_SIMPLIFIED)));
     }
 
     private static boolean isHoldingStoredLevelOnly(JsonObject json) {
@@ -319,7 +330,7 @@ public final class SettingsFile {
     private static boolean isHoldingCustomLod(JsonObject json) {
         return json.has(LOD_NEAREST_VOXEL_KEY) || json.has(LOD_SEE_THROUGH_LEAVES_KEY)
                 || json.has(LOD_GRASS_AND_FLOWERS_KEY) || json.has(LOD_TEXTURES_KEY)
-                || json.has(LOD_CORNER_OCCLUSION_KEY);
+                || json.has(LOD_CORNER_OCCLUSION_KEY) || json.has(LOD_BLOCK_SHAPES_KEY);
     }
 
     private static int nearestVoxelLevel(JsonObject json, int fallbackLevel) {

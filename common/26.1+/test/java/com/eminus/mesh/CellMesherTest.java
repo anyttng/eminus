@@ -90,6 +90,7 @@ class CellMesherTest {
     private static final int LAYERED_ICE = 51;
     private static final int ICE_MODEL = 52;
     private static final int STONE_OVERLAY_MODEL = 53;
+    private static final float PIECE_INSET_VOXELS = 0.5F;
     private static final int OVERLAID_ROW = 3;
     private static final int ICE_LEVEL = 2;
     private static final int ICE_BLOCKS = 1;
@@ -578,6 +579,43 @@ class CellMesherTest {
         for (int blade = 0; blade < Quad.BLADE_COUNT; blade++) {
             assertTrue(hasBlade(mesh, blade, 5, 6, 7, STEM_MODEL), "blade " + blade);
         }
+    }
+
+    @Test
+    void aPieceWithAnOverlayEmitsItsLayerOnTheFacesTheLayerHolds() {
+        defineBlocks();
+        int flat = ModelMetadata.pack(FaceMask.DOWN | FaceMask.UP, FaceMask.NONE, FaceMask.NONE, 0, 0);
+        models.define(FLOWER_BED, FLOWER_BED_MODEL, flat);
+        models.describe(LOW_PETALS_MODEL, flat);
+        models.pieces(FLOWER_BED_MODEL, LOW_PETALS_MODEL);
+        models.overlay(LOW_PETALS_MODEL, STONE_OVERLAY_MODEL,
+                ModelMetadata.pack(FaceMask.UP, FaceMask.NONE, FaceMask.NONE, 0, 0));
+        Cell cell = blank();
+        cell.trySet(5, 6, 7, block(FLOWER_BED));
+
+        CellMesh mesh = mesh(cell, airAround(), 0);
+
+        assertTrue(has(mesh, Direction.UP, 5, 6, 7, STONE_OVERLAY_MODEL));
+        assertFalse(has(mesh, Direction.DOWN, 5, 6, 7, STONE_OVERLAY_MODEL));
+    }
+
+    @Test
+    void aTranslucentPieceFaceIsOrderedByItsPlaneAmongTheOtherTranslucentFaces() {
+        defineBlocks();
+        int translucentTop = ModelMetadata.pack(FaceMask.UP, FaceMask.NONE, FaceMask.NONE, 0,
+                ModelMetadata.TRANSLUCENT);
+        models.define(FLOWER_BED, FLOWER_BED_MODEL, translucentTop);
+        models.describe(LOW_PETALS_MODEL, translucentTop);
+        models.inset(LOW_PETALS_MODEL, Direction.UP, PIECE_INSET_VOXELS);
+        models.pieces(FLOWER_BED_MODEL, LOW_PETALS_MODEL);
+        Cell cell = blank();
+        cell.trySet(5, 3, 7, block(TINT_A));
+        cell.trySet(5, 6, 7, block(FLOWER_BED));
+
+        CellMesh mesh = mesh(cell, airAround(), 0);
+
+        assertTrue(indexOf(mesh, Direction.UP, 5, 3, 7, TINT_A_MODEL)
+                < indexOf(mesh, Direction.UP, 5, 6, 7, LOW_PETALS_MODEL));
     }
 
     @Test
@@ -1150,9 +1188,9 @@ class CellMesherTest {
     }
 
     @Test
-    void aCoarseLevelDrawsLeavesFromTheirOpaqueTwinAndLevelZeroFromTheirOwnModel() {
+    void aCoarseLevelDrawsLeavesFromTheirCoarseTwinAndLevelZeroFromTheirOwnModel() {
         defineBlocks();
-        models.opaqueTwin(CUTOUT_LEAVES_MODEL, CUTOUT_LEAVES_TWIN_MODEL,
+        models.coarseTwin(CUTOUT_LEAVES_MODEL, CUTOUT_LEAVES_TWIN_MODEL,
                 ModelMetadata.pack(FaceMask.ALL, FaceMask.ALL, FaceMask.ALL, 0, ModelMetadata.OPAQUE));
 
         CellMesh fine = mesh(cube(CUTOUT_LEAVES), airAround(), 0);
@@ -1629,6 +1667,18 @@ class CellMesherTest {
         }
 
         return false;
+    }
+
+    private static int indexOf(CellMesh mesh, Direction face, int x, int y, int z, int modelId) {
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            long quad = mesh.getQuad(index);
+            if (Quad.face(quad) == face.get3DDataValue() && Quad.x(quad) == x && Quad.y(quad) == y
+                    && Quad.z(quad) == z && Quad.modelId(quad) == modelId) {
+                return index;
+            }
+        }
+
+        return NO_QUAD;
     }
 
     private static int groupOf(CellMesh mesh, Direction face, int x, int y, int z, int modelId) {

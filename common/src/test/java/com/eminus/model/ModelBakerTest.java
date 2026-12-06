@@ -66,7 +66,7 @@ class ModelBakerTest {
     @Test
     void simplifiedKeepsAFullFlowerBedWhole() {
         List<List<ModelQuad>> pieces = ModelBaker.pieces(fullPinkPetals(), FlowerBedQuads.bed(),
-                GrassAndFlowers.SIMPLIFIED);
+                GrassAndFlowers.SIMPLIFIED, true);
 
         assertEquals(1, pieces.size());
         assertEquals(FlowerBedQuads.bed().size(), pieces.getFirst().size());
@@ -74,10 +74,26 @@ class ModelBakerTest {
 
     @Test
     void fullSplitsAFullFlowerBedAsGroundCoverPiecesDo() {
-        List<List<ModelQuad>> pieces = ModelBaker.pieces(fullPinkPetals(), FlowerBedQuads.bed(), GrassAndFlowers.FULL);
+        List<List<ModelQuad>> pieces = ModelBaker.pieces(fullPinkPetals(), FlowerBedQuads.bed(), GrassAndFlowers.FULL,
+                false);
 
         assertEquals(GroundCoverPieces.split(FlowerBedQuads.bed()).size(), pieces.size());
         assertTrue(pieces.size() > 1);
+    }
+
+    @Test
+    void fullShapesSplitAStairIntoBoxPiecesAndFlatShapesKeepItWhole() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
+
+        assertEquals(2, ModelBaker.pieces(stairs, BoxPiecesTest.stair(), GrassAndFlowers.FULL, true).size());
+        assertEquals(1, ModelBaker.pieces(stairs, BoxPiecesTest.stair(), GrassAndFlowers.FULL, false).size());
+    }
+
+    @Test
+    void aStairIsBoxSplitAndASlabIsNot() {
+        assertTrue(ModelBaker.isBoxSplit(Blocks.OAK_STAIRS.defaultBlockState(), BoxPiecesTest.stair()));
+        assertFalse(ModelBaker.isBoxSplit(Blocks.OAK_SLAB.defaultBlockState(),
+                ShapeDivergenceTest.box(0, 0, 0, 1, HALF, 1)));
     }
 
     private static BlockState fullPinkPetals() {

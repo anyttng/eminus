@@ -11,6 +11,7 @@ import com.eminus.model.PackBlocks;
 import com.eminus.model.SpriteTexels;
 import com.eminus.model.port.VariantDraw;
 import com.eminus.settings.GrassAndFlowers;
+import com.eminus.settings.LodQuality;
 import com.eminus.settings.SettingsService;
 
 import net.minecraft.client.Minecraft;
@@ -33,9 +34,11 @@ public record ClientBakery(ModelBakery bakery, BiomeColors colors, boolean areLe
         GameModels game = GameModels.of(client, areLeavesSeeThrough);
         SpriteTexels sprites = new SpriteTexels();
         BiomeColors colors = new BiomeColors(game.biomes());
-        GrassAndFlowers grassAndFlowers = SettingsService.get().getSettings().lodQuality().grassAndFlowers();
+        LodQuality quality = SettingsService.get().getSettings().lodQuality();
+        GrassAndFlowers grassAndFlowers = quality.grassAndFlowers();
         ModelBakery bakery = ModelBakery.start(new ModelBaker(game.blocks(), game.tints(),
-                new FluidBaker(game.fluids(), sprites), sprites, colors, grassAndFlowers), packBlocks);
+                new FluidBaker(game.fluids(), sprites), sprites, colors, grassAndFlowers, quality.hasFullShapes()),
+                packBlocks);
         return new ClientBakery(bakery, colors, areLeavesSeeThrough, grassAndFlowers, game.blocks().getVariantDraw());
     }
 

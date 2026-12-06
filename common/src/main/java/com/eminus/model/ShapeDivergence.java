@@ -19,9 +19,6 @@ public record ShapeDivergence(int quadCount, float[] depth, float[] bounds, int 
     public static final int AXIS_COUNT = 3;
     public static final float NO_BLADES = 1.0F;
 
-    private static final float ALIGNED = 1.0F - 1.0E-3F;
-    private static final float PLANE_STEPS = 1024.0F;
-    private static final int NOT_ALIGNED = -1;
     private static final float NO_FACE = -1.0F;
     private static final float HALF = 0.5F;
     private static final Direction[] FACES = Direction.values();
@@ -52,11 +49,11 @@ public record ShapeDivergence(int quadCount, float[] depth, float[] bounds, int 
 
         for (ModelQuad quad : quads) {
             Vector3fc normal = FaceRasterizer.normal(quad);
-            int face = alignedFace(normal);
+            int face = BoxPieces.alignedFace(normal);
 
-            if (face != NOT_ALIGNED) {
-                float quadDepthVoxels = depthOf(quad, FACES[face]);
-                planes[face].add(Math.round(quadDepthVoxels * PLANE_STEPS) / PLANE_STEPS);
+            if (face != BoxPieces.NOT_ALIGNED) {
+                float quadDepthVoxels = BoxPieces.depthOf(quad, FACES[face]);
+                planes[face].add(BoxPieces.planeOf(quadDepthVoxels));
                 float nearest = nearestInsetVoxels(drawn, face, quadDepthVoxels);
                 if (nearest == NO_FACE) {
                     lostFaces |= 1 << face;
@@ -168,22 +165,6 @@ public record ShapeDivergence(int quadCount, float[] depth, float[] bounds, int 
         }
 
         return deepest;
-    }
-
-    private static int alignedFace(Vector3fc normal) {
-        for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
-            if (normal.dot(FaceNormals.of(FACES[face])) > ALIGNED) {
-                return face;
-            }
-        }
-
-        return NOT_ALIGNED;
-    }
-
-    private static float depthOf(ModelQuad quad, Direction face) {
-        Vector3fc corner = quad.getCorner(0);
-        float along = (float) face.getAxis().choose(corner.x(), corner.y(), corner.z());
-        return face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0F - along : along;
     }
 
     private static float bladeScale(ModelQuad quad, float[] bakedBounds, SpriteColumns sprites) {

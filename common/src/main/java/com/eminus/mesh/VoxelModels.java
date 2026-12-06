@@ -44,7 +44,7 @@ public final class VoxelModels {
             modelId = positional(models, stateId, x, y, z, whenBaked);
         }
 
-        return isCoarse ? models.getOpaqueModelId(modelId) : modelId;
+        return isCoarse ? models.getCoarseModelId(modelId) : modelId;
     }
 
     public int fluid(MeshModels models, int stateId, Runnable whenBaked) {

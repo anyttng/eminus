@@ -45,8 +45,8 @@ public final class ModelIndex {
         return bakery.submergedModelId(modelId);
     }
 
-    public int opaqueModelId(int modelId) {
-        return bakery.opaqueModelId(modelId);
+    public int coarseModelId(int modelId) {
+        return bakery.coarseModelId(modelId);
     }
 
     public int[] pieceIds(int modelId) {

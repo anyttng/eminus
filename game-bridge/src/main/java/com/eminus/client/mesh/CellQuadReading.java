@@ -107,7 +107,7 @@ public final class CellQuadReading {
         int twinned = 0;
         for (int index = 0; index < mesh.getQuadCount(); index++) {
             int modelId = Quad.modelId(mesh.getQuad(index));
-            if (bakery.opaqueModelId(modelId) != modelId) {
+            if (bakery.coarseModelId(modelId) != modelId) {
                 twinned++;
             }
         }

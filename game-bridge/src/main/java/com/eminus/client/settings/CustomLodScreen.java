@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
+import static com.eminus.client.settings.SettingsText.BLOCK_SHAPES_KEY;
 import static com.eminus.client.settings.SettingsText.CORNER_OCCLUSION_KEY;
 import static com.eminus.client.settings.SettingsText.CUSTOM_LOD_TITLE_KEY;
 import static com.eminus.client.settings.SettingsText.GRASS_AND_FLOWERS_KEY;
@@ -36,6 +37,7 @@ public final class CustomLodScreen extends DraftOptionsScreen {
     private final OptionInstance<Boolean> leaves;
     private final OptionInstance<GrassAndFlowers> grassAndFlowers;
     private final OptionInstance<Boolean> textures;
+    private final OptionInstance<Boolean> blockShapes;
     private final OptionInstance<CornerOcclusion> cornerOcclusion;
 
     private CustomLodScreen(Screen lastScreen, SettingsDraft draft, boolean isHoldingDraft, Consumer<Screen> back) {
@@ -66,6 +68,11 @@ public final class CustomLodScreen extends DraftOptionsScreen {
                 (caption, isFull) -> SettingsText.textures(isFull),
                 OptionInstance.BOOLEAN_VALUES, quality.hasFullTextures(),
                 isFull -> apply(lod -> lod.withFullTextures(isFull)));
+        this.blockShapes = new OptionInstance<>(BLOCK_SHAPES_KEY,
+                tooltip(SettingsText.withCost(SettingsText.blockShapesHint(), OptionCost.BLOCK_SHAPES)),
+                (caption, isFull) -> SettingsText.blockShapes(isFull),
+                OptionInstance.BOOLEAN_VALUES, quality.hasFullShapes(),
+                isFull -> apply(lod -> lod.withFullShapes(isFull)));
         this.cornerOcclusion = new OptionInstance<>(CORNER_OCCLUSION_KEY,
                 tooltip(SettingsText.withCost(SettingsText.cornerOcclusionHint(), OptionCost.CORNER_OCCLUSION)),
                 (caption, value) -> SettingsText.cornerOcclusion(value),
@@ -89,6 +96,7 @@ public final class CustomLodScreen extends DraftOptionsScreen {
         this.addHeader(RESOLUTION_CATEGORY_KEY);
         this.optionsList().addBig(this.nearestVoxel);
         this.optionsList().addBig(this.textures);
+        this.optionsList().addBig(this.blockShapes);
         this.addHeader(VEGETATION_CATEGORY_KEY);
         this.optionsList().addBig(this.leaves);
         this.optionsList().addBig(this.grassAndFlowers);

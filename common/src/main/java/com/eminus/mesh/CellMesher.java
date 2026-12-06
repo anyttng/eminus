@@ -69,21 +69,15 @@ public final class CellMesher implements FacePasses.Sink, GreedyMerger.Emitter {
         long quad = placed(data, u, v, widthVoxels, heightVoxels);
         add(group, quad, modelId, occlusion);
 
-        int overlayId = models.getOverlayModelId(modelId);
-        if (overlayId != MeshModels.NO_OVERLAY && Quad.canFitModelId(overlayId)
-                && (ModelMetadata.present(models.getMetadata(overlayId)) & 1 << face.get3DDataValue()) != 0) {
+        int overlayId = models.getFaceOverlayId(modelId, face.get3DDataValue());
+        if (overlayId != MeshModels.NO_OVERLAY) {
             add(group, Quad.withModelId(quad, overlayId), overlayId, occlusion);
         }
     }
 
     private void add(int group, long quad, int modelId, int occlusion) {
-        MeshBuffer buffer = scratch.getBuffer();
-        if (group == QuadGroups.TRANSLUCENT) {
-            buffer.addTranslucent(quad,
-                    TranslucentOrder.of(quad, level, buffer.placementAt(Quad.colorIndex(quad)), models), occlusion);
-        } else {
-            buffer.add(group, quad, occlusion, (models.getSolidFaces(modelId) & 1 << face.get3DDataValue()) != 0);
-        }
+        scratch.getBuffer().addOrdered(group, quad, occlusion,
+                (models.getSolidFaces(modelId) & 1 << face.get3DDataValue()) != 0, level, models);
     }
 
     @Override

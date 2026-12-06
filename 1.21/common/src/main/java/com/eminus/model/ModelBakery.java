@@ -54,7 +54,7 @@ public final class ModelBakery implements ModelSource {
     private final Set<BlockState> overlaidFluidStates = ConcurrentHashMap.newKeySet();
     private final Map<Request, Integer> idByParts = new ConcurrentHashMap<>();
     private final IdTable submergedIds = new IdTable(0, MISSING);
-    private final IdTable opaqueIds = new IdTable(0, MISSING);
+    private final IdTable coarseIds = new IdTable(0, MISSING);
     private final IdTable overlayIds = new IdTable(0, NO_OVERLAY);
     private final Map<Integer, Integer> oneSidedIds = new ConcurrentHashMap<>();
     private final Map<Long, Integer> inwardIds = new ConcurrentHashMap<>();
@@ -105,8 +105,8 @@ public final class ModelBakery implements ModelSource {
         return twin == MISSING ? modelId : twin;
     }
 
-    public int opaqueModelId(int modelId) {
-        int twin = opaqueIds.get(modelId);
+    public int coarseModelId(int modelId) {
+        int twin = coarseIds.get(modelId);
         return twin == MISSING ? modelId : twin;
     }
 
@@ -258,21 +258,21 @@ public final class ModelBakery implements ModelSource {
         }
     }
 
-    private @Nullable BakedState bakeOpaqueTwin(BlockState state) {
+    private @Nullable BakedState bakeCoarseTwin(BlockState state) {
         try {
-            return baker.bakeOpaqueTwin(state);
+            return baker.bakeCoarseTwin(state);
         } catch (Throwable failure) {
-            Eminus.LOGGER.error("Baking the opaque twin of {} threw; coarser levels draw its own model.", state,
+            Eminus.LOGGER.error("Baking the coarse twin of {} threw; coarser levels draw its own model.", state,
                     failure);
             return null;
         }
     }
 
-    private @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> parts) {
+    private @Nullable BakedModel bakeCoarseTwinParts(BlockState state, List<Object> parts) {
         try {
-            return baker.bakeOpaqueTwinParts(state, parts);
+            return baker.bakeCoarseTwinParts(state, parts);
         } catch (Throwable failure) {
-            Eminus.LOGGER.error("Baking the opaque twin of a variant of {} threw; coarser levels draw its own model.",
+            Eminus.LOGGER.error("Baking the coarse twin of a variant of {} threw; coarser levels draw its own model.",
                     state, failure);
             return null;
         }
@@ -281,9 +281,9 @@ public final class ModelBakery implements ModelSource {
     private void publishParts(Request request, List<Object> parts) {
         int packId = packBlocks.ids().applyAsInt(request.state());
         int partsId = register(bakeParts(request.state(), parts), packId);
-        BakedModel twin = bakeOpaqueTwinParts(request.state(), parts);
+        BakedModel twin = bakeCoarseTwinParts(request.state(), parts);
         if (twin != null) {
-            opaqueIds.put(partsId, register(twin, packId));
+            coarseIds.put(partsId, register(twin, packId));
         }
 
         idByParts.put(request, partsId);
@@ -295,9 +295,9 @@ public final class ModelBakery implements ModelSource {
         BakedModel fluid = baked.fluid();
         int fluidId = fluid == null ? NO_FLUID : models.register(stamped(fluid, fluidPackId));
         int blockId = registerBlock(baked, statePackId);
-        BakedState twin = bakeOpaqueTwin(state);
+        BakedState twin = bakeCoarseTwin(state);
         if (twin != null) {
-            opaqueIds.put(blockId, registerBlock(twin, statePackId));
+            coarseIds.put(blockId, registerBlock(twin, statePackId));
         }
 
         if (baked.submerged() != null) {
@@ -326,7 +326,7 @@ public final class ModelBakery implements ModelSource {
         if (!model.pieces().isEmpty() && !piecesByModel.containsKey(modelId)) {
             int[] ids = new int[model.pieces().size()];
             for (int piece = 0; piece < ids.length; piece++) {
-                ids[piece] = models.register(stamped(model.pieces().get(piece), packId));
+                ids[piece] = register(model.pieces().get(piece), packId);
             }
 
             piecesByModel.put(modelId, ids);
