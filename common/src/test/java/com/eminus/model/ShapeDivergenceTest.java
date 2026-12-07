@@ -104,6 +104,29 @@ class ShapeDivergenceTest {
     }
 
     @Test
+    void aLecternBakedInBoxPiecesKeepsItsBaseTopUnderTheTiltedBoard() {
+        List<ModelQuad> lectern = LecternQuads.lectern();
+
+        ShapeDivergence divergence = measure(lectern, bakeInPieces(BoxPieces.split(lectern)));
+
+        assertEquals(0.0F, divergence.deepest(), EPSILON);
+        assertEquals(FaceMask.NONE, divergence.lostFaces());
+        assertEquals(LecternQuads.TILTED_QUAD_COUNT, divergence.tilted());
+    }
+
+    @Test
+    void anAlignedQuadIsNotHeldAgainstASlopedFacesCornerDepth() {
+        List<ModelQuad> slab = box(0, 0, 0, 1, HALF, 1);
+        ModelQuad ramp = quad(new float[] {0, HALF, 0, 0, 0, 1, 1, 0, 1, 1, HALF, 0});
+
+        BakedModel cubeAndRamp = bake(box(0, 0, 0, 1, 1, 1)).withPieces(List.of(bake(List.of(ramp))));
+
+        ShapeDivergence divergence = measure(slab, cubeAndRamp);
+
+        assertEquals(HALF, divergence.depth()[Direction.UP.get3DDataValue()], EPSILON);
+    }
+
+    @Test
     void aFaceTheBakeDropsIsCountedAsLost() {
         List<ModelQuad> slab = box(0, 0, 0, 1, HALF, 1);
 

@@ -172,9 +172,24 @@ public final class FaceRasterizer {
     }
 
     private boolean isSamePlane(int face, int other) {
-        return planeNormals[face].dot(planeNormals[other]) >= ALIGNED
-                && Math.abs(planeNormals[face].dot(planePoint.set(planeOrigins[other]).sub(planeOrigins[face])))
-                        <= COPLANAR;
+        return areCoplanar(planeNormals[face], planeOrigins[face], planeNormals[other], planeOrigins[other]);
+    }
+
+    static boolean areCoplanar(Vector3fc normal, Vector3fc point, Vector3fc otherNormal, Vector3fc otherPoint) {
+        float offset = normal.x() * (otherPoint.x() - point.x()) + normal.y() * (otherPoint.y() - point.y())
+                + normal.z() * (otherPoint.z() - point.z());
+        return normal.dot(otherNormal) >= ALIGNED && Math.abs(offset) <= COPLANAR;
+    }
+
+    static int facedFaces(Vector3fc normal) {
+        int faced = FaceMask.NONE;
+        for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
+            if (normal.dot(FACE_NORMALS[face]) > MIN_FACING) {
+                faced |= bit(face);
+            }
+        }
+
+        return faced;
     }
 
     private void drop(int face, int[] faces, long[] tintMask, float[] insets, float[] slopes) {
@@ -231,8 +246,7 @@ public final class FaceRasterizer {
     }
 
     private boolean isCoplanar(Facing quad, ModelQuad first) {
-        return quad.normal().dot(planeNormal) >= ALIGNED
-                && Math.abs(planeNormal.dot(planePoint.set(quad.quad().getCorner(0)).sub(first.getCorner(0)))) <= COPLANAR;
+        return areCoplanar(planeNormal, first.getCorner(0), quad.normal(), quad.quad().getCorner(0));
     }
 
     @SuppressWarnings("EnumOrdinal")

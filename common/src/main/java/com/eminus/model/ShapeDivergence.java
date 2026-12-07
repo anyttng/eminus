@@ -85,13 +85,17 @@ public record ShapeDivergence(int quadCount, float[] depth, float[] bounds, int 
     private static float nearestInsetVoxels(List<BakedModel> drawn, int face, float quadDepthVoxels) {
         float nearest = NO_FACE;
         for (BakedModel model : drawn) {
-            if ((ModelMetadata.present(model.metadata()) & 1 << face) != 0) {
+            if ((ModelMetadata.present(model.metadata()) & 1 << face) != 0 && !isSloped(model, face)) {
                 float off = Math.abs(quadDepthVoxels - model.insets()[face]);
                 nearest = nearest == NO_FACE ? off : Math.min(nearest, off);
             }
         }
 
         return nearest;
+    }
+
+    private static boolean isSloped(BakedModel model, int face) {
+        return model.getSlopeAlongWidth(face) != 0.0F || model.getSlopeAlongHeight(face) != 0.0F;
     }
 
     private static @Nullable BakedModel bladeHolder(List<BakedModel> drawn, ModelQuad quad) {

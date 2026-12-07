@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 
 import it.unimi.dsi.fastutil.floats.FloatAVLTreeSet;
 import it.unimi.dsi.fastutil.floats.FloatSortedSet;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import org.joml.Vector3fc;
 
@@ -18,8 +19,10 @@ final class BoxPieces {
 
     private static final float ALIGNED = 1.0F - 1.0E-3F;
     private static final float PLANE_STEPS = 1024.0F;
-    private static final int NEAREST_LAYER = 0;
     private static final Direction[] FACES = Direction.values();
+
+    private record TiltedPlane(Vector3fc normal, Vector3fc point, int faces) {
+    }
 
     private BoxPieces() {
     }
@@ -27,6 +30,8 @@ final class BoxPieces {
     static List<List<ModelQuad>> split(List<ModelQuad> quads) {
         int[] faces = new int[quads.size()];
         float[] planes = new float[quads.size()];
+        int[] tiltedPlaneOf = new int[quads.size()];
+        List<TiltedPlane> tiltedPlanes = new ArrayList<>();
         FloatSortedSet[] facePlanes = new FloatSortedSet[BakedModel.FACE_COUNT];
         for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
             facePlanes[face] = new FloatAVLTreeSet();
@@ -34,37 +39,87 @@ final class BoxPieces {
 
         for (int index = 0; index < quads.size(); index++) {
             ModelQuad quad = quads.get(index);
-            int face = alignedFace(FaceRasterizer.normal(quad));
+            Vector3fc normal = FaceRasterizer.normal(quad);
+            int face = alignedFace(normal);
             faces[index] = face;
-            if (face != NOT_ALIGNED) {
+            if (face == NOT_ALIGNED) {
+                tiltedPlaneOf[index] = tiltedPlaneIndex(tiltedPlanes, normal, quad.getCorner(0));
+            } else {
                 planes[index] = planeOf(depthOf(quad, FACES[face]));
                 facePlanes[face].add(planes[index]);
             }
         }
 
         float[][] sorted = new float[BakedModel.FACE_COUNT][];
-        int layerCount = 1;
         for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
             sorted[face] = facePlanes[face].toFloatArray();
-            layerCount = Math.max(layerCount, sorted[face].length);
         }
 
-        if (layerCount == 1) {
+        IntArrayList pieceFaces = alignedPieceFaces(sorted);
+        int[] tiltedPiece = placeTiltedPlanes(tiltedPlanes, pieceFaces);
+        if (pieceFaces.size() == 1) {
             return List.of(quads);
         }
 
-        List<List<ModelQuad>> layers = new ArrayList<>(layerCount);
-        for (int layer = 0; layer < layerCount; layer++) {
-            layers.add(new ArrayList<>());
+        List<List<ModelQuad>> pieces = new ArrayList<>(pieceFaces.size());
+        for (int piece = 0; piece < pieceFaces.size(); piece++) {
+            pieces.add(new ArrayList<>());
         }
 
         for (int index = 0; index < quads.size(); index++) {
             int face = faces[index];
-            int layer = face == NOT_ALIGNED ? NEAREST_LAYER : Arrays.binarySearch(sorted[face], planes[index]);
-            layers.get(layer).add(quads.get(index));
+            int piece = face == NOT_ALIGNED ? tiltedPiece[tiltedPlaneOf[index]]
+                    : Arrays.binarySearch(sorted[face], planes[index]);
+            pieces.get(piece).add(quads.get(index));
         }
 
-        return layers;
+        return pieces;
+    }
+
+    private static int tiltedPlaneIndex(List<TiltedPlane> tiltedPlanes, Vector3fc normal, Vector3fc point) {
+        for (int plane = 0; plane < tiltedPlanes.size(); plane++) {
+            TiltedPlane known = tiltedPlanes.get(plane);
+            if (FaceRasterizer.areCoplanar(known.normal(), known.point(), normal, point)) {
+                return plane;
+            }
+        }
+
+        tiltedPlanes.add(new TiltedPlane(normal, point, FaceRasterizer.facedFaces(normal)));
+        return tiltedPlanes.size() - 1;
+    }
+
+    private static IntArrayList alignedPieceFaces(float[][] sorted) {
+        IntArrayList pieceFaces = new IntArrayList();
+        pieceFaces.add(0);
+        for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
+            for (int piece = 0; piece < sorted[face].length; piece++) {
+                if (piece == pieceFaces.size()) {
+                    pieceFaces.add(0);
+                }
+                pieceFaces.set(piece, pieceFaces.getInt(piece) | 1 << face);
+            }
+        }
+
+        return pieceFaces;
+    }
+
+    private static int[] placeTiltedPlanes(List<TiltedPlane> tiltedPlanes, IntArrayList pieceFaces) {
+        int[] tiltedPiece = new int[tiltedPlanes.size()];
+        for (int plane = 0; plane < tiltedPlanes.size(); plane++) {
+            int planeFaces = tiltedPlanes.get(plane).faces();
+            int piece = 0;
+            while (piece < pieceFaces.size() && (pieceFaces.getInt(piece) & planeFaces) != 0) {
+                piece++;
+            }
+
+            if (piece == pieceFaces.size()) {
+                pieceFaces.add(0);
+            }
+            pieceFaces.set(piece, pieceFaces.getInt(piece) | planeFaces);
+            tiltedPiece[plane] = piece;
+        }
+
+        return tiltedPiece;
     }
 
     static int alignedFace(Vector3fc normal) {
