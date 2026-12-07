@@ -17,7 +17,7 @@ final class FarPrograms {
 
     static @Nullable String refusal(NearMaskPass mask, OpaquePass opaque, TranslucentPass translucent,
             CompositePass composite, FarOverlays overlays) {
-        List<Pipeline> pipelines = new ArrayList<>(List.of(mask.getPipeline()));
+        List<Pipeline> pipelines = new ArrayList<>(mask.pipelines());
         pipelines.addAll(opaque.pipelines());
         pipelines.addAll(translucent.pipelines());
         pipelines.add(composite.getPipeline());

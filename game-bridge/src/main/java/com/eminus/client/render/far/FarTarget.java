@@ -19,11 +19,14 @@ public final class FarTarget implements AutoCloseable {
     private static final String OCCLUDER_DEPTH_LABEL = "eminus-far-occluder-depth";
     private static final String MERGED_OPAQUE_DEPTH_LABEL = "eminus-merged-opaque-depth";
     private static final String MERGED_DEPTH_LABEL = "eminus-merged-depth";
+    private static final String SCREEN_PROBE_LABEL = "eminus-screen-probe";
     public static final Format COLOR_FORMAT = Format.RGBA8_UNORM;
+    static final int SCREEN_PROBE_TEXELS = 8;
     private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED);
     private static final Set<TextureUsage> DEPTH_USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED,
             TextureUsage.COPY_SRC);
     private static final int MIP_COUNT = 1;
+    private static final int SCREEN_PROBE_ROWS = 1;
 
     private final Gpu gpu;
     private final Format depthFormat;
@@ -36,6 +39,7 @@ public final class FarTarget implements AutoCloseable {
     private @Nullable Texture occluderDepth;
     private @Nullable Texture mergedOpaqueDepth;
     private @Nullable Texture mergedDepth;
+    private @Nullable Texture screenProbe;
 
     private FarTarget(Gpu gpu, Format depthFormat, int widthPixels, int heightPixels) {
         this.gpu = gpu;
@@ -101,6 +105,13 @@ public final class FarTarget implements AutoCloseable {
         return mergedDepth;
     }
 
+    public Texture screenProbe() {
+        if (screenProbe == null) {
+            screenProbe = gpu.texture(SCREEN_PROBE_LABEL, USAGE, depthFormat, SCREEN_PROBE_TEXELS, SCREEN_PROBE_ROWS, MIP_COUNT);
+        }
+        return screenProbe;
+    }
+
     public void resize(int widthPixels, int heightPixels) {
         gpu.assertRenderThread();
         if (widthPixels == getWidthPixels() && heightPixels == getHeightPixels()) {
@@ -143,6 +154,10 @@ public final class FarTarget implements AutoCloseable {
         if (mergedDepth != null) {
             mergedDepth.close();
             mergedDepth = null;
+        }
+        if (screenProbe != null) {
+            screenProbe.close();
+            screenProbe = null;
         }
     }
 }

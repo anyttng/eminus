@@ -48,4 +48,5 @@ flat out uvec2 iris_TexId;
 #define gl_VertexIndex gl_VertexID
 #endif
 
+#moj_import <eminus:far_screen_probe.glsl>
 #moj_import <eminus:core/far_pack.vsh.glsl>

@@ -30,6 +30,8 @@ public final class FarDraw {
     private static final Location PACK_SHADER = new Location(Eminus.MODID, "core/far_pack");
     private static final float NO_CUTOUT = 0.0F;
     private static final String FRONT_DEPTH_CLEAR_LABEL = "eminus-pack-translucent-front-depth-clear";
+    private static final String SCREEN_PROBE_CLEAR_LABEL = "eminus-pack-screen-probe-clear";
+    private static final int SCREEN_PROBE_CORNERS = 3;
 
     private final Gpu gpu;
     private final DepthConvention depth;
@@ -159,6 +161,13 @@ public final class FarDraw {
         return withVertex(BeamPass.packPipeline(location, isGlowing, depth), vertex, isAnimated).build();
     }
 
+    public PipelineSpec packScreenProbePipeline(Location location, boolean isAnimated) {
+        return pack(location, null, null, false, depth.compare(), true, PackVertex.HOOK, isAnimated)
+                .withDefine("EMINUS_SCREEN_PROBE")
+                .withDefine("EMINUS_PROBE_TEXELS", FarTarget.SCREEN_PROBE_TEXELS)
+                .build();
+    }
+
     private PipelineSpec.Builder pack(Location location, @Nullable AlphaCut cut, @Nullable Blend blend,
             boolean isWritingColor, DepthCompare compare, boolean isWritingDepth, PackVertex vertex, boolean isAnimated) {
         return withVertex(packShader(location, cut)
@@ -233,6 +242,11 @@ public final class FarDraw {
                 .withDepth(target.getFrontDepth(), OptionalDouble.of(depth.farthest()))).close();
     }
 
+    public void clearScreenProbe() {
+        gpu.pass(PassSpec.of(SCREEN_PROBE_CLEAR_LABEL, target.getColor(), null)
+                .withDepth(target.screenProbe(), OptionalDouble.of(depth.farthest()))).close();
+    }
+
     public void bindShadow(Pass pass, FarShadow shadow) {
         FarQuads.bind(pass, arena, models, null, atlas, shadow.getFrameBuffer(), nearSections.getTexels());
     }
@@ -247,6 +261,10 @@ public final class FarDraw {
         if (translucentCount > 0) {
             pass.drawIndexedIndirect(commands, opaqueCount, translucentCount);
         }
+    }
+
+    public void drawScreenProbe(Pass pass) {
+        pass.draw(FarTarget.SCREEN_PROBE_TEXELS * SCREEN_PROBE_CORNERS);
     }
 
     public boolean hasBeams() {

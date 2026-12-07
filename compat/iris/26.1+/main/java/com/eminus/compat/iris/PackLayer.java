@@ -14,6 +14,7 @@ import com.eminus.compat.iris.contract.ContractPath;
 import com.eminus.compat.iris.dh.DhPath;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
 import com.eminus.gpu.Foreign;
+import com.eminus.gpu.texture.Texture;
 import com.eminus.settings.FarDistance;
 
 import net.irisshaders.iris.Iris;
@@ -61,6 +62,7 @@ final class PackLayer {
     private @Nullable PackProgram shadowTranslucent;
     private @Nullable PackProgram beam;
     private @Nullable PackProgram beamGlow;
+    private @Nullable PackProgram screenProbe;
     private @Nullable GlFramebuffer opaqueFramebuffer;
     private @Nullable GlFramebuffer translucentFramebuffer;
     private @Nullable GlFramebuffer shadowFramebuffer;
@@ -219,6 +221,7 @@ final class PackLayer {
             current.shadowTranslucent = null;
             current.beam = null;
             current.beamGlow = null;
+            current.screenProbe = null;
             current.drawn = null;
             current.shadowDrawn = null;
         }
@@ -282,6 +285,7 @@ final class PackLayer {
         createFramebuffers(builtOpaque, builtTranslucent);
         PackPath.Source opaqueSource = chosen.getSource(PackProgram.Kind.OPAQUE);
         opaqueVertex = opaqueSource == null ? null : opaqueSource.vertexStage();
+        screenProbe = screenProbeProgram(draw, foreign.get(), opaqueSource);
         opaque = builtOpaque;
         translucentFrontDepth = builtFrontDepth;
         translucentSecondDepth = builtSecondDepth;
@@ -303,6 +307,7 @@ final class PackLayer {
         shadowTranslucent = null;
         beam = null;
         beamGlow = null;
+        screenProbe = null;
         shadowDrawn = null;
     }
 
@@ -317,7 +322,8 @@ final class PackLayer {
 
     private void release() {
         for (PackProgram program : new PackProgram[] {opaque, translucentFrontDepth, translucentSecondDepth,
-                translucentBehind, translucent, translucentDepth, shadow, shadowTranslucent, beam, beamGlow}) {
+                translucentBehind, translucent, translucentDepth, shadow, shadowTranslucent, beam, beamGlow,
+                screenProbe}) {
             if (program != null) {
                 program.release();
             }
@@ -367,6 +373,14 @@ final class PackLayer {
         return before == null ? null : program(draw, foreign, PackProgram.Kind.TRANSLUCENT, step);
     }
 
+    private @Nullable PackProgram screenProbeProgram(FarDraw draw, Foreign foreign, PackPath.@Nullable Source source) {
+        if (source == null || !source.vertexStage().isHook() || programSet == null || properties == null) {
+            return null;
+        }
+
+        return PackProgram.buildScreenProbe(draw, foreign, pipeline, programSet, properties, source);
+    }
+
     private @Nullable PackProgram program(FarDraw draw, Foreign foreign, PackProgram.Kind kind,
             FarDraw.@Nullable TranslucentStep step) {
         if (path == null || programSet == null || properties == null) {
@@ -401,7 +415,7 @@ final class PackLayer {
         if (opaqueVertex == FarDraw.PackVertex.OURS) {
             renderer.buildOcclusion();
         } else if (opaqueVertex == FarDraw.PackVertex.HOOK) {
-            renderer.buildOccluderOcclusion();
+            renderer.buildOccluderOcclusion(drawScreenProbe(draw, foreign, target, depthTextureId));
         }
         if (beam != null && beamFramebuffer != null && draw.hasBeams()) {
             beamFramebuffer.addDepthAttachmentBypass(depthTextureId);
@@ -410,6 +424,19 @@ final class PackLayer {
         foreign.copyDepth(target.getColor(), target.getDepth(), target.opaqueDepth());
         mergeOpaqueDepth(renderer, foreign, target);
         drawn = draw;
+    }
+
+    private @Nullable Texture drawScreenProbe(FarDraw draw, Foreign foreign, FarTarget target, int depthTextureId) {
+        if (screenProbe == null || opaqueFramebuffer == null) {
+            return null;
+        }
+
+        Texture probe = target.screenProbe();
+        draw.clearScreenProbe();
+        opaqueFramebuffer.addDepthAttachmentBypass(foreign.getTextureId(probe));
+        screenProbe.drawScreenProbe(draw, opaqueFramebuffer);
+        opaqueFramebuffer.addDepthAttachmentBypass(depthTextureId);
+        return probe;
     }
 
     private void mergeOpaqueDepth(FarRenderer renderer, Foreign foreign, FarTarget target) {

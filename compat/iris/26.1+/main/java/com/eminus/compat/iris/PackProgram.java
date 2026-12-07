@@ -79,6 +79,8 @@ public final class PackProgram {
     private static final String CORE_PROFILE = "#version $1 core";
     private static final String DRAW_PARAMETERS = "GL_ARB_shader_draw_parameters";
     private static final String PATCHED = "patchDHTerrain returns every stage it was handed";
+    private static final String SCREEN_PROBE_SUFFIX = "_screen_probe";
+    private static final String HOOKED = "a screen probe runs the pack's vertex hook";
 
     private final Foreign foreign;
     private final Pipeline pipeline;
@@ -184,6 +186,30 @@ public final class PackProgram {
                     return new ShaderSources(hasShadowPieces ? PackSources.withExtension(vertex, DRAW_PARAMETERS) : vertex,
                             Objects.requireNonNull(patched.get(PatchShaderType.FRAGMENT), PATCHED));
                 });
+        return bound(foreign, irisPipeline, programSet, pipeline, built[0], source, kind);
+    }
+
+    static @Nullable PackProgram buildScreenProbe(FarDraw draw, Foreign foreign, IrisRenderingPipeline irisPipeline,
+            ProgramSet programSet, ShaderProperties properties, PackPath.Source source) {
+        String name = source.programName();
+        Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + SCREEN_PROBE_SUFFIX);
+        ProgramSource[] built = new ProgramSource[1];
+        Pipeline pipeline = foreign.pipeline(
+                draw.packScreenProbePipeline(location, IrisShaderPack.areLodAnimationsChosen()),
+                FIRST_UNIT,
+                ours -> {
+                    String splicedVertex = Objects.requireNonNull(source.vertex(), HOOKED).apply(ours.vertex());
+                    built[0] = new ProgramSource(name, null, null, null, null, source.fragment().apply(ours.fragment()),
+                            programSet, properties, null);
+                    return new ShaderSources(CORE_VERSION.matcher(splicedVertex).replaceFirst(CORE_PROFILE),
+                            ours.fragment());
+                });
+        return bound(foreign, irisPipeline, programSet, pipeline, built[0], source, Kind.OPAQUE);
+    }
+
+    private static @Nullable PackProgram bound(Foreign foreign, IrisRenderingPipeline irisPipeline,
+            ProgramSet programSet, Pipeline pipeline, ProgramSource built, PackPath.Source source, Kind kind) {
+        String name = source.programName();
         if (!pipeline.isCompiled()) {
             foreign.release(pipeline);
             return null;
@@ -209,8 +235,8 @@ public final class PackProgram {
             customUniforms.mapholderToPass(uniforms, pass);
             Optional<ProgramSource> game = source.isFollowingGameBlend() ? GameProgram.resolve(programSet, kind)
                     : Optional.empty();
-            return new PackProgram(foreign, pipeline, built[0], pass, customUniforms, uniforms.buildUniforms(),
-                    samplers.build(), images.build(), blend(built[0], game));
+            return new PackProgram(foreign, pipeline, built, pass, customUniforms, uniforms.buildUniforms(),
+                    samplers.build(), images.build(), blend(built, game));
         } catch (RuntimeException refused) {
             Eminus.LOGGER.error("Shader pack file {} did not bind to the pack: {}", source.file(), refused.toString());
             foreign.release(pipeline);
@@ -239,6 +265,17 @@ public final class PackProgram {
             use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
             draw.bind(farPass);
             draw.drawOpaque(farPass);
+        } finally {
+            restore();
+        }
+    }
+
+    void drawScreenProbe(FarDraw draw, GlFramebuffer framebuffer) {
+        Texture probe = draw.getTarget().screenProbe();
+        try (Pass farPass = open(framebuffer, probe.getWidthTexels(), probe.getHeightTexels())) {
+            use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
+            draw.bind(farPass);
+            draw.drawScreenProbe(farPass);
         } finally {
             restore();
         }

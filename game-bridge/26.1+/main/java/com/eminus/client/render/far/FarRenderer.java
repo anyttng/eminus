@@ -279,14 +279,14 @@ public final class FarRenderer implements AutoCloseable {
         occlude(target.getDepth(), OcclusionReads.OWN_DEPTH_GUARD_PIXELS);
     }
 
-    public void buildOccluderOcclusion() {
+    public void buildOccluderOcclusion(@Nullable Texture screenProbe) {
         GameFrame current = game;
         if (current == null) {
             return;
         }
 
         Texture depth = target.occluderDepth();
-        mask.draw(depth, target.getColor(), gpu.getMainDepth(), farViewProjection, gameViewProjection);
+        mask.draw(depth, target.getColor(), gpu.getMainDepth(), screenProbe, farViewProjection, gameViewProjection);
         opaque.drawOccluders(target, depth, arena, models, gpu.getLightmap(),
                 FarQuads.atlasSampler(current.terrainFilter()), indirect.getBuffer(), commands.getSolidCount(),
                 frame.getBuffer());
@@ -327,7 +327,7 @@ public final class FarRenderer implements AutoCloseable {
 
     private void drawMask() {
         FarQuads.reserveIndices();
-        mask.draw(target.getDepth(), target.getColor(), gpu.getMainDepth(), farViewProjection, gameViewProjection);
+        mask.draw(target.getDepth(), target.getColor(), gpu.getMainDepth(), null, farViewProjection, gameViewProjection);
     }
 
     // The shadow pass runs before the main pass: a second step would upload a second batch and post a second walk.
