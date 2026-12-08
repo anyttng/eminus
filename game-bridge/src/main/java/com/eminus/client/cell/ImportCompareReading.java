@@ -16,7 +16,6 @@ import com.eminus.ingest.SectionPyramid;
 import com.eminus.ingest.saved.SavedChunk;
 import com.eminus.ingest.saved.SavedColumn;
 import com.eminus.ingest.saved.ServerSave;
-import com.eminus.mixin.BiomeManagerAccessor;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -26,6 +25,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.jspecify.annotations.Nullable;
@@ -68,7 +68,7 @@ public final class ImportCompareReading {
             }
         });
 
-        long seed = ((BiomeManagerAccessor) level.getBiomeManager()).eminus$biomeZoomSeed();
+        long seed = BiomeManager.obfuscateSeed(serverLevel.getSeed());
         Scratch scratch = new Scratch();
         List<long[]> rows = new ArrayList<>(sideChunks * sideChunks);
         for (int dz = 0; dz < sideChunks; dz++) {

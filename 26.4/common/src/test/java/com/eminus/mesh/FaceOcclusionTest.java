@@ -23,7 +23,6 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.block.Blocks;
@@ -262,7 +261,7 @@ class FaceOcclusionTest {
             Vector3fc corner = quad.position(vertex);
             boolean isHighU = along(corner, width) > HALF;
             boolean isHighV = along(corner, height) > HALF;
-            assertEquals(ARGB.red(game.getColor(vertex)) / GRAY_SCALE, value(word, isHighU, isHighV), ONE_STEP,
+            assertEquals(game.getBrightness(vertex) / GRAY_SCALE, value(word, isHighU, isHighV), ONE_STEP,
                     "trial " + trial + ", " + face + " face, vertex " + vertex + ", word " + word);
         }
     }

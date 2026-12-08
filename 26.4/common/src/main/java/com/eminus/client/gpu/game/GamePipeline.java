@@ -2,6 +2,7 @@ package com.eminus.client.gpu.game;
 
 import java.util.Optional;
 
+import com.eminus.gpu.Format;
 import com.eminus.gpu.Location;
 import com.eminus.gpu.pipeline.Binding;
 import com.eminus.gpu.pipeline.Pipeline;
@@ -10,17 +11,19 @@ import com.eminus.mixin.PipelineCacheAccessor;
 import com.eminus.mixin.RenderSystemAccessor;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 
 import org.jspecify.annotations.Nullable;
 
-record GamePipeline(RenderPipeline pipeline, Location location) implements Pipeline {
+record GamePipeline(RenderPipeline pipeline, RenderPassLayout.Subpass subpass, Location location) implements Pipeline {
+    private static final int ONLY_SUBPASS = 0;
+
     static GamePipeline of(PipelineSpec spec) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(GameTypes.identifier(spec.location()))
@@ -44,7 +47,6 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
         builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                 .withColorTargetState(new ColorTargetState(
                         Optional.ofNullable(color.blend()).map(GameTypes::blend),
-                        GameTypes.format(color.format()),
                         color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
                 .withCull(false);
 
@@ -53,7 +55,8 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
             builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.isWriting()));
         }
 
-        return new GamePipeline(builder.build(), spec.location());
+        RenderPassLayout layout = GameLayouts.of(color.format(), depth == null ? null : Format.D32_FLOAT);
+        return new GamePipeline(builder.build(), layout.subpass(ONLY_SUBPASS), spec.location());
     }
 
     private static BindGroupLayout layout(PipelineSpec spec) {
@@ -71,7 +74,7 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
 
     @Override
     public boolean isCompiled() {
-        return RenderSystem.getCompiledPipelineNullable(pipeline) != null;
+        return RenderSystem.getCompiledPipelineNullable(pipeline, subpass) != null;
     }
 
     void release() {
@@ -84,9 +87,13 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
             return;
         }
 
-        CompiledRenderPipeline compiled = ((PipelineCacheAccessor) cache).eminus$cache().remove(pipeline);
-        if (compiled != null) {
-            compiled.close();
-        }
+        ((PipelineCacheAccessor) cache).eminus$cache().entrySet().removeIf(entry -> {
+            if (!entry.getKey().pipeline().equals(pipeline)) {
+                return false;
+            }
+
+            entry.getValue().close();
+            return true;
+        });
     }
 }

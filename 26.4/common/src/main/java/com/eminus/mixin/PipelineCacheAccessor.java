@@ -7,10 +7,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 
 @Mixin(PipelineCache.class)
 public interface PipelineCacheAccessor {
     @Accessor("cache")
-    Map<RenderPipeline, CompiledRenderPipeline> eminus$cache();
+    Map<PipelineCache.Key, CompiledRenderPipeline> eminus$cache();
 }

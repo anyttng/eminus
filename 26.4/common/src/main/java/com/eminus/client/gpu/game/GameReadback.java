@@ -50,7 +50,7 @@ final class GameReadback extends ReadbackRing<GameReadback.Slot> {
     @Override
     protected void copy(Slot slot, Texture source, int mip, int x, int y, int widthTexels, int heightTexels) {
         CommandEncoder encoder = device.createCommandEncoder();
-        encoder.copyTextureToBuffer(((GameTexture) source).getTexture(), slot.buffer, START, GameReadback::copied, mip, x, y, widthTexels,
+        encoder.copyTextureToBuffer(((GameTexture) source).getTexture(), slot.buffer, START, mip, x, y, widthTexels,
                 heightTexels);
         slot.fence = encoder.createFence();
     }
@@ -80,8 +80,5 @@ final class GameReadback extends ReadbackRing<GameReadback.Slot> {
     @Override
     protected void destroy(Slot slot) {
         slot.buffer.close();
-    }
-
-    private static void copied() {
     }
 }

@@ -212,6 +212,10 @@ public final class SavedChunk {
         return sections[index];
     }
 
+    public @Nullable PalettedContainerRO<Holder<Biome>> getBiomes(int index) {
+        return biomes[index];
+    }
+
     public boolean hasBlocks(int sectionY) {
         int index = sectionY - minSectionY;
         if (index < 0 || index >= sections.length) {

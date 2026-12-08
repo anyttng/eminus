@@ -9,19 +9,15 @@ import com.eminus.Eminus;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.Dictionary;
 import com.eminus.cell.StateTable;
-import com.eminus.mixin.BiomeManagerAccessor;
 import com.eminus.work.WorkService;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -32,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 public final class IngestService {
     private static final int NEIGHBOR_REACH_CHUNKS = 1;
-    private static final int NEIGHBOR_SIDE_CHUNKS = 2 * NEIGHBOR_REACH_CHUNKS + 1;
     private static final int SINGLE_VALUE_BITS = 0;
 
     private final WorkService<SectionPyramid> service;
@@ -464,29 +459,8 @@ public final class IngestService {
         }
     }
 
-    @SuppressWarnings("NullAway")
     static BiomeWindow biomeWindow(LevelChunk chunk, int sectionY) {
-        Level level = chunk.getLevel();
-        ChunkPos pos = chunk.getPos();
-        LevelChunk[] around = new LevelChunk[NEIGHBOR_SIDE_CHUNKS * NEIGHBOR_SIDE_CHUNKS];
-        for (int dz = -NEIGHBOR_REACH_CHUNKS; dz <= NEIGHBOR_REACH_CHUNKS; dz++) {
-            for (int dx = -NEIGHBOR_REACH_CHUNKS; dx <= NEIGHBOR_REACH_CHUNKS; dx++) {
-                around[neighborIndex(dx, dz)] = dx == 0 && dz == 0
-                        ? chunk
-                        : level.getChunkSource().getChunkNow(pos.x() + dx, pos.z() + dz);
-            }
-        }
-
-        long seed = ((BiomeManagerAccessor) level.getBiomeManager()).eminus$biomeZoomSeed();
-        return BiomeWindow.capture((quartX, quartY, quartZ) -> noiseBiome(pos, around, quartX, quartY, quartZ),
-                pos.x(), sectionY, pos.z(), seed);
-    }
-
-    private static @Nullable Holder<Biome> noiseBiome(ChunkPos pos, LevelChunk[] around, int quartX, int quartY,
-            int quartZ) {
-        LevelChunk neighbor = around[neighborIndex(QuartPos.toSection(quartX) - pos.x(),
-                QuartPos.toSection(quartZ) - pos.z())];
-        return neighbor == null ? null : neighbor.getNoiseBiome(quartX, quartY, quartZ);
+        return BiomeWindow.captureLive(chunk, sectionY);
     }
 
     private static boolean areNeighborsLoaded(Level level, int chunkX, int chunkZ) {
@@ -503,10 +477,6 @@ public final class IngestService {
 
     private static long column(int chunkX, int chunkZ) {
         return SectionPos.getZeroNode(chunkX, chunkZ);
-    }
-
-    private static int neighborIndex(int dx, int dz) {
-        return (dz + NEIGHBOR_REACH_CHUNKS) * NEIGHBOR_SIDE_CHUNKS + dx + NEIGHBOR_REACH_CHUNKS;
     }
 
 }

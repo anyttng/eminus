@@ -117,7 +117,7 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     @Override
     public boolean isSameFluid(int stateId, int otherStateId) {
         FluidState fluid = index.fluidHolder(stateId).getFluidState();
-        return !fluid.isEmpty() && fluid.getType().isSame(index.fluidHolder(otherStateId).getFluidState().getType());
+        return !fluid.isEmpty() && FluidKinds.isSame(fluid, index.fluidHolder(otherStateId).getFluidState());
     }
 
     @Override

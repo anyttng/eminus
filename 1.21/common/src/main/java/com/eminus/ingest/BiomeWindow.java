@@ -5,6 +5,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
 
 import org.jspecify.annotations.Nullable;
 
@@ -47,6 +48,11 @@ public final class BiomeWindow implements BiomeManager.NoiseBiomeSource {
         }
 
         return new BiomeWindow(quarts, originX, originY, originZ, seed);
+    }
+
+    public static BiomeWindow captureSaved(@Nullable PalettedContainerRO<Holder<Biome>> stored,
+            BiomeManager.NoiseBiomeSource source, int sectionX, int sectionY, int sectionZ, long seed) {
+        return capture(source, sectionX, sectionY, sectionZ, seed);
     }
 
     public boolean isUniform() {

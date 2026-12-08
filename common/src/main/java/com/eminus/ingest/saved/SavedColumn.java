@@ -118,7 +118,8 @@ public final class SavedColumn implements IngestColumn {
     @Override
     @SuppressWarnings("NullAway")
     public BiomeWindow captureBiomeWindow(int index) {
-        return BiomeWindow.capture(this::noiseBiome, getChunkX(), getSectionY(index), getChunkZ(), biomeZoomSeed);
+        return BiomeWindow.captureSaved(center.getBiomes(index), this::noiseBiome, getChunkX(), getSectionY(index),
+                getChunkZ(), biomeZoomSeed);
     }
 
     @Override

@@ -86,7 +86,7 @@ class GameTintsTest {
         BiomeColors colors = colors(THREE_BIOMES);
 
         TintSweep.sweep(Block.BLOCK_STATE_REGISTRY, tints,
-                fluid -> fluid.getType().isSame(Fluids.WATER) ? water : null, state -> state, colors);
+                fluid -> fluid.is(Fluids.WATER) ? water : null, state -> state, colors);
 
         assertEquals(VANILLA_ROW_COUNT, colors.getRowCount());
         BlockState grassBlock = Blocks.GRASS_BLOCK.defaultBlockState();

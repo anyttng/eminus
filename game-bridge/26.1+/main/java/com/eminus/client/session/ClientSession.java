@@ -15,7 +15,6 @@ import com.eminus.compat.iris.PackSlot;
 import com.eminus.handoff.NearFieldOverride;
 import com.eminus.ingest.IngestService;
 import com.eminus.ingest.IngestTrigger;
-import com.eminus.mixin.BiomeManagerAccessor;
 import com.eminus.client.frame.GameFrame;
 import com.eminus.client.frame.GameFrames;
 import com.eminus.client.gpu.Gpus;
@@ -478,8 +477,7 @@ public final class ClientSession {
     }
 
     private static WorldIdentity identityOf(ClientLevel current) {
-        long seed = ((BiomeManagerAccessor) current.getBiomeManager()).eminus$biomeZoomSeed();
-        return new WorldIdentity(world, seed, current.dimension().identifier().toString());
+        return new WorldIdentity(world, GameSeed.of(current), current.dimension().identifier().toString());
     }
 
     private static Path storeBase(Minecraft minecraft) {

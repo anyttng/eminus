@@ -6,7 +6,6 @@ import com.eminus.ingest.BiomeWindow;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -151,6 +150,10 @@ public final class SavedChunk {
         return sections[index];
     }
 
+    public @Nullable PalettedContainerRO<Holder<Biome>> getBiomes(int index) {
+        return biomes[index];
+    }
+
     public boolean hasBlocks(int sectionY) {
         int index = sectionY - minSectionY;
         if (index < 0 || index >= sections.length) {
@@ -172,7 +175,7 @@ public final class SavedChunk {
     public @Nullable Holder<Biome> noiseBiome(int quartX, int quartY, int quartZ) {
         int quartMinY = QuartPos.fromSection(minSectionY);
         int quartMaxY = quartMinY + QuartPos.fromSection(sections.length) - 1;
-        int clampedQuartY = Mth.clamp(quartY, quartMinY, quartMaxY);
+        int clampedQuartY = Math.clamp(quartY, quartMinY, quartMaxY);
         PalettedContainerRO<Holder<Biome>> section = biomes[QuartPos.toSection(clampedQuartY) - minSectionY];
         return section == null ? null : section.get(quartX & QUART_IN_SECTION_MASK,
                 clampedQuartY & QUART_IN_SECTION_MASK, quartZ & QUART_IN_SECTION_MASK);

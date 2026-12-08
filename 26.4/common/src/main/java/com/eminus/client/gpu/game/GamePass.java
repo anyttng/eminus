@@ -12,8 +12,8 @@ import com.eminus.gpu.texture.Texture;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 
 final class GamePass implements Pass {
     private static final int INSTANCE_COUNT = 1;
@@ -28,19 +28,17 @@ final class GamePass implements Pass {
 
     static GamePass open(PassSpec spec) {
         GameTexture color = (GameTexture) spec.color();
-        RenderPassDescriptor.Builder descriptor = RenderPassDescriptor.builder(spec::label)
-                .withColorAttachment(color.getView(), Optional.ofNullable(spec.clearColor()));
-        if (spec.depth() != null) {
-            descriptor.withDepthAttachment(((GameTexture) spec.depth()).getView(), spec.clearDepth());
-        }
-        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels()));
+        GameTexture depth = (GameTexture) spec.depth();
+        RenderPassLayout layout = GameLayouts.of(color.getFormat(), depth == null ? null : depth.getFormat());
 
-        return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor.build()));
+        return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(spec::label, layout,
+                color.getView(), Optional.ofNullable(spec.clearColor()), depth == null ? null : depth.getView(),
+                spec.clearDepth(), new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels())));
     }
 
     @Override
     public void pipeline(Pipeline pipeline) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(((GamePipeline) pipeline).pipeline()));
+        pass.setPipeline(RenderSystem.getCompiledPipeline(((GamePipeline) pipeline).pipeline(), pass.activeSubpass()));
     }
 
     @Override

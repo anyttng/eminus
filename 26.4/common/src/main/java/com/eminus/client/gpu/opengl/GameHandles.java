@@ -9,6 +9,8 @@ import com.eminus.client.gpu.game.GameTypes;
 import com.eminus.gpu.Format;
 import com.eminus.gpu.Location;
 import com.eminus.gpu.texture.TextureUsage;
+import com.eminus.mixin.FrontendGpuDeviceAccessor;
+import com.eminus.mixin.GlDeviceAccessor;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -18,6 +20,7 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.api.GpuDeviceBackend;
 import com.mojang.renderpearl.backend.opengl.FrameBufferAttachment;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 
@@ -82,6 +85,11 @@ final class GameHandles {
         return new Handle(view, ((FrameBufferAttachment) view).glId());
     }
 
+    private static GlStateManager state() {
+        GpuDeviceBackend backend = ((FrontendGpuDeviceAccessor) RenderSystem.getDevice()).eminus$backend();
+        return ((GlDeviceAccessor) backend).eminus$stateManager();
+    }
+
     static Optional<OpenGlTexture.DeviceTexture> createDeviceTexture(String label, Set<TextureUsage> usage, Format format,
             int widthTexels, int heightTexels, int mipCount) {
         GpuDevice device = RenderSystem.getDevice();
@@ -95,84 +103,84 @@ final class GameHandles {
     }
 
     static int genTexture() {
-        return GlStateManager._genTexture();
+        return state()._genTexture();
     }
 
     static void deleteTexture(int id) {
-        GlStateManager._deleteTexture(id);
+        state()._deleteTexture(id);
     }
 
     static void activeTexture(int unit) {
-        GlStateManager._activeTexture(GL13C.GL_TEXTURE0 + unit);
+        state()._activeTexture(GL13C.GL_TEXTURE0 + unit);
     }
 
     static void bindTexture(int id) {
-        GlStateManager._bindTexture(id);
+        state()._bindTexture(id);
     }
 
     static void bindFramebuffer(int framebuffer) {
-        GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, framebuffer);
+        state()._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, framebuffer);
     }
 
     static void bindFramebuffers(int read, int draw) {
-        GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, read);
-        GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, draw);
+        state()._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, read);
+        state()._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, draw);
     }
 
     static void deleteFramebuffer(int framebuffer) {
-        GlStateManager._glDeleteFramebuffers(framebuffer);
+        state()._glDeleteFramebuffers(framebuffer);
     }
 
     static void viewport(int x, int y, int widthPixels, int heightPixels) {
-        GlStateManager._viewport(x, y, widthPixels, heightPixels);
+        GL11C.glViewport(x, y, widthPixels, heightPixels);
     }
 
     static void scissor(int x, int y, int widthPixels, int heightPixels) {
-        GlStateManager._enableScissorTest();
-        GlStateManager._scissorBox(x, y, widthPixels, heightPixels);
+        state()._enableScissorTest();
+        GL11C.glScissor(x, y, widthPixels, heightPixels);
     }
 
     static void scissor(boolean isEnabled, int x, int y, int widthPixels, int heightPixels) {
-        GlStateManager._scissorBox(x, y, widthPixels, heightPixels);
+        GL11C.glScissor(x, y, widthPixels, heightPixels);
         if (isEnabled) {
-            GlStateManager._enableScissorTest();
+            state()._enableScissorTest();
         } else {
-            GlStateManager._disableScissorTest();
+            state()._disableScissorTest();
         }
     }
 
     static void colorMask(int index, int mask) {
-        GlStateManager._colorMask(index, mask);
+        state()._colorMask(index, mask);
     }
 
     static void depthTest(int function, boolean isWriting) {
-        GlStateManager._enableDepthTest();
-        GlStateManager._depthFunc(function);
-        GlStateManager._depthMask(isWriting);
+        state()._enableDepthTest();
+        state()._depthFunc(function);
+        state()._depthMask(isWriting);
     }
 
     static void noDepthTest() {
-        GlStateManager._disableDepthTest();
-        GlStateManager._depthMask(false);
+        state()._disableDepthTest();
+        state()._depthMask(false);
     }
 
     static void depthMask(boolean isWriting) {
-        GlStateManager._depthMask(isWriting);
+        state()._depthMask(isWriting);
     }
 
     static void blend(int index, int sourceRgb, int destinationRgb, int sourceAlpha, int destinationAlpha) {
-        GlStateManager._enableBlend(index);
-        GlStateManager._blendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
-        GlStateManager._blendEquationSeparate(GL14C.GL_FUNC_ADD, GL14C.GL_FUNC_ADD);
+        state()._enableBlend(index);
+        state()._blendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
+        state()._blendEquationSeparate(GL14C.GL_FUNC_ADD, GL14C.GL_FUNC_ADD);
     }
 
     static void noBlend(int index) {
-        GlStateManager._disableBlend(index);
+        state()._disableBlend(index);
     }
 
     static void fillBothFaces() {
-        GlStateManager._disableCull();
-        GlStateManager._disablePolygonOffset();
-        GlStateManager._polygonMode(GL11C.GL_FRONT_AND_BACK, GL11C.GL_FILL);
+        state()._disableCull();
+        state()._disablePolygonOffset();
+        GL11C.glPolygonMode(GL11C.GL_FRONT_AND_BACK, GL11C.GL_FILL);
     }
 }

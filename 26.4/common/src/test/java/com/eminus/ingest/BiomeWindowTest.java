@@ -1,6 +1,6 @@
 package com.eminus.ingest;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,7 +14,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -36,14 +36,12 @@ class BiomeWindowTest {
 
     @Test
     void everyBlockOfTheSectionGetsTheBiomeTheGameGivesIt() {
-        BiomeResolver world = (quartX, quartY, quartZ) ->
+        NoiseBiomeResolver world = (quartX, quartY, quartZ) ->
                 HOLDERS.get(Math.floorMod(quartX * 3 + quartY * 5 + quartZ * 7, BIOME_COUNT));
         BiomeManager game = new BiomeManager(world, SEED);
 
         for (int[] section : SECTIONS) {
             BiomeWindow window = BiomeWindow.capture(world, section[0], section[1], section[2], SEED);
-            assertFalse(window.isUniform());
-
             for (int y = 0; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
                 for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
                     for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
@@ -58,7 +56,7 @@ class BiomeWindowTest {
 
     @Test
     void aBlockWhoseChosenSampleLiesInAMissingChunkHasNoBiome() {
-        BiomeResolver world = (quartX, quartY, quartZ) -> quartX < QuartPos.fromSection(1)
+        NoiseBiomeResolver world = (quartX, quartY, quartZ) -> quartX < QuartPos.fromSection(1)
                 ? HOLDERS.get(Math.floorMod(quartZ, BIOME_COUNT))
                 : null;
         BiomeManager game = new BiomeManager(world, SEED);
@@ -82,12 +80,20 @@ class BiomeWindowTest {
     }
 
     @Test
-    void aWindowOfOneBiomeIsUniformAndAnswersIt() {
+    void aWindowOfOneBiomeAnswersIt() {
         Holder<Biome> only = HOLDERS.getFirst();
         BiomeWindow window = BiomeWindow.capture((quartX, quartY, quartZ) -> only, 2, 1, -3, SEED);
 
-        assertTrue(window.isUniform());
         assertSame(only, window.at(0, 0, 0));
         assertSame(only, window.at(SectionPyramid.SECTION_SIDE_BLOCKS - 1, 7, 9));
+    }
+
+    @Test
+    void aSavedSectionWithoutStoredBiomesHasNoBiome() {
+        BiomeWindow window = BiomeWindow.captureSaved(null, (quartX, quartY, quartZ) -> HOLDERS.getFirst(), 0, 0, 0,
+                SEED);
+
+        assertNull(window.at(0, 0, 0));
+        assertNull(window.at(SectionPyramid.SECTION_SIDE_BLOCKS - 1, 7, 9));
     }
 }
