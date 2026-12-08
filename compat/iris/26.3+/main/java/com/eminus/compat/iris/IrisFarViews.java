@@ -1,8 +1,12 @@
 package com.eminus.compat.iris;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+
+import net.irisshaders.iris.gl.sampler.GlSampler;
+import net.irisshaders.iris.gl.sampler.SamplerHolder;
 
 import net.minecraft.client.Minecraft;
 
@@ -34,6 +38,10 @@ public final class IrisFarViews {
         opaqueDepth = null;
         mergedDepth = null;
         mergedOpaqueDepth = null;
+    }
+
+    public static SamplerHolder.TextureBinding binding(String key, Supplier<GpuTextureView> view) {
+        return new SamplerHolder.TextureBinding(key, view, () -> GlSampler.NEAREST);
     }
 
     public static GpuTextureView getDepth() {

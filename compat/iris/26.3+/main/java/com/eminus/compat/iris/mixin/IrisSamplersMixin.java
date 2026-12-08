@@ -15,9 +15,7 @@ import com.eminus.compat.iris.IrisFarViews;
 import com.eminus.compat.iris.PackContract;
 
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 
-import net.irisshaders.iris.gl.sampler.GlSampler;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
 import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
 import net.irisshaders.iris.samplers.IrisSamplers;
@@ -44,20 +42,17 @@ public class IrisSamplersMixin {
     private static void eminus$addFarDepth(SamplerHolder samplers, Supplier<ImmutableSet<Integer>> flipped,
             RenderTargets targets, boolean fullscreenPass, WorldRenderingPipeline pipeline,
             RenderTargetMipmapState mipmaps, CallbackInfo callback) {
-        samplers.addTextureSampler(eminus$binding(PackContract.DEPTH_SAMPLER, IrisFarViews::getDepth),
+        samplers.addTextureSampler(IrisFarViews.binding(PackContract.DEPTH_SAMPLER, IrisFarViews::getDepth),
                 IS_DEFAULT_SAMPLER, PackContract.DEPTH_SAMPLER, PackContract.VIEW_FAR_DEPTH);
-        samplers.addTextureSampler(eminus$binding(PackContract.OPAQUE_DEPTH_SAMPLER, IrisFarViews::getOpaqueDepth),
+        samplers.addTextureSampler(
+                IrisFarViews.binding(PackContract.OPAQUE_DEPTH_SAMPLER, IrisFarViews::getOpaqueDepth),
                 IS_DEFAULT_SAMPLER, PackContract.OPAQUE_DEPTH_SAMPLER, PackContract.VIEW_FAR_OPAQUE_DEPTH);
-        samplers.addTextureSampler(eminus$binding(PackContract.MERGED_DEPTH_SAMPLER, IrisFarViews::getMergedDepth),
+        samplers.addTextureSampler(
+                IrisFarViews.binding(PackContract.MERGED_DEPTH_SAMPLER, IrisFarViews::getMergedDepth),
                 IS_DEFAULT_SAMPLER, PackContract.MERGED_DEPTH_SAMPLER);
         samplers.addTextureSampler(
-                eminus$binding(PackContract.MERGED_OPAQUE_DEPTH_SAMPLER, IrisFarViews::getMergedOpaqueDepth),
+                IrisFarViews.binding(PackContract.MERGED_OPAQUE_DEPTH_SAMPLER, IrisFarViews::getMergedOpaqueDepth),
                 IS_DEFAULT_SAMPLER, PackContract.MERGED_OPAQUE_DEPTH_SAMPLER);
-    }
-
-    @Unique
-    private static SamplerHolder.TextureBinding eminus$binding(String key, Supplier<GpuTextureView> view) {
-        return new SamplerHolder.TextureBinding(key, view, () -> GlSampler.NEAREST);
     }
 
     @ModifyArg(method = { WORLD_DEPTH_SAMPLERS, COMPOSITE_SAMPLERS },
