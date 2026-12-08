@@ -105,11 +105,11 @@ class FaceRectTest {
     void bladeHasNoAxisRect() {
         long blade = Quad.of(DATA, Quad.bladeFace(0), 1, 1, 1, 1, 1);
 
-        assertNull(FaceRect.of(blade, QuadPlacement.NONE, FINE_CELL, FRAME, NO_INSETS, CUBE, 0));
+        assertNull(FaceRect.of(blade, QuadPlacement.NONE, FINE_CELL, FRAME, ShapedModels.of(NO_INSETS, CUBE, 0)));
     }
 
     private static FaceRect rect(long quad, int placement, long key, float[] insets, float[] bounds, int metadata) {
-        FaceRect rect = FaceRect.of(quad, placement, key, FRAME, insets, bounds, metadata);
+        FaceRect rect = FaceRect.of(quad, placement, key, FRAME, ShapedModels.of(insets, bounds, metadata));
         assertNotNull(rect);
         return rect;
     }

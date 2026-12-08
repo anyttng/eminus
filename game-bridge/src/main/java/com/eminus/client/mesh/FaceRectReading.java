@@ -55,7 +55,7 @@ public final class FaceRectReading {
             long quad = mesh.getQuad(index);
             BakedModel model = source.getModel(Quad.modelId(quad));
             FaceRect rect = model == null ? null : FaceRect.of(quad, mesh.getPlacement(quad), mesh.key(), frame,
-                    model.insets(), model.bounds(), model.metadata());
+                    model);
             if (rect != null) {
                 rows.add(row(rect));
             }

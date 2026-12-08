@@ -70,7 +70,7 @@ public final class MeshReading {
     private static long[] write(CellMesh mesh, MeshModels models, ModelSource source, StateTable states,
             Path file) {
         try {
-            ObjWriter.write(mesh, models, file);
+            ObjWriter.write(mesh, source, file);
             legend(models, states, file);
             raw(mesh, source, file);
         } catch (IOException failure) {
