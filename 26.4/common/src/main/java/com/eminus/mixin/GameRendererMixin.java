@@ -20,7 +20,7 @@ public class GameRendererMixin {
     private static final String LEVEL_RENDER = "Lnet/minecraft/client/renderer/LevelRenderer;render("
             + "Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Z"
             + "Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
-            + "Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V";
+            + "Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V";
 
     @Inject(method = "extract", at = @At("RETURN"))
     private void eminus$overrideNearField(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo callback) {
