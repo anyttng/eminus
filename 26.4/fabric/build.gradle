@@ -1,0 +1,113 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+    id 'idea'
+}
+
+ext {
+    mod_id = 'eminus'
+}
+
+version = eminus_version
+group = mod_group_id
+
+def withBuildSuffix = { baseVersion ->
+    def buildSuffix = findProperty("${mod_id}_build")
+    buildSuffix ? "${baseVersion}-${buildSuffix}" : baseVersion
+}
+def modIngameVersion = withBuildSuffix(eminus_version)
+def jarVersion = withBuildSuffix("${eminus_version}+mc${minecraft_version}")
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+evaluationDependsOn(':common')
+def commonMain = project(':common').sourceSets.main
+
+repositories {
+    maven {
+        name = 'Terraformers'
+        url = 'https://maven.terraformersmc.com/releases'
+        content {
+            includeGroup 'com.terraformersmc'
+        }
+    }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+dependencies {
+    implementation commonMain.output
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
+
+    compileOnly("maven.modrinth:sodium:${sodium_version}") {
+        transitive = false
+    }
+
+    compileOnly "io.github.llamalad7:mixinextras-fabric:${mixinextras_version}"
+
+    include(implementation("org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"))
+    include(implementation("io.airlift:aircompressor:${aircompressor_version}"))
+}
+
+tasks.named('jar', Jar) {
+    archiveFileName = "${mod_id}-fabric-${jarVersion}.jar"
+    from(commonMain.output)
+}
+
+tasks.named('assemble') {
+    dependsOn ':common:jar', ':common:apiJar'
+}
+
+sourceSets.test.java.srcDir '../common/src/loaderTest/java'
+project(':common').lineSourceRoots.each { root ->
+    sourceSets.test.java.srcDir new File(root, 'loaderTest/java')
+}
+
+dependencies {
+    testImplementation "net.fabricmc:fabric-loader-junit:${fabric_loader_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = false
+    }
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    systemProperty 'eminus.reports', layout.buildDirectory.dir('reports').get().asFile.absolutePath
+    workingDir = layout.buildDirectory.dir('test-run').get().asFile
+    doFirst { workingDir.mkdirs() }
+    dependsOn(':common:test')
+}
+
+processResources {
+    inputs.property 'version', modIngameVersion
+    filesMatching('fabric.mod.json') {
+        expand version: modIngameVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
