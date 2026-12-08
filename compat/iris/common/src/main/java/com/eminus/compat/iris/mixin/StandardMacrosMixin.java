@@ -3,6 +3,7 @@ package com.eminus.compat.iris.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+import com.eminus.client.gpu.Gpus;
 import com.eminus.compat.iris.PackContract;
 
 import com.google.common.collect.ImmutableList;
@@ -17,6 +18,10 @@ public class StandardMacrosMixin {
 
     @ModifyReturnValue(method = "createStandardEnvironmentDefines", at = @At("RETURN"))
     private static ImmutableList<StringPair> eminus$defineContract(ImmutableList<StringPair> defines) {
+        if (!Gpus.isForeignOffered()) {
+            return defines;
+        }
+
         return ImmutableList.<StringPair>builder()
                 .addAll(defines)
                 .add(new StringPair(PackContract.MACRO, DEFINED))

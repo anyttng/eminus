@@ -12,12 +12,18 @@ public final class Gpus {
     private Gpus() {
     }
 
+    public static boolean isForeignOffered() {
+        return DeviceQueries.OPENGL.equals(GameGpu.backendName()) && !isGameImplementationForced();
+    }
+
     public static Gpu create() {
-        String backend = GameGpu.backendName();
-        boolean isForced = GAME_IMPLEMENTATION.equals(System.getProperty(IMPLEMENTATION_PROPERTY));
-        Gpu gpu = DeviceQueries.OPENGL.equals(backend) && !isForced ? OpenGlGpu.create() : GameGpu.create();
-        Eminus.LOGGER.info("[eminus/gl] implementation backend={} forced={} text={}", backend, isForced,
-                gpu.getCapabilities().backend());
+        Gpu gpu = isForeignOffered() ? OpenGlGpu.create() : GameGpu.create();
+        Eminus.LOGGER.info("[eminus/gl] implementation backend={} forced={} text={}", GameGpu.backendName(),
+                isGameImplementationForced(), gpu.getCapabilities().backend());
         return gpu;
+    }
+
+    private static boolean isGameImplementationForced() {
+        return GAME_IMPLEMENTATION.equals(System.getProperty(IMPLEMENTATION_PROPERTY));
     }
 }

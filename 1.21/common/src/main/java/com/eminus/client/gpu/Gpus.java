@@ -8,6 +8,10 @@ public final class Gpus {
     private Gpus() {
     }
 
+    public static boolean isForeignOffered() {
+        return true;
+    }
+
     public static Gpu create() {
         Gpu gpu = OpenGlGpu.create();
         Eminus.LOGGER.info("[eminus/gl] implementation text={}", gpu.getCapabilities().backend());
