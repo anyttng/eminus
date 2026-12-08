@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.eminus.Eminus;
@@ -20,6 +21,7 @@ import com.eminus.gpu.Capabilities;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.Format;
 import com.eminus.gpu.Gpu;
+import com.eminus.gpu.LinkedProgram;
 import com.eminus.gpu.ShaderSources;
 import com.eminus.gpu.Sparse;
 import com.eminus.gpu.buffer.Buffer;
@@ -216,6 +218,13 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     @Override
+    public Pipeline pipeline(PipelineSpec spec, Function<ShaderSources, @Nullable LinkedProgram> link) {
+        OpenGlPipeline pipeline = OpenGlPipeline.ofLinked(spec, link);
+        pipelines.add(pipeline);
+        return pipeline;
+    }
+
+    @Override
     public void release(Pipeline pipeline) {
         OpenGlPipeline own = (OpenGlPipeline) pipeline;
         if (pipelines.remove(own)) {
@@ -236,6 +245,11 @@ public final class OpenGlGpu implements Gpu, Foreign {
     @Override
     public int getTextureId(Texture texture) {
         return ((OpenGlTexture) texture).getId();
+    }
+
+    @Override
+    public Object getGameView(Texture texture) {
+        throw new UnsupportedOperationException("The game's device has no texture views on this line");
     }
 
     @Override

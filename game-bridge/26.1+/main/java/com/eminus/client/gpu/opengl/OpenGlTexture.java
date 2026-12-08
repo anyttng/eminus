@@ -92,6 +92,14 @@ final class OpenGlTexture implements Texture {
         return name.getId();
     }
 
+    // mc/26.3: hands Foreign the view its game device created the texture with.
+    Object getGameView() {
+        if (owner == null) {
+            throw new IllegalStateException("Texture " + name.getId() + " was not created on the game's device");
+        }
+        return owner;
+    }
+
     @SuppressWarnings("ReferenceEquality")
     boolean isBorrowedFrom(GameHandles.Handle handle) {
         return owner == handle.owner();

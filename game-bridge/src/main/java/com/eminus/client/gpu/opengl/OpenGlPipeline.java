@@ -4,10 +4,12 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.eminus.Eminus;
 import com.eminus.gpu.Format;
+import com.eminus.gpu.LinkedProgram;
 import com.eminus.gpu.Location;
 import com.eminus.gpu.ShaderSources;
 import com.eminus.gpu.pipeline.Binding;
@@ -28,6 +30,7 @@ final class OpenGlPipeline implements Pipeline {
     private static final int NO_SHADER = 0;
     private static final int NOT_ACTIVE = -1;
     private static final int FIRST_UNIT = 0;
+    private static final int FIRST_BLOCK = 0;
     private static final int LOG_LENGTH = 32768;
     private static final String INACTIVE = "inactive";
 
@@ -44,12 +47,15 @@ final class OpenGlPipeline implements Pipeline {
     private final int program;
     private final Map<String, @Nullable Slot> slots;
     private final int textureUnitCount;
+    private final boolean isOwningProgram;
 
-    private OpenGlPipeline(PipelineSpec spec, int program, Map<String, @Nullable Slot> slots, int textureUnitCount) {
+    private OpenGlPipeline(PipelineSpec spec, int program, Map<String, @Nullable Slot> slots, int textureUnitCount,
+            boolean isOwningProgram) {
         this.spec = spec;
         this.program = program;
         this.slots = slots;
         this.textureUnitCount = textureUnitCount;
+        this.isOwningProgram = isOwningProgram;
     }
 
     static OpenGlPipeline of(OpenGlObjects objects, PipelineSpec spec) {
@@ -69,18 +75,31 @@ final class OpenGlPipeline implements Pipeline {
         if (vertex == NO_SHADER || fragment == NO_SHADER) {
             GL20C.glDeleteShader(vertex);
             GL20C.glDeleteShader(fragment);
-            return new OpenGlPipeline(spec, NO_PROGRAM, Map.of(), firstUnit);
+            return new OpenGlPipeline(spec, NO_PROGRAM, Map.of(), firstUnit, true);
         }
 
         int program = link(name, vertex, fragment);
         if (program == NO_PROGRAM) {
-            return new OpenGlPipeline(spec, NO_PROGRAM, Map.of(), firstUnit);
+            return new OpenGlPipeline(spec, NO_PROGRAM, Map.of(), firstUnit, true);
         }
 
         objects.created(OpenGlObjects.Kind.PROGRAM, program, name);
         Map<String, @Nullable Slot> slots = new HashMap<>();
-        int textureUnitCount = resolve(program, spec, slots, firstUnit);
-        return new OpenGlPipeline(spec, program, slots, textureUnitCount);
+        int textureUnitCount = resolve(program, spec, slots, firstUnit, FIRST_BLOCK);
+        return new OpenGlPipeline(spec, program, slots, textureUnitCount, true);
+    }
+
+    // mc/26.3: wraps the program its pack host linked.
+    static OpenGlPipeline ofLinked(PipelineSpec spec, Function<ShaderSources, @Nullable LinkedProgram> link) {
+        ShaderSources sources = sources(spec, UnaryOperator.identity());
+        LinkedProgram linked = sources == null ? null : link.apply(sources);
+        if (linked == null) {
+            return new OpenGlPipeline(spec, NO_PROGRAM, Map.of(), FIRST_UNIT, false);
+        }
+
+        Map<String, @Nullable Slot> slots = new HashMap<>();
+        int textureUnitCount = resolve(linked.id(), spec, slots, linked.firstTextureUnit(), linked.firstUniformBlock());
+        return new OpenGlPipeline(spec, linked.id(), slots, textureUnitCount, false);
     }
 
     private static int link(String name, int vertex, int fragment) {
@@ -152,8 +171,9 @@ final class OpenGlPipeline implements Pipeline {
         return GameHandles.resource(file).orElseThrow(() -> new IOException("No resource " + file));
     }
 
-    private static int resolve(int program, PipelineSpec spec, Map<String, @Nullable Slot> slots, int firstUnit) {
-        int nextBlock = 0;
+    private static int resolve(int program, PipelineSpec spec, Map<String, @Nullable Slot> slots, int firstUnit,
+            int firstBlock) {
+        int nextBlock = firstBlock;
         int nextUnit = firstUnit;
         GL20C.glUseProgram(program);
         for (Binding binding : spec.bindings()) {
@@ -231,7 +251,7 @@ final class OpenGlPipeline implements Pipeline {
     }
 
     void delete(OpenGlObjects objects) {
-        if (program != NO_PROGRAM) {
+        if (program != NO_PROGRAM && isOwningProgram) {
             GL20C.glDeleteProgram(program);
             objects.deleted(OpenGlObjects.Kind.PROGRAM);
         }
