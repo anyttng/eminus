@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
+import com.eminus.gpu.Format;
 import com.eminus.gpu.Location;
+import com.eminus.gpu.texture.TextureUsage;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.GpuOutOfMemoryException;
@@ -79,6 +82,11 @@ final class GameHandles {
 
     private static Handle handle(GpuTextureView view) {
         return new Handle(view, ((GlTextureView) view).texture().glId());
+    }
+
+    static Optional<OpenGlTexture.DeviceTexture> createDeviceTexture(String label, Set<TextureUsage> usage, Format format,
+            int widthTexels, int heightTexels, int mipCount) {
+        return Optional.empty();
     }
 
     static int genTexture() {

@@ -3,13 +3,20 @@ package com.eminus.client.gpu.opengl;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
+import com.eminus.client.gpu.game.GameTypes;
+import com.eminus.gpu.Format;
 import com.eminus.gpu.Location;
+import com.eminus.gpu.texture.TextureUsage;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.device.GpuOutOfMemoryException;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.opengl.FrameBufferAttachment;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
@@ -26,6 +33,7 @@ import org.lwjgl.opengl.GL30C;
 final class GameHandles {
     static final int GAME_TRACKED_TEXTURE_UNIT_COUNT = 12;
 
+    private static final int LAYER_COUNT = 1;
     private static final boolean IS_LIGHTMAP_HALF_TEXEL = true;
     private static final String MAIN_COLOR = "the main target always has a color texture";
     private static final String MAIN_DEPTH = "the main target always has a depth texture";
@@ -72,6 +80,18 @@ final class GameHandles {
 
     private static Handle handle(GpuTextureView view) {
         return new Handle(view, ((FrameBufferAttachment) view).glId());
+    }
+
+    static Optional<OpenGlTexture.DeviceTexture> createDeviceTexture(String label, Set<TextureUsage> usage, Format format,
+            int widthTexels, int heightTexels, int mipCount) {
+        GpuDevice device = RenderSystem.getDevice();
+        GpuTexture texture = device.createTexture(label, GameTypes.textureUsage(usage), GameTypes.format(format),
+                widthTexels, heightTexels, LAYER_COUNT, mipCount);
+        GpuTextureView view = device.createTextureView(texture);
+        return Optional.of(new OpenGlTexture.DeviceTexture(handle(view), () -> {
+            view.close();
+            texture.close();
+        }));
     }
 
     static int genTexture() {

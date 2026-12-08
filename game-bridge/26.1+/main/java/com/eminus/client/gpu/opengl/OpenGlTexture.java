@@ -1,9 +1,12 @@
 package com.eminus.client.gpu.opengl;
 
 import java.nio.ByteBuffer;
+import java.util.Optional;
+import java.util.Set;
 
 import com.eminus.gpu.Format;
 import com.eminus.gpu.texture.Texture;
+import com.eminus.gpu.texture.TextureUsage;
 
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
@@ -28,7 +31,32 @@ final class OpenGlTexture implements Texture {
         this.owner = owner;
     }
 
-    static OpenGlTexture create(OpenGlGpu gpu, String label, Format format, int widthTexels, int heightTexels, int mipCount) {
+    // mc/26.3: wraps the texture its game device created.
+    record DeviceTexture(GameHandles.Handle handle, Runnable close) {
+    }
+
+    static OpenGlTexture create(OpenGlGpu gpu, String label, Set<TextureUsage> usage, Format format, int widthTexels,
+            int heightTexels, int mipCount) {
+        Optional<DeviceTexture> onDevice = GameHandles.createDeviceTexture(label, usage, format, widthTexels,
+                heightTexels, mipCount);
+        return onDevice.isPresent()
+                ? ofDevice(gpu, label, onDevice.get(), format, widthTexels, heightTexels)
+                : allocated(gpu, label, format, widthTexels, heightTexels, mipCount);
+    }
+
+    private static OpenGlTexture ofDevice(OpenGlGpu gpu, String label, DeviceTexture onDevice, Format format,
+            int widthTexels, int heightTexels) {
+        GameHandles.Handle handle = onDevice.handle();
+        gpu.getObjects().created(OpenGlObjects.Kind.TEXTURE, handle.id(), label);
+        return new OpenGlTexture(new OpenGlName(handle.id(), owned -> {
+            gpu.textureClosed(owned);
+            onDevice.close().run();
+            gpu.getObjects().deleted(OpenGlObjects.Kind.TEXTURE);
+        }), format, widthTexels, heightTexels, handle.owner());
+    }
+
+    private static OpenGlTexture allocated(OpenGlGpu gpu, String label, Format format, int widthTexels, int heightTexels,
+            int mipCount) {
         OpenGlErrors.clear();
         int id = GameHandles.genTexture();
         GameHandles.bindTexture(id);

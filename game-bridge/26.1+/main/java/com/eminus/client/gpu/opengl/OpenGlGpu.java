@@ -163,7 +163,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
     @Override
     public Texture texture(String label, Set<TextureUsage> usage, Format format, int widthTexels, int heightTexels, int mipCount) {
-        return OpenGlTexture.create(this, label, format, widthTexels, heightTexels, mipCount);
+        return OpenGlTexture.create(this, label, usage, format, widthTexels, heightTexels, mipCount);
     }
 
     @Override
