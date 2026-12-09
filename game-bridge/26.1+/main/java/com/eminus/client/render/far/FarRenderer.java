@@ -99,6 +99,7 @@ public final class FarRenderer implements AutoCloseable {
     private final FarShadow shadow;
 
     private IndirectCommands indirect;
+    private @Nullable ArenaCeilingWatch ceilingWatch;
     @SuppressWarnings("NullAway.Init")
     private CompositeFog fog;
     @SuppressWarnings("NullAway.Init")
@@ -122,7 +123,8 @@ public final class FarRenderer implements AutoCloseable {
     FarRenderer(Gpu gpu, DepthConvention depth, DimensionRuntime runtime, ClientBakery baking,
             ModelPublisher models, GeometryArena arena, FarTarget target, FarFrame frame, NearMaskPass mask,
             NearSectionTable nearSections, OpaquePass opaque, TranslucentPass translucent, CompositePass composite,
-            FarOverlays overlays, IndirectCommands indirect, int levelHeightBlocks, int nodeCapacity) {
+            FarOverlays overlays, IndirectCommands indirect, int levelHeightBlocks, int nodeCapacity,
+            @Nullable ArenaCeilingWatch ceilingWatch) {
         this.gpu = gpu;
         this.depth = depth;
         this.levelHeightBlocks = levelHeightBlocks;
@@ -139,6 +141,7 @@ public final class FarRenderer implements AutoCloseable {
         this.composite = composite;
         this.overlays = overlays;
         this.indirect = indirect;
+        this.ceilingWatch = ceilingWatch;
         draw = new FarDraw(gpu, depth, baking.variantDraw(), arena, models, frame, nearSections, target,
                 overlays.getBeams());
         shadow = FarShadow.create(gpu);
@@ -157,6 +160,10 @@ public final class FarRenderer implements AutoCloseable {
 
     public long getArenaBytes() {
         return arena.committedBytes();
+    }
+
+    public @Nullable ArenaCeilingWatch getCeilingWatch() {
+        return ceilingWatch;
     }
 
     public boolean areLeavesSeeThrough() {
@@ -182,6 +189,7 @@ public final class FarRenderer implements AutoCloseable {
         if (sizing.arenaBytes() != ArenaSizing.REFUSED) {
             arena.resize(sizing.arenaBytes());
         }
+        ceilingWatch = sizing.ceilingWatch(arena.getTargetBytes());
         tree.resize(sizing.nodeCapacity());
     }
 

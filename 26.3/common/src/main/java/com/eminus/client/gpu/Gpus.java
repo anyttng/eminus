@@ -1,5 +1,7 @@
 package com.eminus.client.gpu;
 
+import java.util.OptionalLong;
+
 import com.eminus.Eminus;
 import com.eminus.client.gpu.game.GameGpu;
 import com.eminus.client.gpu.opengl.OpenGlGpu;
@@ -21,6 +23,10 @@ public final class Gpus {
         Eminus.LOGGER.info("[eminus/gl] implementation backend={} forced={} text={}", GameGpu.backendName(),
                 isGameImplementationForced(), gpu.getCapabilities().backend());
         return gpu;
+    }
+
+    public static OptionalLong readFreeBytes() {
+        return isForeignOffered() ? DeviceQueries.openGlFreeBytes() : GameGpu.readDeviceFreeBytes();
     }
 
     private static boolean isGameImplementationForced() {

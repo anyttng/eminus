@@ -20,6 +20,7 @@ import com.eminus.client.frame.GameFrames;
 import com.eminus.client.gpu.Gpus;
 import com.eminus.client.model.ClientBakery;
 import com.eminus.client.render.far.AlphaCuts;
+import com.eminus.client.render.far.ArenaCeilingWatch;
 import com.eminus.client.render.far.FarRenderer;
 import com.eminus.client.render.far.FarStart;
 import com.eminus.gpu.Gpu;
@@ -66,6 +67,7 @@ public final class ClientSession {
     private static @Nullable DimensionRuntime runtime;
     private static @Nullable FarRenderer renderer;
     private static @Nullable String refusal;
+    private static @Nullable ArenaCeilingWatch refusedCeilingWatch;
     private static @Nullable Settings rendered;
     private static @Nullable ClientLevel level;
     private static String world = "";
@@ -271,6 +273,7 @@ public final class ClientSession {
         }
 
         restartOnStaleInputs(minecraft);
+        growOnReturnedMemory(minecraft);
         StoreUpgradeNotice.post(minecraft);
         SaveImports.tick(minecraft, instance, runtime, level);
         if (areHeldChunksPending) {
@@ -302,6 +305,22 @@ public final class ClientSession {
         if (renderer != null && !IrisShaderPack.movedIds().equals(renderedPackBlocks.moved())) {
             Eminus.LOGGER.info("Shader pack's moved blocks changed to {}: the far layer rebuilds",
                     IrisShaderPack.movedIds());
+            restartRenderer();
+        }
+    }
+
+    private static void growOnReturnedMemory(Minecraft minecraft) {
+        FarRenderer running = renderer;
+        ArenaCeilingWatch watch = running != null ? running.getCeilingWatch() : refusedCeilingWatch;
+        long heldBytes = running != null ? running.getArenaBytes() : 0L;
+        if (watch == null || !watch.hasMemoryReturned(System.nanoTime(), heldBytes, Gpus::readFreeBytes)) {
+            return;
+        }
+
+        Settings built = rendered;
+        if (running != null && built != null && !watch.isArenaSparse()) {
+            running.resize(minecraft, built);
+        } else {
             restartRenderer();
         }
     }
@@ -455,6 +474,7 @@ public final class ClientSession {
                 settings, replacedArenaBytes, renderedPackBlocks);
         renderer = start.renderer();
         refusal = start.refusal();
+        refusedCeilingWatch = start.ceilingWatch();
     }
 
     private static Settings captureRenderedInputs(Minecraft minecraft) {
@@ -469,6 +489,7 @@ public final class ClientSession {
 
     private static void stopRenderer() {
         refusal = null;
+        refusedCeilingWatch = null;
         if (renderer != null) {
             IrisShaderPack.rendererStopped();
             renderer.close();

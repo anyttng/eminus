@@ -123,6 +123,10 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
                 allocator.getFreeSegmentCount(), allocator.largestFreeRunSegments(), allocator.getFreeRunCount(), refusedTotal, isUnderPressure());
     }
 
+    public long getTargetBytes() {
+        return targetBytes;
+    }
+
     public long committedBytes() {
         return pages == null ? bytes : pageBytes(pages, pages.getCommittedPageCount());
     }

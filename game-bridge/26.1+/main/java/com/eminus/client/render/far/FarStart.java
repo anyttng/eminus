@@ -12,6 +12,7 @@ import com.eminus.client.render.backend.BackendCheck;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.texture.Texture;
 import com.eminus.model.PackBlocks;
+import com.eminus.render.arena.ArenaSizing;
 import com.eminus.render.backend.BackendSupport;
 import com.eminus.session.DimensionRuntime;
 import com.eminus.session.EminusInstance;
@@ -21,7 +22,8 @@ import net.minecraft.client.Minecraft;
 
 import org.jspecify.annotations.Nullable;
 
-public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal) {
+public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal,
+        @Nullable ArenaCeilingWatch ceilingWatch) {
 
     public static FarStart start(Minecraft client, Gpu gpu, EminusInstance instance,
             DimensionRuntime runtime, int levelHeightBlocks, Settings settings, long replacedArenaBytes,
@@ -35,7 +37,8 @@ public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal)
         GeometryArena arena = GeometryArena.create(gpu, support, sizing.arenaBytes(), sizing.sparse());
         if (arena == null) {
             gpu.close();
-            return refused(support.getReason());
+            return new FarStart(null, support.getReason(), sizing.arenaBytes() == ArenaSizing.REFUSED
+                    ? sizing.ceilingWatch(ArenaSizing.REFUSED) : null);
         }
 
         ClientBakery baking = ClientBakery.start(client, packBlocks);
@@ -55,17 +58,18 @@ public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal)
                 FarTarget.create(gpu, Objects.requireNonNull(support.depthFormat(), "an accepted backend names one"),
                         main.getWidthTexels(), main.getHeightTexels()), FarFrame.create(gpu),
                 mask, NearSectionTable.create(gpu), opaque, translucent, composite, overlays,
-                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeightBlocks, sizing.nodeCapacity());
+                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeightBlocks, sizing.nodeCapacity(),
+                sizing.ceilingWatch(sizing.arenaBytes()));
         FarRenderer.wire(renderer, client, runtime, instance, baking);
         return started(renderer);
     }
 
     static FarStart started(FarRenderer renderer) {
-        return new FarStart(renderer, null);
+        return new FarStart(renderer, null, null);
     }
 
     static FarStart refused(String refusal) {
-        return new FarStart(null, refusal);
+        return new FarStart(null, refusal, null);
     }
 
     private static FarStart refused(String refusal, Gpu gpu, GeometryArena arena, ClientBakery baking,

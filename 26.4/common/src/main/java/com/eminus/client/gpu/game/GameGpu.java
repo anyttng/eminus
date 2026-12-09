@@ -70,6 +70,11 @@ public final class GameGpu implements Gpu {
         return RenderSystem.getDevice().getDeviceInfo().backendName();
     }
 
+    public static OptionalLong readDeviceFreeBytes() {
+        RenderSystem.assertOnRenderThread();
+        return DeviceReading.read(RenderSystem.getDevice()).freeBytes();
+    }
+
     @Override
     public Capabilities getCapabilities() {
         return capabilities;
