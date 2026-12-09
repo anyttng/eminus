@@ -126,7 +126,7 @@ final class ArrivalFront {
         nextAncestors.clear();
     }
 
-    private boolean isShownNear(long key) {
+    boolean isShownNear(long key) {
         if (shown.contains(key) || shownAncestors.contains(key)) {
             return true;
         }

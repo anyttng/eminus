@@ -29,7 +29,7 @@ public final class MeshQueue {
             delayNanos *= RETRY_DELAY_FACTOR;
         }
 
-        return task.queuedNanos() + (long) Math.min(delayNanos, LONGEST_DELAY_NANOS);
+        return task.waitingSinceNanos() + (long) Math.min(delayNanos, LONGEST_DELAY_NANOS);
     }
 
     public synchronized void add(MeshTask task) {

@@ -28,6 +28,7 @@ public final class TreeNode {
     private long lastSeen;
     private long request;
     private long dispatchedAtNanos;
+    private long emptySinceNanos = System.nanoTime();
     private int failureCount;
     private boolean isBuilding;
     private boolean isOutOfViewBuild;
@@ -252,6 +253,20 @@ public final class TreeNode {
 
     long getDispatchedAtNanos() {
         return dispatchedAtNanos;
+    }
+
+    long getEmptySinceNanos() {
+        return emptySinceNanos;
+    }
+
+    void inheritEmptySince(TreeNode from) {
+        emptySinceNanos = from.emptySinceNanos;
+    }
+
+    void shownAt(long nowNanos) {
+        for (TreeNode node = this; node != null && node.emptySinceNanos < nowNanos; node = node.parent) {
+            node.emptySinceNanos = nowNanos;
+        }
     }
 
     boolean isOutOfViewBuild() {

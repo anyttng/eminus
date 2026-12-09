@@ -94,6 +94,34 @@ class TreeTraversalTest {
     }
 
     @Test
+    void aChildWhosePlaceNeverShowedAnythingWaitsSinceItsParentDid() {
+        TreeNode root = meshedRoot(rootKey, TWO_OCTANTS);
+
+        traversal.walk(nodes.getRoots(), inside(), BUDGET, NO_OUT_OF_VIEW, WALK);
+
+        assertEquals(2, traversal.getRequested().size());
+        for (TreeNode child : traversal.getRequested()) {
+            assertEquals(root.getEmptySinceNanos(), child.getEmptySinceNanos());
+        }
+    }
+
+    @Test
+    void aChildUnderAParentShownLastWalkWaitsOnlySinceItsOwnRequest() {
+        TreeNode root = meshedRoot(rootKey, TWO_OCTANTS);
+        RenderList shown = listed(traversal, nodes.getRoots(), FakeCameras.looking(BEHIND, INSIDE, INSIDE,
+                -1.0F, 0.0F, 0.0F, FAR_CELLS, FakeCameras.FAR_PIXELS_PER_BLOCK), BUDGET, NO_OUT_OF_VIEW, WALK);
+        assertEquals(List.of(root.getMesh()), shown.meshes());
+        long beforeRequestNanos = System.nanoTime();
+
+        traversal.walk(nodes.getRoots(), inside(), BUDGET, NO_OUT_OF_VIEW, WALK + 1);
+
+        assertEquals(2, traversal.getRequested().size());
+        for (TreeNode child : traversal.getRequested()) {
+            assertTrue(child.getEmptySinceNanos() >= beforeRequestNanos);
+        }
+    }
+
+    @Test
     void requestsNeverExceedTheBudget() {
         meshedRoot(rootKey, ALL_OCTANTS);
 

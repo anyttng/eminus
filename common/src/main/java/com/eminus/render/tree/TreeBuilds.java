@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 public interface TreeBuilds {
     // The handle arrives with as many references as the build has to release.
     void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
-            boolean isFirstMesh);
+            boolean isFirstMesh, long waitingSinceNanos);
 
     void release(CellHandle handle, int referenceCount);
 

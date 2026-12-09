@@ -61,9 +61,11 @@ final class TreeDispatch {
         CellHandle handle = node.getPending();
         int referenceCount = node.getPendingReferenceCount();
         long request = ++requestCount;
+        boolean isFirstMesh = node.getMesh() == null;
         node.clearPending();
         node.startBuild(request, isOutOfView, isCounted);
-        builds.build(node.getKey(), handle, referenceCount, request, priority, node.getMesh() == null);
+        builds.build(node.getKey(), handle, referenceCount, request, priority, isFirstMesh,
+                isFirstMesh ? node.getEmptySinceNanos() : System.nanoTime());
     }
 
     void settle(TreeNode node) {

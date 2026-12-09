@@ -44,6 +44,7 @@ class MeshServiceTest {
     private static final int NO_WORKERS = 0;
     private static final int ONE_WORKER = 1;
     private static final long AWAIT_MILLIS = 10_000L;
+    private static final long WAITING_SINCE_NANOS = 0L;
     private static final int CUBE_AT = 8;
     private static final String MESH_SERVICE = "mesh";
     private static final int MIN_BLOCK_Y = -64;
@@ -181,7 +182,7 @@ class MeshServiceTest {
         AtomicReference<long[]> failure = new AtomicReference<>();
         MeshService failing = recordingFailures(failure);
 
-        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true),
+        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS),
                 new MeshScratch()));
 
         assertNull(delivered.get());
@@ -199,7 +200,7 @@ class MeshServiceTest {
         AtomicReference<long[]> failure = new AtomicReference<>();
         MeshService failing = recordingFailures(failure);
 
-        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true),
+        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS),
                 new MeshScratch()));
 
         assertNull(delivered.get());
@@ -216,7 +217,7 @@ class MeshServiceTest {
 
         harness.run(() -> {
             CellHandle handle = cache.open(KEY);
-            service.build(MeshTask.carrying(KEY, handle, 1, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true), new MeshScratch());
+            service.build(MeshTask.carrying(KEY, handle, 1, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS), new MeshScratch());
         });
 
         assertNotNull(delivered.get());
@@ -234,7 +235,7 @@ class MeshServiceTest {
             CellHandle handle = cache.open(KEY);
             cache.open(KEY);
             cache.open(KEY);
-            service.build(MeshTask.carrying(KEY, handle, 3, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true), new MeshScratch());
+            service.build(MeshTask.carrying(KEY, handle, 3, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS), new MeshScratch());
         });
 
         assertEquals(0, cache.liveCount());
@@ -373,7 +374,7 @@ class MeshServiceTest {
         });
 
         try {
-            waiting.request(KEY, handle, 2, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true);
+            waiting.request(KEY, handle, 2, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS);
             waiting.drop();
             idle.resize(ONE_WORKER);
 

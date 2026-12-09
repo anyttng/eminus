@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 class MeshQueueTest {
     private static final float SMALL = 10.0F;
     private static final float LARGE = 500.0F;
+    private static final float HORIZON_ROOT = 60.0F;
+    private static final long ROOTS_QUEUED_NANOS = 1_000_000_000L;
+    private static final long CHILD_QUEUED_NANOS = 2_000_000_000L;
 
     @Test
     void aLargerPriorityRunsFirstWhateverItsLevel() {
@@ -80,6 +83,45 @@ class MeshQueueTest {
     }
 
     @Test
+    void aChildWhosePlaceWaitedSinceBeforeTheRootsRunsAheadOfThemThoughQueuedLater() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask root = queuedAt(CellKey.pack(4, 9, 0, 0), HORIZON_ROOT, ROOTS_QUEUED_NANOS);
+        MeshTask child = queuedAt(CellKey.pack(0, 1, 0, 0), LARGE, ROOTS_QUEUED_NANOS - 1);
+
+        queue.add(root);
+        queue.add(child);
+
+        assertEquals(child, queue.poll());
+        assertEquals(root, queue.poll());
+    }
+
+    @Test
+    void aRetriedChildKeepsTheTimeItsPlaceHasWaitedAndStaysAheadOfTheRoots() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask root = queuedAt(CellKey.pack(4, 9, 0, 0), HORIZON_ROOT, ROOTS_QUEUED_NANOS);
+        MeshTask retried = queuedAt(CellKey.pack(0, 1, 0, 0), LARGE, ROOTS_QUEUED_NANOS - 1).retry();
+
+        queue.add(root);
+        queue.add(retried);
+
+        assertEquals(retried, queue.poll());
+        assertEquals(root, queue.poll());
+    }
+
+    @Test
+    void aChildWhosePlaceWentEmptyAfterTheRootsWaitsBehindThoseOverdue() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask root = queuedAt(CellKey.pack(4, 9, 0, 0), HORIZON_ROOT, ROOTS_QUEUED_NANOS);
+        MeshTask child = queuedAt(CellKey.pack(0, 1, 0, 0), LARGE, CHILD_QUEUED_NANOS);
+
+        queue.add(child);
+        queue.add(root);
+
+        assertEquals(root, queue.poll());
+        assertEquals(child, queue.poll());
+    }
+
+    @Test
     void anOutOfViewTaskRunsAfterEveryInViewTaskHoweverLongItWaits() {
         MeshQueue queue = new MeshQueue();
         MeshTask outOfView = queuedAt(CellKey.pack(1, 1, 0, 0), -0.01F, 0L);
@@ -132,7 +174,7 @@ class MeshQueueTest {
     }
 
     private static MeshTask task(long key, float priority) {
-        return MeshTask.carrying(key, null, 0, MeshTask.NO_REQUEST, priority, true);
+        return MeshTask.carrying(key, null, 0, MeshTask.NO_REQUEST, priority, true, System.nanoTime());
     }
 
     private static MeshTask queuedAt(long key, float priority, long queued) {
