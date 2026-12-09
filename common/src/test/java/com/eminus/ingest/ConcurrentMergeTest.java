@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.eminus.cell.Cell;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.FakeLayers;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateLayers;
 import com.eminus.cell.StateOpacity;
 import com.eminus.cell.VoxelEntry;
@@ -44,7 +45,7 @@ class ConcurrentMergeTest {
     private final List<CellHandle> saved = Collections.synchronizedList(new ArrayList<>());
     private final CellCache cells = new CellCache(store, saved::add, clock::get);
     private final CellFrame frame = new CellFrame(MIN_BLOCK_Y);
-    private final CellMerger merger = new CellMerger(cells, frame, LOWEST_STORED_LEVEL,
+    private final CellMerger merger = new CellMerger(cells, frame, LOWEST_STORED_LEVEL, NoBurial.RULE,
             (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
     private final WorkerHarness harness = new WorkerHarness(SECTIONS);
 

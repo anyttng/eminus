@@ -217,6 +217,11 @@ public final class IngestService {
         }));
     }
 
+    private void requeueNeighbors(int sections, int sectionX, int sectionY, int sectionZ) {
+        NeighborSections.forEach(sections, sectionX, sectionY, sectionZ,
+                (x, y, z) -> stale.add(SectionPos.asLong(x, y, z)));
+    }
+
     public void markBlockChange(BlockPos pos, long now) {
         markChanged(SectionPos.asLong(pos), now);
     }
@@ -399,11 +404,10 @@ public final class IngestService {
                 SectionConverter.convert(blocks, window, skyLight, blockLight, states, biomes, pyramid);
 
                 PyramidDownsampler.build(pyramid, states, states);
-                if (isEveryLevel) {
-                    merger.mergeEveryLevel(pyramid, sectionX, sectionY, sectionZ);
-                } else {
-                    merger.merge(pyramid, sectionX, sectionY, sectionZ);
-                }
+                int requeued = isEveryLevel
+                        ? merger.mergeEveryLevel(pyramid, sectionX, sectionY, sectionZ)
+                        : merger.merge(pyramid, sectionX, sectionY, sectionZ);
+                requeueNeighbors(requeued, sectionX, sectionY, sectionZ);
 
                 isMerged = true;
             } finally {
@@ -444,7 +448,9 @@ public final class IngestService {
                 SectionConverter.convert(column.getSection(index).getStates(), column.captureBiomeWindow(index),
                         column.getSkyLight(index), column.getBlockLight(index), states, biomes, pyramid);
                 PyramidDownsampler.build(pyramid, states, states);
-                merger.mergeEveryLevel(pyramid, column.getChunkX(), column.getSectionY(index), column.getChunkZ());
+                int sectionY = column.getSectionY(index);
+                requeueNeighbors(merger.mergeEveryLevel(pyramid, column.getChunkX(), sectionY, column.getChunkZ()),
+                        column.getChunkX(), sectionY, column.getChunkZ());
             }
         }
 

@@ -5,6 +5,7 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
+import com.eminus.cell.LevelOpacity;
 import com.eminus.cell.VoxelEntry;
 import com.eminus.cell.cache.CellAccess;
 import com.eminus.cell.cache.CellHandle;
@@ -26,7 +27,7 @@ public final class MeshService {
     private final MeshModels models;
     private final BiomeTints tints;
     private final int blendRadiusBlocks;
-    private final MeshOpacity opacity;
+    private final LevelOpacity opacity;
     private final MeshOcclusion occlusion;
     private final MeshBlades blades;
     private final QuadLight light;
@@ -35,7 +36,7 @@ public final class MeshService {
     private final MeshQueue queue = new MeshQueue();
 
     public MeshService(WorkService<MeshScratch> work, CellAccess cells, ColumnCoverage coverage, CellFrame frame,
-            MeshModels models, BiomeTints tints, int blendRadiusBlocks, MeshOpacity opacity, MeshOcclusion occlusion,
+            MeshModels models, BiomeTints tints, int blendRadiusBlocks, LevelOpacity opacity, MeshOcclusion occlusion,
             MeshBlades blades, QuadLight light, MeshListener listener, int urgentWeight) {
         this.work = work;
         this.urgentWeight = urgentWeight;

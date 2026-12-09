@@ -1,11 +1,8 @@
-package com.eminus.mesh;
+package com.eminus.cell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.eminus.VanillaBootstrap;
-import com.eminus.cell.DetailLevel;
-import com.eminus.cell.Dictionary;
-import com.eminus.cell.StateTable;
 
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class MeshOpacityTest {
+class LevelOpacityTest {
     private static final int SEE_THROUGH_DAMPENING = 1;
 
     @BeforeAll
@@ -26,7 +23,7 @@ class MeshOpacityTest {
 
     @Test
     void seeThroughLeavesOpenOnlyTheFinestLevel() {
-        MeshOpacity opacity = MeshOpacity.of(states, true);
+        LevelOpacity opacity = LevelOpacity.of(states, true);
         int id = states.idOf(leaves);
 
         assertEquals(SEE_THROUGH_DAMPENING, opacity.getOpacity(DetailLevel.MIN).getOpacity(id));
@@ -36,7 +33,7 @@ class MeshOpacityTest {
 
     @Test
     void opaqueLeavesStayPinnedOnEveryLevel() {
-        MeshOpacity opacity = MeshOpacity.of(states, false);
+        LevelOpacity opacity = LevelOpacity.of(states, false);
         int id = states.idOf(leaves);
 
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {

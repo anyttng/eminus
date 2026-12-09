@@ -62,7 +62,21 @@ class CellRecordTest {
         Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
         assertSameCell(cell, decoded);
-        assertEquals(DetailLevel.VOXELS_PER_CELL + 1, decoded.getPaletteEntryCount());
+        assertEquals(DetailLevel.VOXELS_PER_CELL, decoded.getPaletteEntryCount());
+    }
+
+    @Test
+    void anEntryNoVoxelPointsToIsLeftOutOfTheRecord() {
+        long key = CellKey.pack(DetailLevel.MIN, 0, 0, 0);
+        Cell cell = Cell.blank(key);
+        cell.trySet(1, 2, 3, STONE);
+        cell.trySet(1, 2, 3, GRASS);
+
+        Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
+
+        assertSameCell(cell, decoded);
+        assertEquals(3, cell.getPaletteEntryCount());
+        assertArrayEquals(new long[] {VoxelEntry.AIR, GRASS}, decoded.copyPalette());
     }
 
     @Test
@@ -92,9 +106,7 @@ class CellRecordTest {
 
         Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
-        assertArrayEquals(cell.copyPalette(), decoded.copyPalette());
-        assertArrayEquals(cell.getIndices(), decoded.getIndices());
-        assertEquals(cell.getOccupancy(), decoded.getOccupancy());
+        assertSameCell(cell, decoded);
     }
 
     @Test
@@ -182,7 +194,6 @@ class CellRecordTest {
     private static void assertSameCell(Cell expected, Cell actual) {
         assertEquals(expected.getKey(), actual.getKey());
         assertEquals(expected.getOccupancy(), actual.getOccupancy());
-        assertEquals(expected.getPaletteEntryCount(), actual.getPaletteEntryCount());
 
         for (int y = 0; y < DetailLevel.VOXELS_PER_SIDE; y++) {
             for (int z = 0; z < DetailLevel.VOXELS_PER_SIDE; z++) {

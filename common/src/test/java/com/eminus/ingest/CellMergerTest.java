@@ -19,6 +19,7 @@ import com.eminus.cell.DetailLevel;
 import com.eminus.cell.EdgeMask;
 import com.eminus.cell.FaceMask;
 import com.eminus.cell.FakeLayers;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateLayers;
 import com.eminus.cell.StateOpacity;
 import com.eminus.cell.VoxelEntry;
@@ -54,7 +55,7 @@ class CellMergerTest {
     private final CountingCells cells = new CountingCells(new CellCache(store, saved::add, clock::get));
     private final List<Change> changes = Collections.synchronizedList(new ArrayList<>());
     private final CellFrame frame = new CellFrame(MIN_BLOCK_Y);
-    private final CellMerger merger = new CellMerger(cells, frame, LOWEST_STORED_LEVEL, this::record);
+    private final CellMerger merger = new CellMerger(cells, frame, LOWEST_STORED_LEVEL, NoBurial.RULE, this::record);
     private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final SectionPyramid pyramid = new SectionPyramid();
 
@@ -236,7 +237,7 @@ class CellMergerTest {
 
     @Test
     void aCoarserLowestStoredLevelReadsOnlyItsSectionsVoxels() {
-        CellMerger coarse = new CellMerger(cells, frame, COARSE_LOWEST_STORED_LEVEL, this::record);
+        CellMerger coarse = new CellMerger(cells, frame, COARSE_LOWEST_STORED_LEVEL, NoBurial.RULE, this::record);
         buildFrom(entry(STONE));
         harness.run(() -> coarse.merge(pyramid, 0, 0, 0));
 

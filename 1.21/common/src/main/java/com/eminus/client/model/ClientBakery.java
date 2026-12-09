@@ -1,9 +1,9 @@
 package com.eminus.client.model;
 
+import com.eminus.cell.LevelOpacity;
 import com.eminus.cell.StateTable;
 import com.eminus.client.model.game.GameModels;
 import com.eminus.client.model.game.SpriteMips;
-import com.eminus.mesh.MeshOpacity;
 import com.eminus.model.BiomeColors;
 import com.eminus.model.FluidBaker;
 import com.eminus.model.ModelBaker;
@@ -43,8 +43,8 @@ public record ClientBakery(ModelBakery bakery, BiomeColors colors, boolean areLe
         return new ClientBakery(bakery, colors, areLeavesSeeThrough, grassAndFlowers, game.blocks().getVariantDraw());
     }
 
-    public MeshOpacity opacity(StateTable states) {
-        return MeshOpacity.of(states, areLeavesSeeThrough);
+    public LevelOpacity opacity(StateTable states) {
+        return LevelOpacity.of(states, areLeavesSeeThrough);
     }
 
     public void stop() {

@@ -8,6 +8,7 @@ import java.util.function.LongSupplier;
 
 import com.eminus.Eminus;
 import com.eminus.beam.BeamSet;
+import com.eminus.cell.BuriedVoxels;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.Dictionary;
@@ -156,7 +157,7 @@ public final class DimensionRuntime {
         coverage = openCoverage();
         stopListening();
         Changes forwarded = new Changes();
-        merger = new CellMerger(cells, frame, ingestLevel, forwarded);
+        merger = new CellMerger(cells, frame, ingestLevel, BuriedVoxels.of(states), forwarded);
         ingest = new IngestService(ingestService, states, biomes, merger, coverage, forwarded);
         beams = openBeams(saveService);
         saveService.enqueue(scratch -> store.maintain());

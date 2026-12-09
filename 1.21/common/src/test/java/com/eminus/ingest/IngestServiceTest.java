@@ -15,6 +15,7 @@ import com.eminus.VanillaBootstrap;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateTable;
 import com.eminus.cell.VoxelEntry;
 import com.eminus.cell.cache.CellAccess;
@@ -210,7 +211,7 @@ class IngestServiceTest {
     }
 
     private IngestService ingest(ColumnCoverage coverage) {
-        CellMerger merger = new CellMerger(access, frame, LOWEST_STORED_LEVEL,
+        CellMerger merger = new CellMerger(access, frame, LOWEST_STORED_LEVEL, NoBurial.RULE,
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
         return new IngestService(service, states, new Dictionary<>((id, value) -> { }), merger, coverage,
                 new Announcements());

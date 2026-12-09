@@ -27,6 +27,9 @@ public final class CellRecord {
     private static final int GROWTH = 2;
     private static final int OVERRUN_BYTES = 1;
     private static final int BYTE_MASK = 0xFF;
+    private static final int INDEX_MASK = Cell.MAX_PALETTE - 1;
+    private static final int DEAD = -1;
+    private static final int LIVE = -2;
 
     private static final ThreadLocal<Deflater> DEFLATERS = ThreadLocal.withInitial(() -> new Deflater(DEFLATE_LEVEL));
     private static final ThreadLocal<Inflater> INFLATERS = ThreadLocal.withInitial(Inflater::new);
@@ -38,18 +41,32 @@ public final class CellRecord {
     private static byte[] plain(Cell cell) {
         long[] palette = cell.copyPalette();
         short[] indices = cell.getIndices();
+        int[] liveIndices = new int[palette.length];
+        Arrays.fill(liveIndices, DEAD);
+        for (int voxel = 0; voxel < VOXELS; voxel++) {
+            liveIndices[indices[voxel] & INDEX_MASK] = LIVE;
+        }
 
-        int highStart = PALETTE_SIZE_BYTES + palette.length * Long.BYTES;
+        int liveCount = 0;
+        for (int index = 0; index < palette.length; index++) {
+            if (liveIndices[index] == LIVE) {
+                liveIndices[index] = liveCount++;
+            }
+        }
+
+        int highStart = PALETTE_SIZE_BYTES + liveCount * Long.BYTES;
         ByteBuffer plain = ByteBuffer.allocate(highStart + INDEX_BYTES);
-        plain.putInt(palette.length);
-        for (long entry : palette) {
-            plain.putLong(entry);
+        plain.putInt(liveCount);
+        for (int index = 0; index < palette.length; index++) {
+            if (liveIndices[index] != DEAD) {
+                plain.putLong(palette[index]);
+            }
         }
 
         byte[] bytes = plain.array();
         int lowStart = highStart + VOXELS;
         for (int voxel = 0; voxel < VOXELS; voxel++) {
-            short index = indices[voxel];
+            int index = liveIndices[indices[voxel] & INDEX_MASK];
             bytes[highStart + voxel] = (byte) (index >> Byte.SIZE);
             bytes[lowStart + voxel] = (byte) index;
         }

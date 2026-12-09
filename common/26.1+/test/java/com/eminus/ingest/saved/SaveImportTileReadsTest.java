@@ -13,6 +13,7 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateTable;
 import com.eminus.cell.cache.CellCache;
 import com.eminus.ingest.CellMerger;
@@ -155,7 +156,7 @@ class SaveImportTileReadsTest {
     private static IngestService ingest(WorkService<SectionPyramid> service, ColumnCoverage coverage) {
         AtomicLong clock = new AtomicLong();
         CellCache cells = new CellCache(new FakeCellStore(), handle -> { }, clock::get);
-        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL,
+        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL, NoBurial.RULE,
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
         return new IngestService(service, new StateTable(new Dictionary<>((id, value) -> { })),
                 new Dictionary<>((id, value) -> { }), merger, coverage,
