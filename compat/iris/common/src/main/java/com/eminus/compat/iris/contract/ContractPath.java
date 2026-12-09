@@ -14,6 +14,7 @@ import com.eminus.compat.iris.PackProgram;
 import com.eminus.compat.iris.PackSlot;
 import com.eminus.compat.iris.mixin.IrisRenderingPipelineAccessor;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
+import com.eminus.model.PackBlocks;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.ShaderPack;
@@ -26,8 +27,6 @@ import net.irisshaders.iris.shaderpack.programs.ProgramSet;
 import net.irisshaders.iris.shaderpack.programs.ProgramSource;
 
 import net.minecraft.world.level.block.state.BlockState;
-
-import it.unimi.dsi.fastutil.ints.IntSet;
 
 import org.jspecify.annotations.Nullable;
 
@@ -106,15 +105,10 @@ public final class ContractPath implements PackPath {
     }
 
     @Override
-    public @Nullable ToIntFunction<BlockState> blockIds(IrisRenderingPipeline pipeline,
-            @Nullable ToIntFunction<BlockState> rendered) {
-        return ((IrisRenderingPipelineAccessor) pipeline).eminus$initializedBlockIds()
-                ? WorldRenderingSettings.INSTANCE.getBlockStateIds() : rendered;
-    }
-
-    @Override
-    public IntSet getMovedIds() {
-        return declarations.moved();
+    public @Nullable PackBlocks getPackBlocks(IrisRenderingPipeline pipeline) {
+        ToIntFunction<BlockState> ids = WorldRenderingSettings.INSTANCE.getBlockStateIds();
+        return ids != null && ((IrisRenderingPipelineAccessor) pipeline).eminus$initializedBlockIds()
+                ? new PackBlocks(ids, declarations.moved()) : null;
     }
 
     @Override

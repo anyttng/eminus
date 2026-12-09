@@ -1,17 +1,13 @@
 package com.eminus.compat.iris;
 
 import java.util.List;
-import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
 
 import com.eminus.client.render.far.FarDraw;
+import com.eminus.model.PackBlocks;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
-
-import net.minecraft.world.level.block.state.BlockState;
-
-import it.unimi.dsi.fastutil.ints.IntSet;
 
 import org.jspecify.annotations.Nullable;
 
@@ -22,10 +18,7 @@ public interface PackPath {
 
     PackSlot getTranslucentSlot();
 
-    @Nullable ToIntFunction<BlockState> blockIds(IrisRenderingPipeline pipeline,
-            @Nullable ToIntFunction<BlockState> rendered);
-
-    IntSet getMovedIds();
+    @Nullable PackBlocks getPackBlocks(IrisRenderingPipeline pipeline);
 
     @Nullable Source getSource(PackProgram.Kind kind);
 

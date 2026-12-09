@@ -2,22 +2,18 @@ package com.eminus.compat.iris;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.function.ToIntFunction;
 
 import com.eminus.Eminus;
 import com.eminus.client.render.far.AlphaCuts;
 import com.eminus.client.render.far.FarRenderer;
 import com.eminus.client.session.ClientSession;
+import com.eminus.model.PackBlocks;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsService;
 import com.eminus.settings.ShaderPackLod;
 
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
-
-import net.minecraft.world.level.block.state.BlockState;
-
-import it.unimi.dsi.fastutil.ints.IntSet;
 
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
@@ -72,12 +68,8 @@ public final class IrisShaderPack {
         return IS_IRIS_PRESENT && Api.isRenderingShadowPass();
     }
 
-    public static @Nullable ToIntFunction<BlockState> packIds(@Nullable ToIntFunction<BlockState> rendered) {
-        return IS_IRIS_PRESENT ? PackLayer.packIds(rendered) : null;
-    }
-
-    public static IntSet movedIds() {
-        return IS_IRIS_PRESENT && areLodAnimationsOn() ? PackLayer.movedIds() : IntSet.of();
+    public static PackBlocks nextPackBlocks(PackBlocks rendered) {
+        return IS_IRIS_PRESENT ? PackLayer.nextPackBlocks(rendered, areLodAnimationsOn()) : PackBlocks.NONE;
     }
 
     public static AlphaCuts overFrameCuts() {

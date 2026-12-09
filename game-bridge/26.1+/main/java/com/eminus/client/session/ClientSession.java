@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.Objects;
-import java.util.function.ToIntFunction;
 
 import com.eminus.Eminus;
 import com.eminus.beam.BeamSet;
@@ -41,7 +40,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -61,7 +59,6 @@ public final class ClientSession {
     private static boolean isInShaderPack;
     private static boolean isThroughDhPrograms;
     private static int renderedBiomeBlend;
-    private static @Nullable ToIntFunction<BlockState> renderedPackIds;
     private static PackBlocks renderedPackBlocks = PackBlocks.NONE;
     private static @Nullable EminusInstance instance;
     private static @Nullable DimensionRuntime runtime;
@@ -297,14 +294,10 @@ public final class ClientSession {
             restartRenderer();
         }
 
-        if (renderer != null && IrisShaderPack.packIds(renderedPackIds) != renderedPackIds) {
-            Eminus.LOGGER.info("Shader pack block ids changed: the far layer rebuilds");
-            restartRenderer();
-        }
-
-        if (renderer != null && !IrisShaderPack.movedIds().equals(renderedPackBlocks.moved())) {
-            Eminus.LOGGER.info("Shader pack's moved blocks changed to {}: the far layer rebuilds",
-                    IrisShaderPack.movedIds());
+        PackBlocks packBlocks = IrisShaderPack.nextPackBlocks(renderedPackBlocks);
+        if (renderer != null && packBlocks != renderedPackBlocks) {
+            Eminus.LOGGER.info("Shader pack blocks changed, moved blocks {}: the far layer rebuilds",
+                    packBlocks.moved());
             restartRenderer();
         }
     }
@@ -481,9 +474,7 @@ public final class ClientSession {
         Settings settings = SettingsService.get().getSettings();
         rendered = settings;
         renderedBiomeBlend = minecraft.options.biomeBlendRadius().get();
-        renderedPackIds = IrisShaderPack.packIds(renderedPackIds);
-        renderedPackBlocks = renderedPackIds == null ? PackBlocks.NONE
-                : new PackBlocks(renderedPackIds, IrisShaderPack.movedIds());
+        renderedPackBlocks = IrisShaderPack.nextPackBlocks(renderedPackBlocks);
         return settings;
     }
 

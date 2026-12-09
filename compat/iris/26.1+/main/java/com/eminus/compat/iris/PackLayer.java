@@ -1,7 +1,6 @@
 package com.eminus.compat.iris;
 
 import java.util.Optional;
-import java.util.function.ToIntFunction;
 
 import com.eminus.Eminus;
 import com.eminus.client.render.far.AlphaCuts;
@@ -15,6 +14,7 @@ import com.eminus.compat.iris.dh.DhPath;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.texture.Texture;
+import com.eminus.model.PackBlocks;
 import com.eminus.settings.FarDistance;
 
 import net.irisshaders.iris.Iris;
@@ -31,7 +31,6 @@ import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.level.block.state.BlockState;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
 
@@ -97,27 +96,30 @@ final class PackLayer {
                 ? of(iris).overFrame : AlphaCuts.OWN;
     }
 
-    static @Nullable ToIntFunction<BlockState> packIds(@Nullable ToIntFunction<BlockState> rendered) {
+    @SuppressWarnings("ReferenceEquality")
+    static PackBlocks nextPackBlocks(PackBlocks rendered, boolean areLodAnimationsOn) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         if (pipeline == null) {
             return rendered;
         }
 
         if (!(pipeline instanceof IrisRenderingPipeline iris)) {
-            return null;
+            return PackBlocks.NONE;
         }
 
         PackPath path = of(iris).path;
-        return path == null ? null : path.blockIds(iris, rendered);
-    }
-
-    static IntSet movedIds() {
-        if (!(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline iris)) {
-            return IntSet.of();
+        if (path == null) {
+            return PackBlocks.NONE;
         }
 
-        PackPath path = of(iris).path;
-        return path == null ? IntSet.of() : path.getMovedIds();
+        PackBlocks pack = path.getPackBlocks(iris);
+        if (pack == null) {
+            return rendered;
+        }
+
+        IntSet moved = areLodAnimationsOn ? pack.moved() : IntSet.of();
+        return pack.ids() == rendered.ids() && moved.equals(rendered.moved()) ? rendered
+                : new PackBlocks(pack.ids(), moved);
     }
 
     static boolean tryPrepareFor(FarRenderer renderer) {
