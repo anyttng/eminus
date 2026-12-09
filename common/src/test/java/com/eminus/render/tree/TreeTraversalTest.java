@@ -48,6 +48,7 @@ class TreeTraversalTest {
     private static final float QUARTER_ABOVE_THRESHOLD = 1.25F;
     private static final int LOWEST_BELOW_TOP = DetailLevel.MAX - 1;
     private static final int LEAF_OCCUPANCY = 0b1;
+    private static final double BAND_MIDDLE = (1.0 + ChildDemand.PREFETCH_SHARE) / 2.0;
 
     private final NodeTable nodes = new NodeTable(NodeTable.CAPACITY);
     private final TreeExtent extent = new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN);
@@ -438,6 +439,18 @@ class TreeTraversalTest {
         }
 
         assertFalse(traversal.isStarved());
+    }
+
+    @Test
+    void anOutOfViewNodeInTheBuiltAheadBandHasItsChildrenRequested() {
+        meshedRoot(rootKey, ALL_OCTANTS);
+        CameraFrame away = FakeCameras.looking(BEHIND, INSIDE, INSIDE, -1.0F, 0.0F, 0.0F, FAR_CELLS,
+                (float) (FakeCameras.THRESHOLD_PIXELS * -BEHIND / CELL * BAND_MIDDLE));
+
+        traversal.walk(nodes.getRoots(), away, BUDGET, BUDGET, WALK);
+
+        assertTrue(traversal.getRequested().isEmpty());
+        assertEquals(OccupancyMask.OCTANT_COUNT, traversal.getOutOfViewRequested().size());
     }
 
     @Test

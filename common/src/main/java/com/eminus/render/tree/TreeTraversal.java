@@ -435,13 +435,17 @@ final class TreeTraversal {
         }
 
         float sizePixels = ProjectedSize.of(box, camera.pixelsPerBlock());
-        if (node.getLevel() <= extent.lowestLevel() || sizePixels <= camera.subdivisionPixels()
-                || !ChildDemand.isWithinHorizon(box, horizon)) {
+        if (node.getLevel() <= extent.lowestLevel()
+                || !ChildDemand.isWanted(box, sizePixels, camera.subdivisionPixels(), farBlocks, horizon)) {
             return;
         }
 
         if (node.missingOctants() != OccupancyMask.EMPTY) {
             candidates.add(new Candidate(node, sizePixels, 0.0F, sizePixels));
+        }
+
+        if (sizePixels <= camera.subdivisionPixels()) {
+            return;
         }
 
         for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
