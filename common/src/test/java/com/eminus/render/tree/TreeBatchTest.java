@@ -19,6 +19,7 @@ class TreeBatchTest {
     private static final long OLDER_REQUEST = 1L;
     private static final long OTHER_REQUEST = 2L;
     private static final long NEWER_REQUEST = 3L;
+    private static final boolean NOT_A_REVISION = false;
 
     private final TreeBatch batch = new TreeBatch();
 
@@ -28,9 +29,9 @@ class TreeBatchTest {
         CellMesh other = TestMeshes.of(SECOND, OccupancyMask.EMPTY);
         CellMesh newer = TestMeshes.of(FIRST, OccupancyMask.EMPTY);
 
-        batch.add(older, OLDER_REQUEST);
-        batch.add(other, OTHER_REQUEST);
-        batch.add(newer, NEWER_REQUEST);
+        batch.add(older, OLDER_REQUEST, NOT_A_REVISION);
+        batch.add(other, OTHER_REQUEST, NOT_A_REVISION);
+        batch.add(newer, NEWER_REQUEST, NOT_A_REVISION);
 
         assertEquals(List.of(newer, other), batch.meshes());
         assertEquals(NEWER_REQUEST, batch.getRequest(FIRST));
@@ -39,7 +40,7 @@ class TreeBatchTest {
 
     @Test
     void anEvictionDropsTheKeysMeshAndIsListedOnce() {
-        batch.add(TestMeshes.of(FIRST, OccupancyMask.EMPTY), OLDER_REQUEST);
+        batch.add(TestMeshes.of(FIRST, OccupancyMask.EMPTY), OLDER_REQUEST, NOT_A_REVISION);
         batch.evict(FIRST);
         batch.evict(FIRST);
 
@@ -52,7 +53,7 @@ class TreeBatchTest {
     void aMeshAddedAfterItsEvictionLiftsTheEviction() {
         CellMesh mesh = TestMeshes.of(FIRST, OccupancyMask.EMPTY);
         batch.evict(FIRST);
-        batch.add(mesh, OLDER_REQUEST);
+        batch.add(mesh, OLDER_REQUEST, NOT_A_REVISION);
 
         assertTrue(batch.getEvicted().isEmpty());
         assertEquals(List.of(mesh), batch.meshes());

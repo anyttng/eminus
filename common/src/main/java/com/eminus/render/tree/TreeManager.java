@@ -55,6 +55,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
     private TreeBatch batch = new TreeBatch();
     private boolean hasTreeChanged = true;
+    private boolean hasMeshRevised;
     private int lastRequested;
     private boolean isLastWalkStarved;
     private int lastWaiting;
@@ -269,19 +270,25 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
     private TreeState state() {
         int building = 0;
+        int revising = 0;
         for (TreeNode node : nodes.getAll()) {
             if (node.isBuilding()) {
                 building++;
+            }
+
+            if (node.isRevising()) {
+                revising++;
             }
         }
 
         int backlog = builds.getBacklog();
         boolean isBatchWaiting = !batch.isEmpty() || batches.isWaiting();
-        boolean isSettled = isSettled(building, backlog, isBatchWaiting);
+        boolean isChangeWaiting = (!batch.isEmpty() && !batch.isRevisionOnly()) || batches.isChangeWaiting();
+        boolean isSettled = isSettled(building - revising, isChangeWaiting);
 
-        return new TreeState(walkCount, nodes.getSize(), nodes.free(), lastDrawn, backlog, building, lastRequested,
-                isLastWalkStarved, hasTreeChanged, isBatchWaiting, pressureEvictionCount, isSettled, lastWaiting, lastArriving, lastFront,
-                levels());
+        return new TreeState(walkCount, nodes.getSize(), nodes.free(), lastDrawn, backlog, building, revising,
+                lastRequested, isLastWalkStarved, hasTreeChanged || hasMeshRevised, isBatchWaiting,
+                pressureEvictionCount, isSettled, lastWaiting, lastArriving, lastFront, levels());
     }
 
     private List<LevelState> levels() {
@@ -307,9 +314,9 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         return List.copyOf(levels);
     }
 
-    private boolean isSettled(int building, int backlog, boolean isBatchWaiting) {
-        return building == 0 && failed.isEmpty() && !hasTreeChanged && lastRequested == 0 && !isLastWalkStarved
-                && backlog == 0 && !isBatchWaiting && horizon.isSettled();
+    private boolean isSettled(int changingBuilds, boolean isChangeWaiting) {
+        return changingBuilds == 0 && failed.isEmpty() && !hasTreeChanged && lastRequested == 0 && !isLastWalkStarved
+                && !isChangeWaiting && horizon.isSettled();
     }
 
     private void applyMesh(CellMesh mesh, long request) {
@@ -322,10 +329,17 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             dispatch.settle(node);
         }
 
+        boolean wasRevising = node.isRevising();
+        MeshSummary before = node.getMesh();
         node.meshed(mesh.summary());
+        boolean isRevision = wasRevising && before != null && isRevisionOf(before, node);
         pruneStaleChildren(node);
-        batch.add(mesh, request);
-        hasTreeChanged = true;
+        batch.add(mesh, request, isRevision);
+        if (isRevision) {
+            hasMeshRevised = true;
+        } else {
+            hasTreeChanged = true;
+        }
 
         if (!node.tryTakeRebuild()) {
             return;
@@ -336,6 +350,12 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         } else {
             dispatch.build(node, dispatch.priority(node, camera), false);
         }
+    }
+
+    private static boolean isRevisionOf(MeshSummary before, TreeNode node) {
+        MeshSummary after = node.getMesh();
+        return after != null && node.hasWholeMesh() && after.occupancy() == before.occupancy()
+                && after.grandchildren() == before.grandchildren() && node.getOccupancy() == after.occupancy();
     }
 
     private void applyFailure(long key, long request) {
@@ -354,7 +374,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
         CellMesh empty = CellMesh.empty(key);
         node.meshed(empty.summary());
-        batch.add(empty, request);
+        batch.add(empty, request, false);
         hasTreeChanged = true;
     }
 
@@ -408,7 +428,8 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         }
 
         boolean isStill = isStill(camera);
-        if (!hasTreeChanged && isStill && !isOutOfViewDue) {
+        boolean isRevisionWalk = !hasTreeChanged && isStill && !isOutOfViewDue;
+        if (isRevisionWalk && !hasMeshRevised) {
             return;
         }
 
@@ -416,8 +437,9 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         long walk = walkCount + 1;
         walkTree(camera, isStill, walk);
         dispatchRequested();
-        list(camera);
+        list(camera, isRevisionWalk);
         hasTreeChanged = hasEvicted;
+        hasMeshRevised = false;
         remember(camera, walk);
     }
 
@@ -490,14 +512,14 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         }
     }
 
-    private void list(CameraFrame camera) {
+    private void list(CameraFrame camera, boolean isRevisionWalk) {
         RenderList listed = traversal.list(camera);
         for (TreeNode node : traversal.getRebuilds()) {
             dispatch.build(node, dispatch.priority(node, camera), false);
         }
 
         lastFront = traversal.front(System.nanoTime());
-        batch.renderList(listed);
+        batch.renderList(listed, isRevisionWalk);
         lastDrawn = listed.meshes().size();
     }
 

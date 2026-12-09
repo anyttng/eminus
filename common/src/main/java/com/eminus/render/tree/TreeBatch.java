@@ -20,6 +20,7 @@ public final class TreeBatch {
 
     private @Nullable RenderList renderList;
     private @Nullable List<CellMesh> uploadOrder;
+    private boolean isRevisionOnly = true;
 
     // Read once the batch is published, when the tree no longer adds to it.
     public List<CellMesh> meshes() {
@@ -42,23 +43,30 @@ public final class TreeBatch {
         return requests.get(key);
     }
 
-    void renderList(RenderList walked) {
+    void renderList(RenderList walked, boolean isRevisionWalk) {
         renderList = walked;
+        isRevisionOnly &= isRevisionWalk;
     }
 
-    void add(CellMesh mesh, long request) {
+    void add(CellMesh mesh, long request, boolean isRevision) {
         evicted.remove(mesh.key());
         meshes.put(mesh.key(), mesh);
         requests.put(mesh.key(), request);
+        isRevisionOnly &= isRevision;
     }
 
     void evict(long key) {
         meshes.remove(key);
         requests.remove(key);
         evicted.add(key);
+        isRevisionOnly = false;
     }
 
     boolean isEmpty() {
         return meshes.isEmpty() && evicted.isEmpty() && renderList == null;
+    }
+
+    boolean isRevisionOnly() {
+        return isRevisionOnly;
     }
 }

@@ -19,6 +19,11 @@ public final class TreeBatches {
         return published.get() != null;
     }
 
+    boolean isChangeWaiting() {
+        TreeBatch waiting = published.get();
+        return waiting != null && !waiting.isRevisionOnly();
+    }
+
     boolean tryOffer(TreeBatch batch) {
         return published.compareAndSet(null, batch);
     }

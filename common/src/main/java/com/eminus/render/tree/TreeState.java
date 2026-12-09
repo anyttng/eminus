@@ -9,6 +9,7 @@ public record TreeState(
         int drawnMeshCount,
         int buildBacklog,
         int buildingNodeCount,
+        int revisingNodeCount,
         int lastRequested,
         boolean isStarved,
         boolean isWalkPending,

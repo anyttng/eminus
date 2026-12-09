@@ -217,6 +217,14 @@ public final class TreeNode {
         return isBuilding;
     }
 
+    boolean hasWholeMesh() {
+        return mesh != null && !mesh.hasMissingColumns();
+    }
+
+    boolean isRevising() {
+        return isBuilding && hasWholeMesh() && !isStale;
+    }
+
     // Every hold on one cell returns the same handle, so the references are counted rather than listed.
     void hold(CellHandle handle) {
         if (pending == null) {
