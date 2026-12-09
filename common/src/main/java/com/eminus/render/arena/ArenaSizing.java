@@ -19,7 +19,7 @@ public final class ArenaSizing {
     public static final long REFUSED = 0L;
     public static final int NO_PAGES = 0;
 
-    private static final int[] BUDGETED_QUADS_PER_CELL = {7400, 10900, 11400, 7200, 5700};
+    private static final int[] BUDGETED_QUADS_PER_CELL = {3300, 4700, 5800, 6300, 4700};
     private static final long WHOLE_PERCENT = 100L;
 
     private ArenaSizing() {

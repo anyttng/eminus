@@ -23,8 +23,8 @@ class NodeTableTest {
     private static final int FAR_CELLS = 16;
     private static final int NEAR_FAR_CELLS = 1;
     private static final int WORLD_HEIGHT_BLOCKS = 384;
-    private static final long HIGH_COLUMNS_BELOW_LEVEL_3 = 7_302L;
-    private static final long HIGH_COLUMNS_LEVEL_3 = 3_217L;
+    private static final long HIGH_COLUMNS_BELOW_LEVEL_3 = 11_896L;
+    private static final long HIGH_COLUMNS_LEVEL_3 = 3_477L;
     private static final long HIGH_COLUMNS_LEVEL_4 = 804L;
     private static final long CELLS_PER_COLUMN_LEVELS_0_TO_2 = 12 + 6 + 3;
     private static final long CELLS_PER_COLUMN_LEVEL_3 = 2;

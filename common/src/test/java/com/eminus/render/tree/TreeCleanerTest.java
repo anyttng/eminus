@@ -10,6 +10,7 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.OccupancyMask;
+import com.eminus.render.arena.ArenaDemand;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +36,7 @@ class TreeCleanerTest {
     private static final double REACH_TOLERANCE = 0.001;
     private static final double LOW_HORIZON = 100.0;
     private static final double BUILT_AHEAD_DISTANCE_BLOCKS = FIRST_FAR_CELL * CELL - INSIDE;
-    private static final double BAND_MIDDLE = (1.0 + ChildDemand.PREFETCH_SHARE) / 2.0;
+    private static final double BAND_MIDDLE = (1.0 + ArenaDemand.PREFETCH_SHARE) / 2.0;
     private static final float BUILT_AHEAD_PIXELS_PER_BLOCK =
             (float) (BAND_MIDDLE * FakeCameras.THRESHOLD_PIXELS * BUILT_AHEAD_DISTANCE_BLOCKS / CELL);
 

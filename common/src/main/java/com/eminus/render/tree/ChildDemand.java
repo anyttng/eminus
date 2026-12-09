@@ -1,10 +1,10 @@
 package com.eminus.render.tree;
 
-final class ChildDemand {
-    static final float PREFETCH_SHARE = 0.8F;
+import com.eminus.render.arena.ArenaDemand;
 
+final class ChildDemand {
     static boolean isWanted(CellBox box, float sizePixels, int subdivisionPixels, double farBlocks, TreeHorizon horizon) {
-        return sizePixels > subdivisionPixels * PREFETCH_SHARE && box.horizontalDistanceBlocks() <= farBlocks
+        return sizePixels > subdivisionPixels * ArenaDemand.PREFETCH_SHARE && box.horizontalDistanceBlocks() <= farBlocks
                 && isWithinHorizon(box, horizon);
     }
 

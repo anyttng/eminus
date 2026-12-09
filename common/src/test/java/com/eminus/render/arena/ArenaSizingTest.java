@@ -57,7 +57,7 @@ class ArenaSizingTest {
         long bytes = ArenaSizing.wanted(FAR_CELLS, SUBDIVISION, FOCAL_PIXELS, LOWEST_LEVEL, MeshOcclusion.EVERY_LEVEL);
 
         assertTrue(bytes > ArenaSizing.MIN_BYTES, "The default asks for more than the minimum: " + bytes);
-        assertTrue(bytes < ArenaSizing.UNREAD_TEXEL_BYTES, "The default asks for less than the fallback: " + bytes);
+        assertTrue(bytes < ArenaSizing.VERTEX_INDEX_BYTES, "The default asks for less than the vertex index cap: " + bytes);
     }
 
     @Test
@@ -98,7 +98,7 @@ class ArenaSizingTest {
 
     @Test
     void theDemandAtLowIsPinned() {
-        long[] quadCount = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         assertEquals(withHeadroom(quadCount, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
                 DetailDistance.LOW.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
@@ -106,7 +106,7 @@ class ArenaSizingTest {
 
     @Test
     void theDemandAtMediumIsPinned() {
-        long[] quadCount = {2932L * 3 * 7400, 2932L * 2 * 10900, 804L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {4891L * 7 * 3300, 3477L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         assertEquals(withHeadroom(quadCount, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
                 DetailDistance.MEDIUM.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
@@ -114,7 +114,7 @@ class ArenaSizingTest {
 
     @Test
     void aLevelWithoutCornerOcclusionReservesNoStream() {
-        long[] quadCount = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         for (MeshOcclusion occlusion : new MeshOcclusion[] {MeshOcclusion.FINEST_LEVEL, MeshOcclusion.NONE}) {
             assertEquals(withHeadroom(quadCount, occlusion), ArenaSizing.wanted(MEASURED_FAR_CELLS,
@@ -128,7 +128,7 @@ class ArenaSizingTest {
 
     @Test
     void shadedWaterReservesASecondStreamOnTheLevelsThatHaveOne() {
-        long[] quadCount = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         for (MeshOcclusion occlusion : new MeshOcclusion[] {MeshOcclusion.EVERY_LEVEL.withWater(true),
                 MeshOcclusion.FINEST_LEVEL.withWater(true), MeshOcclusion.NONE.withWater(true)}) {

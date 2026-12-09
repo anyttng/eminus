@@ -14,6 +14,7 @@ import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.OccupancyMask;
 import com.eminus.mesh.MeshSummary;
+import com.eminus.render.arena.ArenaDemand;
 
 import net.minecraft.core.Direction;
 
@@ -48,7 +49,7 @@ class TreeTraversalTest {
     private static final float QUARTER_ABOVE_THRESHOLD = 1.25F;
     private static final int LOWEST_BELOW_TOP = DetailLevel.MAX - 1;
     private static final int LEAF_OCCUPANCY = 0b1;
-    private static final double BAND_MIDDLE = (1.0 + ChildDemand.PREFETCH_SHARE) / 2.0;
+    private static final double BAND_MIDDLE = (1.0 + ArenaDemand.PREFETCH_SHARE) / 2.0;
 
     private final NodeTable nodes = new NodeTable(NodeTable.CAPACITY);
     private final TreeExtent extent = new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN);
