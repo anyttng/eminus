@@ -90,8 +90,7 @@ class BiomeWindowTest {
 
     @Test
     void aSavedSectionWithoutStoredBiomesHasNoBiome() {
-        BiomeWindow window = BiomeWindow.captureSaved(null, (quartX, quartY, quartZ) -> HOLDERS.getFirst(), 0, 0, 0,
-                SEED);
+        BiomeWindow window = BiomeWindow.captureSaved(null);
 
         assertNull(window.at(0, 0, 0));
         assertNull(window.at(SectionPyramid.SECTION_SIDE_BLOCKS - 1, 7, 9));

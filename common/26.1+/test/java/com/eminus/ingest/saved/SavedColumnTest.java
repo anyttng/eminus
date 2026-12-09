@@ -121,9 +121,9 @@ class SavedColumnTest {
                 new DataLayer[LIGHT_SECTIONS]);
         int aboveTop = QuartPos.fromSection(SECTIONS) + 1;
 
-        assertSame(high, whole.noiseBiome(0, aboveTop, 0));
-        assertSame(low, whole.noiseBiome(0, -1, 0));
-        assertNull(holed.noiseBiome(0, aboveTop, 0));
+        assertSame(high, whole.getBiomes().noiseBiome(0, aboveTop, 0));
+        assertSame(low, whole.getBiomes().noiseBiome(0, -1, 0));
+        assertNull(holed.getBiomes().noiseBiome(0, aboveTop, 0));
     }
 
     @Test

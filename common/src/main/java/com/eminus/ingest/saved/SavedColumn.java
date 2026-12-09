@@ -118,8 +118,7 @@ public final class SavedColumn implements IngestColumn {
     @Override
     @SuppressWarnings("NullAway")
     public BiomeWindow captureBiomeWindow(int index) {
-        return BiomeWindow.captureSaved(center.getBiomes(index), this::noiseBiome, getChunkX(), getSectionY(index),
-                getChunkZ(), biomeZoomSeed);
+        return center.getBiomes().captureWindow(index, this::noiseBiome, biomeZoomSeed);
     }
 
     @Override
@@ -160,6 +159,6 @@ public final class SavedColumn implements IngestColumn {
     private @Nullable Holder<Biome> noiseBiome(int quartX, int quartY, int quartZ) {
         SavedChunk neighbor = around[neighborIndex(QuartPos.toSection(quartX) - getChunkX(),
                 QuartPos.toSection(quartZ) - getChunkZ())];
-        return neighbor == null ? null : neighbor.noiseBiome(quartX, quartY, quartZ);
+        return neighbor == null ? null : neighbor.getBiomes().noiseBiome(quartX, quartY, quartZ);
     }
 }

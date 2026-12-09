@@ -19,8 +19,7 @@ public abstract sealed class BiomeWindow {
         return new Stored(chunk.getSection(chunk.getSectionIndexFromSectionY(sectionY)).getBiomes().copy());
     }
 
-    public static BiomeWindow captureSaved(@Nullable PalettedContainerRO<Holder<Biome>> stored,
-            NoiseBiomeResolver source, int sectionX, int sectionY, int sectionZ, long seed) {
+    public static BiomeWindow captureSaved(@Nullable PalettedContainerRO<Holder<Biome>> stored) {
         return new Stored(stored);
     }
 
