@@ -21,7 +21,8 @@ public class ClassicTransparencyMixin {
                     + "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;"
                     + "Lcom/mojang/renderpearl/api/commands/RenderPass;"
                     + "Lcom/mojang/renderpearl/api/textures/GpuSampler;"
-                    + "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V";
+                    + "Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
+                    + "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V";
 
     @Inject(method = CLASSIC_TRANSPARENCY, at = @At(value = "INVOKE", target = TRANSLUCENT_TERRAIN))
     private void eminus$drawTranslucentFarLayerBeforeNearTerrain(CallbackInfo callback) {
