@@ -37,6 +37,7 @@ import org.jspecify.annotations.Nullable;
 final class PackLayer {
     private static final int NO_REACH_CHUNKS = 0;
     private static final float HAND_DEPTH = 0.5F + HandRenderer.DEPTH * 0.5F;
+    private static final PackSlot INSIDE_GAME_PASS = PackSlot.BEFORE_NEAR_TRANSLUCENT;
 
     private static @Nullable PackLayer current;
 
@@ -370,8 +371,11 @@ final class PackLayer {
         }
 
         PackPath.Source source = path.getSource(kind);
-        return source == null ? null
-                : PackProgram.build(draw, pipeline, programSet, properties, source, kind, step, framebuffers);
+        boolean isDrawnAtTranslucentSlot = kind == PackProgram.Kind.TRANSLUCENT
+                || kind == PackProgram.Kind.BEAM_GLOW;
+        boolean canDrawOnGame = !isDrawnAtTranslucentSlot || path.getTranslucentSlot() != INSIDE_GAME_PASS;
+        return source == null ? null : PackProgram.build(draw, pipeline, programSet, properties, source, kind, step,
+                framebuffers, canDrawOnGame);
     }
 
     private void drawOpaque(FarRenderer renderer) {
@@ -397,7 +401,7 @@ final class PackLayer {
         if (opaqueVertex == FarDraw.PackVertex.OURS) {
             renderer.buildOcclusion();
         } else if (opaqueVertex == FarDraw.PackVertex.HOOK) {
-            renderer.buildOccluderOcclusion(drawScreenProbe(draw, target, opaqueFramebuffer));
+            renderer.buildOccluderOcclusion(drawScreenProbe(draw, textures, target, opaqueFramebuffer));
         }
         RenderFramebuffer beamFramebuffer = framebuffers.get(PackProgram.Kind.BEAM);
         if (beam != null && beam.canDraw() && beamFramebuffer != null && draw.hasBeams()) {
@@ -408,12 +412,13 @@ final class PackLayer {
         drawn = draw;
     }
 
-    private @Nullable Texture drawScreenProbe(FarDraw draw, FarTarget target, RenderFramebuffer opaqueFramebuffer) {
+    private @Nullable Texture drawScreenProbe(FarDraw draw, PackTextures textures, FarTarget target,
+            RenderFramebuffer opaqueFramebuffer) {
         if (screenProbe == null || !screenProbe.canDraw()) {
             return null;
         }
 
-        draw.clearScreenProbe();
+        textures.clearScreenProbe(draw);
         screenProbe.drawScreenProbe(draw, opaqueFramebuffer);
         return target.screenProbe();
     }

@@ -28,4 +28,6 @@ public interface GameObjects {
     @Nullable ShaderSources readSources(PipelineSpec spec);
 
     void copyDepth(Texture from, Texture to);
+
+    void clearDepth(Texture depth, double value);
 }

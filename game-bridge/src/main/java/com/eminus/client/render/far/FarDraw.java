@@ -131,6 +131,11 @@ public final class FarDraw {
         return farBlocks;
     }
 
+    // mc/26.3: its pack host clears the screen probe to it on the game's GPU path.
+    public double getFarthestDepth() {
+        return depth.farthest();
+    }
+
     public PipelineSpec packOpaquePipeline(Location location, PackVertex vertex, boolean isAnimated, boolean hasSeparateAo,
             @Nullable AlphaCut cut, boolean hasPackCuts) {
         PipelineSpec.Builder builder = coverage(pack(location, cut, null, true, depth.compare(), true, vertex,

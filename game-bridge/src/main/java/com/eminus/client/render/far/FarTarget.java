@@ -109,7 +109,7 @@ public final class FarTarget implements AutoCloseable {
 
     public Texture screenProbe() {
         if (screenProbe == null) {
-            screenProbe = gpu.texture(SCREEN_PROBE_LABEL, USAGE, depthFormat, SCREEN_PROBE_TEXELS, SCREEN_PROBE_ROWS, MIP_COUNT);
+            screenProbe = gpu.texture(SCREEN_PROBE_LABEL, DEPTH_COPY_USAGE, depthFormat, SCREEN_PROBE_TEXELS, SCREEN_PROBE_ROWS, MIP_COUNT);
         }
         return screenProbe;
     }

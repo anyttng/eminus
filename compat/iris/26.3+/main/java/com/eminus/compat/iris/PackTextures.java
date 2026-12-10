@@ -1,5 +1,6 @@
 package com.eminus.compat.iris;
 
+import com.eminus.client.render.far.FarDraw;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.GameObjects;
 import com.eminus.gpu.Gpu;
@@ -22,6 +23,8 @@ interface PackTextures {
 
     void copyDepth(Texture color, Texture from, Texture to);
 
+    void clearScreenProbe(FarDraw draw);
+
     record ForeignTextures(Foreign foreign) implements PackTextures {
         @Override
         public GpuTextureView getGameView(Texture texture) {
@@ -36,6 +39,11 @@ interface PackTextures {
         @Override
         public void copyDepth(Texture color, Texture from, Texture to) {
             foreign.copyDepth(color, from, to);
+        }
+
+        @Override
+        public void clearScreenProbe(FarDraw draw) {
+            draw.clearScreenProbe();
         }
     }
 
@@ -53,6 +61,11 @@ interface PackTextures {
         @Override
         public void copyDepth(Texture color, Texture from, Texture to) {
             objects.copyDepth(from, to);
+        }
+
+        @Override
+        public void clearScreenProbe(FarDraw draw) {
+            objects.clearDepth(draw.getTarget().screenProbe(), draw.getFarthestDepth());
         }
     }
 }

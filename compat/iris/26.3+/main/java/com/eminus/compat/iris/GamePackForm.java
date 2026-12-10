@@ -2,6 +2,7 @@ package com.eminus.compat.iris;
 
 import java.nio.ByteBuffer;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -93,9 +94,10 @@ final class GamePackForm implements PackForm {
     }
 
     private Pass open(Target target) {
+        List<GpuTextureView> colors = linked.isDepthOnly() ? List.of() : target.framebuffer().getColorViews();
         WorldPassCommands opened = (WorldPassCommands) Iris.getRenderBackend().createRenderPass(
-                linked.source().getName(), linked.pipeline().framebuffer(), target.framebuffer().getColorViews(),
-                target.depth(), new Vector2i(target.widthPixels(), target.heightPixels()));
+                linked.source().getName(), linked.pipeline().framebuffer(), colors, target.depth(),
+                new Vector2i(target.widthPixels(), target.heightPixels()));
         return new GamePackPass(opened, objects, linked.bindings(), linked.pipeline());
     }
 

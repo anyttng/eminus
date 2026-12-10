@@ -71,4 +71,9 @@ record GameGpuObjects(GpuDevice device) implements GameObjects {
                 ((GameTexture) to).getTexture(), BASE_MIP, ORIGIN, ORIGIN, ORIGIN, ORIGIN, from.getWidthTexels(),
                 from.getHeightTexels());
     }
+
+    @Override
+    public void clearDepth(Texture depth, double value) {
+        device.createCommandEncoder().clearDepthTexture(((GameTexture) depth).getTexture(), value);
+    }
 }

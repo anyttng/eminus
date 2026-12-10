@@ -45,7 +45,7 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers resources, GameBindings bindings,
-        GraphicsShader shader, GraphicsPipeline pipeline, @Nullable GpuBuffer zeroVertices) {
+        GraphicsShader shader, GraphicsPipeline pipeline, @Nullable GpuBuffer zeroVertices, boolean isDepthOnly) {
     private static final String ZERO_VERTICES_LABEL = "Eminus pack zero vertex attributes";
     private static final String READ = "a spec on the game's GPU path names shader files the game reads";
     private static final String VERTEX = "a pack program keeps its vertex stage through patchProgram";
@@ -82,14 +82,15 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
                     compiled.shader().getSource().sources().get(PatchShaderType.VERTEX), VERTEX), fixedState);
             zeroVertices = zeroVertices(attributes, GameFixedState.zeroBindingOf(fixedState));
             RenderFramebuffer framebuffer = framebufferOf.apply(compiled.source());
-            List<BlendMode> blends = compiled.outputs().remapBlends(drawBufferBlends(compiled.source(),
-                    request.spec(), request.blendOf().apply(compiled.source())));
+            List<GpuTextureView> colors = request.isDepthOnly() ? List.of() : framebuffer.getColorViews();
+            List<BlendMode> blends = request.isDepthOnly() ? List.of()
+                    : compiled.outputs().remapBlends(drawBufferBlends(compiled.source(), request.spec(),
+                            request.blendOf().apply(compiled.source())));
             GraphicsPipeline pipeline = compiled.shader().createPipeline(GameFixedState.pipelineState(
-                    new FramebufferDescription(framebuffer.getColorViews(),
-                            depthOf.apply(framebuffer).texture().getFormat()), blends, attributes,
-                    fixedState, request.kind().isShadow(), zeroVertices));
+                    new FramebufferDescription(colors, depthOf.apply(framebuffer).texture().getFormat()), blends,
+                    attributes, fixedState, request.kind().isShadow(), zeroVertices));
             return new GamePackLink(compiled.source(), uniforms, compiled.resources(), compiled.bindings(),
-                    compiled.shader(), pipeline, zeroVertices);
+                    compiled.shader(), pipeline, zeroVertices, request.isDepthOnly());
         } catch (RuntimeException refused) {
             Eminus.LOGGER.error("Shader pack file {} did not bind to the pack: {}", request.source().file(),
                     refused.toString());
