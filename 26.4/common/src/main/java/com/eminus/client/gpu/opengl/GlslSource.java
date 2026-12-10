@@ -22,7 +22,7 @@ public final class GlslSource {
     private GlslSource() {
     }
 
-    public static String compose(String source, List<PipelineSpec.Define> defines,
+    public static String compose(String source, List<PipelineSpec.Define> defines, boolean isVertexIndexAliased,
             Function<Location, Optional<String>> includes) {
         StringBuilder composed = new StringBuilder();
         boolean isVersionSeen = false;
@@ -30,7 +30,9 @@ public final class GlslSource {
             composed.append(expand(line, includes, 0)).append(LINE);
             if (!isVersionSeen && line.stripLeading().startsWith(VERSION)) {
                 isVersionSeen = true;
-                composed.append(VERTEX_INDEX_ALIAS).append(LINE);
+                if (isVertexIndexAliased) {
+                    composed.append(VERTEX_INDEX_ALIAS).append(LINE);
+                }
                 for (PipelineSpec.Define define : defines) {
                     composed.append(defineLine(define)).append(LINE);
                 }

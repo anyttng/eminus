@@ -25,6 +25,12 @@ record GamePipeline(RenderPipeline pipeline, RenderPassLayout.Subpass subpass, L
     private static final int ONLY_SUBPASS = 0;
 
     static GamePipeline of(PipelineSpec spec) {
+        PipelineSpec.DepthTest depth = spec.depth();
+        RenderPassLayout layout = GameLayouts.of(spec.color().format(), depth == null ? null : Format.D32_FLOAT);
+        return new GamePipeline(renderPipeline(spec), layout.subpass(ONLY_SUBPASS), spec.location());
+    }
+
+    static RenderPipeline renderPipeline(PipelineSpec spec) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(GameTypes.identifier(spec.location()))
                 .withVertexShader(GameTypes.identifier(spec.vertexShader()))
@@ -55,8 +61,7 @@ record GamePipeline(RenderPipeline pipeline, RenderPassLayout.Subpass subpass, L
             builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.isWriting()));
         }
 
-        RenderPassLayout layout = GameLayouts.of(color.format(), depth == null ? null : Format.D32_FLOAT);
-        return new GamePipeline(builder.build(), layout.subpass(ONLY_SUBPASS), spec.location());
+        return builder.build();
     }
 
     private static BindGroupLayout layout(PipelineSpec spec) {

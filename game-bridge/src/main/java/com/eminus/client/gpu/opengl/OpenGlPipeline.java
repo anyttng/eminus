@@ -1,13 +1,12 @@
 package com.eminus.client.gpu.opengl;
 
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.eminus.Eminus;
+import com.eminus.client.gpu.ShaderText;
 import com.eminus.gpu.Format;
 import com.eminus.gpu.LinkedProgram;
 import com.eminus.gpu.Location;
@@ -22,10 +21,7 @@ import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL31C;
 
 final class OpenGlPipeline implements Pipeline {
-    private static final String SHADER_FOLDER = "shaders/";
-    private static final String INCLUDE_FOLDER = "shaders/include/";
-    private static final String VERTEX_EXTENSION = ".vsh";
-    private static final String FRAGMENT_EXTENSION = ".fsh";
+    private static final boolean IS_VERTEX_INDEX_ALIASED = true;
     private static final int NO_PROGRAM = 0;
     private static final int NO_SHADER = 0;
     private static final int NOT_ACTIVE = -1;
@@ -68,9 +64,10 @@ final class OpenGlPipeline implements Pipeline {
         String name = spec.location().toString();
         ShaderSources sources = sources(spec, finish);
         int vertex = sources == null ? NO_SHADER
-                : compile(spec, spec.vertexShader(), VERTEX_EXTENSION, GL20C.GL_VERTEX_SHADER, sources.vertex());
+                : compile(spec, spec.vertexShader(), ShaderText.VERTEX_EXTENSION, GL20C.GL_VERTEX_SHADER,
+                        sources.vertex());
         int fragment = sources == null ? NO_SHADER
-                : compile(spec, spec.fragmentShader(), FRAGMENT_EXTENSION, GL20C.GL_FRAGMENT_SHADER,
+                : compile(spec, spec.fragmentShader(), ShaderText.FRAGMENT_EXTENSION, GL20C.GL_FRAGMENT_SHADER,
                         sources.fragment());
         if (vertex == NO_SHADER || fragment == NO_SHADER) {
             GL20C.glDeleteShader(vertex);
@@ -131,18 +128,17 @@ final class OpenGlPipeline implements Pipeline {
     }
 
     private static @Nullable ShaderSources sources(PipelineSpec spec, UnaryOperator<ShaderSources> finish) {
-        try {
-            return finish.apply(new ShaderSources(compose(spec, spec.vertexShader(), VERTEX_EXTENSION),
-                    compose(spec, spec.fragmentShader(), FRAGMENT_EXTENSION)));
-        } catch (IOException | RuntimeException refused) {
-            Eminus.LOGGER.error("Shaders of {} could not be read: {}", spec.location(), refused.toString());
+        ShaderSources read = ShaderText.read(spec, IS_VERTEX_INDEX_ALIASED);
+        if (read == null) {
             return null;
         }
-    }
 
-    private static String compose(PipelineSpec spec, Location shader, String extension) throws IOException {
-        return GlslSource.compose(read(shader.withPrefix(SHADER_FOLDER).withSuffix(extension)), spec.defines(),
-                OpenGlPipeline::includeSource);
+        try {
+            return finish.apply(read);
+        } catch (RuntimeException refused) {
+            ShaderText.logRefusal(spec, refused);
+            return null;
+        }
     }
 
     private static int compile(PipelineSpec spec, Location shader, String extension, int type, String source) {
@@ -157,18 +153,6 @@ final class OpenGlPipeline implements Pipeline {
         }
 
         return id;
-    }
-
-    private static Optional<String> includeSource(Location include) {
-        try {
-            return GameHandles.resource(include.withPrefix(INCLUDE_FOLDER));
-        } catch (IOException unreadable) {
-            return Optional.empty();
-        }
-    }
-
-    private static String read(Location file) throws IOException {
-        return GameHandles.resource(file).orElseThrow(() -> new IOException("No resource " + file));
     }
 
     private static int resolve(int program, PipelineSpec spec, Map<String, @Nullable Slot> slots, int firstUnit,

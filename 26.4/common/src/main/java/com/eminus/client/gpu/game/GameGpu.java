@@ -11,6 +11,7 @@ import java.util.Set;
 import com.eminus.gpu.Capabilities;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.Format;
+import com.eminus.gpu.GameObjects;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.Sparse;
 import com.eminus.gpu.buffer.Buffer;
@@ -45,11 +46,13 @@ public final class GameGpu implements Gpu {
 
     private final GpuDevice device;
     private final Capabilities capabilities;
+    private final GameObjects objects;
     private final List<GamePipeline> pipelines = new ArrayList<>();
 
     private GameGpu(GpuDevice device, Capabilities capabilities) {
         this.device = device;
         this.capabilities = capabilities;
+        this.objects = new GameGpuObjects(device);
     }
 
     public static GameGpu create() {
@@ -60,7 +63,8 @@ public final class GameGpu implements Gpu {
 
         return new GameGpu(device, new Capabilities(info.backendName(), info.isZZeroToOne(),
                 DepthStencilState.DEFAULT.depthTest() == CompareOp.GREATER_THAN_OR_EQUAL, IS_LIGHTMAP_HALF_TEXEL,
-                info.features().drawIndirect(), info.features().multiDrawIndirect(), false,
+                info.features().drawIndirect(), info.features().multiDrawIndirect(),
+                info.features().shaderDrawParameters(),
                 info.features().persistentMapping(), info.limits().maxMemoryAllocationSize(),
                 reading.texelElements(), reading.freeBytes()));
     }
@@ -182,6 +186,11 @@ public final class GameGpu implements Gpu {
     @Override
     public Optional<Foreign> getForeign() {
         return Optional.empty();
+    }
+
+    @Override
+    public Optional<GameObjects> getGameObjects() {
+        return Optional.of(objects);
     }
 
     @Override

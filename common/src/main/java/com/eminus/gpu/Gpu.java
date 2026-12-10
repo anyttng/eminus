@@ -59,6 +59,8 @@ public interface Gpu extends AutoCloseable {
 
     Optional<Foreign> getForeign();
 
+    Optional<GameObjects> getGameObjects();
+
     Optional<Sparse> getSparse();
 
     @Override

@@ -25,7 +25,7 @@ import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.MemoryStack;
 
-final class GameHandles {
+public final class GameHandles {
     static final int GAME_TRACKED_TEXTURE_UNIT_COUNT = 12;
 
     private static final boolean IS_DEPTH_REVERSED = false;
@@ -93,7 +93,7 @@ final class GameHandles {
         return IS_LIGHTMAP_HALF_TEXEL;
     }
 
-    static Optional<String> resource(Location file) throws IOException {
+    public static Optional<String> resource(Location file) throws IOException {
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager()
                 .getResource(ResourceLocation.fromNamespaceAndPath(file.namespace(), file.path()));
         if (resource.isEmpty()) {

@@ -25,6 +25,8 @@ public final class FarTarget implements AutoCloseable {
     private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED);
     private static final Set<TextureUsage> DEPTH_USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED,
             TextureUsage.COPY_SRC);
+    private static final Set<TextureUsage> DEPTH_COPY_USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED,
+            TextureUsage.COPY_DST);
     private static final int MIP_COUNT = 1;
     private static final int SCREEN_PROBE_ROWS = 1;
 
@@ -78,7 +80,7 @@ public final class FarTarget implements AutoCloseable {
 
     public Texture opaqueDepth() {
         if (opaqueDepth == null) {
-            opaqueDepth = gpu.texture(OPAQUE_DEPTH_LABEL, USAGE, depthFormat, getWidthPixels(), getHeightPixels(), MIP_COUNT);
+            opaqueDepth = gpu.texture(OPAQUE_DEPTH_LABEL, DEPTH_COPY_USAGE, depthFormat, getWidthPixels(), getHeightPixels(), MIP_COUNT);
         }
         return opaqueDepth;
     }
@@ -131,7 +133,7 @@ public final class FarTarget implements AutoCloseable {
         color = gpu.texture(COLOR_LABEL, USAGE, COLOR_FORMAT, widthPixels, heightPixels, MIP_COUNT);
         depth = gpu.texture(DEPTH_LABEL, DEPTH_USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
         frontDepth = gpu.texture(FRONT_DEPTH_LABEL, USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
-        secondDepth = gpu.texture(SECOND_DEPTH_LABEL, USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
+        secondDepth = gpu.texture(SECOND_DEPTH_LABEL, DEPTH_COPY_USAGE, depthFormat, widthPixels, heightPixels, MIP_COUNT);
     }
 
     private void free() {

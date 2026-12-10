@@ -20,6 +20,7 @@ import com.eminus.client.gpu.DeviceQueries;
 import com.eminus.gpu.Capabilities;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.Format;
+import com.eminus.gpu.GameObjects;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.LinkedProgram;
 import com.eminus.gpu.ShaderSources;
@@ -289,6 +290,11 @@ public final class OpenGlGpu implements Gpu, Foreign {
     @Override
     public Optional<Foreign> getForeign() {
         return Optional.of(this);
+    }
+
+    @Override
+    public Optional<GameObjects> getGameObjects() {
+        return Optional.empty();
     }
 
     @Override
