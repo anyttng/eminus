@@ -19,7 +19,10 @@ public final class CellRecord {
     private static final int VOXELS = DetailLevel.VOXELS_PER_CELL;
     private static final int INDEX_BYTES = VOXELS * Short.BYTES;
     private static final int PALETTE_SIZE_BYTES = Integer.BYTES;
-    private static final int MIN_PLAIN_BYTES = PALETTE_SIZE_BYTES + Long.BYTES + INDEX_BYTES;
+    private static final int ONE_PLANE_PALETTE = 1 << Byte.SIZE;
+    private static final int ONE_PLANE = 1;
+    private static final int TWO_PLANES = 2;
+    private static final int MIN_PLAIN_BYTES = PALETTE_SIZE_BYTES + Long.BYTES + VOXELS;
     private static final int MAX_PLAIN_BYTES = PALETTE_SIZE_BYTES + Cell.MAX_PALETTE * Long.BYTES + INDEX_BYTES;
 
     private static final int DEFLATE_LEVEL = 6;
@@ -38,6 +41,10 @@ public final class CellRecord {
         return deflated(plain(cell));
     }
 
+    private static int indexPlanes(int paletteEntryCount) {
+        return paletteEntryCount <= ONE_PLANE_PALETTE ? ONE_PLANE : TWO_PLANES;
+    }
+
     private static byte[] plain(Cell cell) {
         long[] palette = cell.copyPalette();
         short[] indices = cell.getIndices();
@@ -54,8 +61,9 @@ public final class CellRecord {
             }
         }
 
+        int planes = indexPlanes(liveCount);
         int highStart = PALETTE_SIZE_BYTES + liveCount * Long.BYTES;
-        ByteBuffer plain = ByteBuffer.allocate(highStart + INDEX_BYTES);
+        ByteBuffer plain = ByteBuffer.allocate(highStart + planes * VOXELS);
         plain.putInt(liveCount);
         for (int index = 0; index < palette.length; index++) {
             if (liveIndices[index] != DEAD) {
@@ -64,11 +72,13 @@ public final class CellRecord {
         }
 
         byte[] bytes = plain.array();
-        int lowStart = highStart + VOXELS;
+        int lowStart = highStart + (planes - ONE_PLANE) * VOXELS;
         for (int voxel = 0; voxel < VOXELS; voxel++) {
             int index = liveIndices[indices[voxel] & INDEX_MASK];
-            bytes[highStart + voxel] = (byte) (index >> Byte.SIZE);
             bytes[lowStart + voxel] = (byte) index;
+            if (planes == TWO_PLANES) {
+                bytes[highStart + voxel] = (byte) (index >> Byte.SIZE);
+            }
         }
 
         return bytes;
@@ -105,9 +115,11 @@ public final class CellRecord {
 
         ByteBuffer header = ByteBuffer.wrap(record);
         int version = header.get();
-        if (version != StoreFormat.RECORD_VERSION && version != StoreFormat.ZSTD_RECORD_VERSION) {
+        boolean isZstd = version == StoreFormat.ZSTD_RECORD_VERSION;
+        if (version != StoreFormat.RECORD_VERSION && version != StoreFormat.TWO_PLANE_RECORD_VERSION && !isZstd) {
             throw new DamagedRecordException("record format version " + version + ", expected "
-                    + StoreFormat.RECORD_VERSION + " or " + StoreFormat.ZSTD_RECORD_VERSION);
+                    + StoreFormat.RECORD_VERSION + ", " + StoreFormat.TWO_PLANE_RECORD_VERSION + " or "
+                    + StoreFormat.ZSTD_RECORD_VERSION);
         }
 
         int plainLengthBytes = header.getInt();
@@ -115,13 +127,13 @@ public final class CellRecord {
             throw new DamagedRecordException("record claims " + plainLengthBytes + " plain bytes");
         }
 
-        boolean hasPlanes = version == StoreFormat.RECORD_VERSION;
-        byte[] plainBytes = hasPlanes ? inflated(record, plainLengthBytes) : zstdDecompressed(record, plainLengthBytes);
+        byte[] plainBytes = isZstd ? zstdDecompressed(record, plainLengthBytes) : inflated(record, plainLengthBytes);
 
         ByteBuffer plain = ByteBuffer.wrap(plainBytes, 0, plainLengthBytes);
         int paletteEntryCount = plain.getInt();
+        int planes = version == StoreFormat.RECORD_VERSION ? indexPlanes(paletteEntryCount) : TWO_PLANES;
         if (paletteEntryCount < 1 || paletteEntryCount > Cell.MAX_PALETTE
-                || plainLengthBytes != PALETTE_SIZE_BYTES + paletteEntryCount * Long.BYTES + INDEX_BYTES) {
+                || plainLengthBytes != PALETTE_SIZE_BYTES + paletteEntryCount * Long.BYTES + planes * VOXELS) {
             throw new DamagedRecordException("record claims a palette of " + paletteEntryCount + " entries");
         }
 
@@ -130,7 +142,7 @@ public final class CellRecord {
             palette[entry] = plain.getLong();
         }
 
-        short[] indices = hasPlanes ? fromPlanes(plainBytes, plain.position()) : interleaved(plain);
+        short[] indices = isZstd ? interleaved(plain) : fromPlanes(plainBytes, plain.position(), planes);
         return Cell.of(key, palette, indices);
     }
 
@@ -169,12 +181,17 @@ public final class CellRecord {
         return plain;
     }
 
-    private static short[] fromPlanes(byte[] plain, int highStart) {
+    private static short[] fromPlanes(byte[] plain, int highStart, int planes) {
         short[] indices = new short[VOXELS];
-        int lowStart = highStart + VOXELS;
+        int lowStart = highStart + (planes - ONE_PLANE) * VOXELS;
         for (int voxel = 0; voxel < VOXELS; voxel++) {
-            indices[voxel] = (short) ((plain[highStart + voxel] & BYTE_MASK) << Byte.SIZE
-                    | (plain[lowStart + voxel] & BYTE_MASK));
+            indices[voxel] = (short) (plain[lowStart + voxel] & BYTE_MASK);
+        }
+
+        if (planes == TWO_PLANES) {
+            for (int voxel = 0; voxel < VOXELS; voxel++) {
+                indices[voxel] |= (short) ((plain[highStart + voxel] & BYTE_MASK) << Byte.SIZE);
+            }
         }
 
         return indices;

@@ -2,6 +2,7 @@ package com.eminus.store;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.zip.Deflater;
 
 import com.eminus.cell.Cell;
 import com.eminus.cell.DetailLevel;
@@ -31,6 +32,37 @@ final class LegacyRecords {
         header.put((byte) StoreFormat.ZSTD_RECORD_VERSION);
         header.putInt(plainBytes.length);
         return Arrays.copyOf(record, HEADER_BYTES + packed);
+    }
+
+    static byte[] twoPlanes(Cell cell) {
+        long[] palette = cell.copyPalette();
+        short[] indices = cell.getIndices();
+        int voxels = DetailLevel.VOXELS_PER_CELL;
+        ByteBuffer plain = ByteBuffer.allocate(Integer.BYTES + palette.length * Long.BYTES + voxels * Short.BYTES);
+        plain.putInt(palette.length);
+        for (long entry : palette) {
+            plain.putLong(entry);
+        }
+
+        byte[] plainBytes = plain.array();
+        int highStart = plain.position();
+        for (int voxel = 0; voxel < voxels; voxel++) {
+            plainBytes[highStart + voxel] = (byte) (indices[voxel] >> Byte.SIZE);
+            plainBytes[highStart + voxels + voxel] = (byte) indices[voxel];
+        }
+
+        Deflater deflater = new Deflater();
+        deflater.setInput(plainBytes);
+        deflater.finish();
+        byte[] body = new byte[plainBytes.length + plainBytes.length];
+        int packed = deflater.deflate(body);
+        deflater.end();
+
+        ByteBuffer record = ByteBuffer.allocate(HEADER_BYTES + packed);
+        record.put((byte) StoreFormat.TWO_PLANE_RECORD_VERSION);
+        record.putInt(plainBytes.length);
+        record.put(body, 0, packed);
+        return record.array();
     }
 
     private LegacyRecords() {

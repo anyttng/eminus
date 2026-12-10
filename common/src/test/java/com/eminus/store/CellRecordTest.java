@@ -16,6 +16,7 @@ import com.eminus.cell.VoxelEntry;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CellRecordTest {
@@ -89,24 +90,39 @@ class CellRecordTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {1, 200, 300, Cell.MAX_PALETTE})
+    @ValueSource(ints = {1, 256, 257, Cell.MAX_PALETTE})
     void aCellSurvivesTheRoundTripWhateverItsPaletteSize(int paletteEntryCount) {
         long key = CellKey.pack(0, 1, -1, 2);
-        long[] palette = new long[paletteEntryCount];
-        for (int entry = 0; entry < paletteEntryCount; entry++) {
-            palette[entry] = VoxelEntry.pack(entry + 1, entry % BIOME_COUNT, VoxelEntry.light(entry % LIGHT_LEVELS, 0));
-        }
-
-        short[] indices = new short[DetailLevel.VOXELS_PER_CELL];
-        for (int voxel = 0; voxel < indices.length; voxel++) {
-            indices[voxel] = (short) ((voxel * INDEX_STRIDE + 1) % paletteEntryCount);
-        }
-
-        Cell cell = Cell.of(key, palette, indices);
+        Cell cell = cellOfPalette(key, paletteEntryCount);
 
         Cell decoded = CellRecord.decode(key, CellRecord.encode(cell));
 
         assertSameCell(cell, decoded);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 32780", "256, 34820", "257, 67596"})
+    void aRecordCarriesOneIndexPlaneUpToTwoHundredFiftySixEntries(int paletteEntryCount, int plainLengthBytes) {
+        long key = CellKey.pack(0, 1, -1, 2);
+
+        byte[] record = CellRecord.encode(cellOfPalette(key, paletteEntryCount));
+
+        assertEquals(plainLengthBytes, ByteBuffer.wrap(record).getInt(LENGTH_OFFSET));
+    }
+
+    @Test
+    void aTwoPlaneRecordOfVersionFiveStillDecodes() {
+        long key = CellKey.pack(0, 2, 1, -4);
+        Cell few = Cell.blank(key);
+        few.trySet(16, 7, 3, STONE);
+        few.trySet(0, 0, 0, GRASS);
+
+        for (Cell cell : List.of(few, cellOfPalette(key, 257), distinctPerVoxel(key))) {
+            byte[] record = LegacyRecords.twoPlanes(cell);
+
+            assertEquals(StoreFormat.TWO_PLANE_RECORD_VERSION, record[VERSION_OFFSET]);
+            assertSameCell(cell, CellRecord.decode(key, record));
+        }
     }
 
     @Test
@@ -175,6 +191,20 @@ class CellRecordTest {
         byte[] record = Arrays.copyOf(whole, whole.length / 2);
 
         assertThrows(RuntimeException.class, () -> CellRecord.decode(key, record));
+    }
+
+    private static Cell cellOfPalette(long key, int paletteEntryCount) {
+        long[] palette = new long[paletteEntryCount];
+        for (int entry = 0; entry < paletteEntryCount; entry++) {
+            palette[entry] = VoxelEntry.pack(entry + 1, entry % BIOME_COUNT, VoxelEntry.light(entry % LIGHT_LEVELS, 0));
+        }
+
+        short[] indices = new short[DetailLevel.VOXELS_PER_CELL];
+        for (int voxel = 0; voxel < indices.length; voxel++) {
+            indices[voxel] = (short) ((voxel * INDEX_STRIDE + 1) % paletteEntryCount);
+        }
+
+        return Cell.of(key, palette, indices);
     }
 
     private static Cell distinctPerVoxel(long key) {
