@@ -4,7 +4,7 @@ Eminus draws the terrain past the render distance as a level-of-detail layer (LO
 
 The contract is one fragment function, and optionally one vertex function and one function for beacon beams.
 
-It works under Iris on the game's OpenGL backend. On Vulkan, Eminus logs `Shader pack file … is not used: the far layer runs on the game's GPU path` and draws the LOD over the pack's finished frame. Under a Vitrail shader pack, the LOD is always drawn over the finished frame.
+It works under Iris on the game's OpenGL backend, and on Vulkan from Minecraft 26.3. Under a Vitrail shader pack, the LOD is always drawn over the finished frame.
 
 ## Adding support
 
