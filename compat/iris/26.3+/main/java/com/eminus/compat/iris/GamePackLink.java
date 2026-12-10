@@ -134,7 +134,7 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
 
     private static Map<PatchShaderType, String> joined(PackLink.Stages stages, boolean hasDrawParameters) {
         Map<PatchShaderType, String> all = new EnumMap<>(PatchShaderType.class);
-        all.putAll(stages.own());
+        stages.own().forEach((stage, source) -> all.put(stage, PackPath.preprocessed(source)));
         all.putAll(stages.patched());
         if (hasDrawParameters) {
             all.computeIfPresent(PatchShaderType.VERTEX,

@@ -108,7 +108,7 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
     }
 
     void bind(GpuTextureView passLightmap) {
-        lightmap = passLightmap;
+        useLightmap(passLightmap);
         CommonUniforms.writeDrawUniforms(uniforms);
         bindings.bind(resources, uniforms);
     }
@@ -116,6 +116,10 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
     void close() {
         bindings.close();
         uniforms.close();
+    }
+
+    static void useLightmap(GpuTextureView passLightmap) {
+        lightmap = passLightmap;
     }
 
     static ProgramSamplers resources(IrisRenderingPipeline irisPipeline, ShaderResourceLayout layout,

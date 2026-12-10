@@ -4,7 +4,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 public final class IrisFarState {
-    private static final int NO_TEXTURE = 0;
+    static final int NO_TEXTURE = 0;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Matrix4f PROJECTION_INVERSE = new Matrix4f();

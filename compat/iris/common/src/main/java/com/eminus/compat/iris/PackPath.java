@@ -23,7 +23,11 @@ public interface PackPath {
     @Nullable Source getSource(PackProgram.Kind kind);
 
     static String header(String ours) {
-        return PackSources.header(JcppProcessor.glslPreprocessSource(ours, List.of()));
+        return PackSources.header(preprocessed(ours));
+    }
+
+    static String preprocessed(String source) {
+        return JcppProcessor.glslPreprocessSource(source, List.of());
     }
 
     record Source(String programName, String file, UnaryOperator<String> fragment,

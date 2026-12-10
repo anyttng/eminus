@@ -3,7 +3,6 @@ package com.eminus.compat.iris;
 import java.util.function.Consumer;
 
 import com.eminus.gpu.pass.Pass;
-import com.eminus.gpu.texture.Texture;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 
@@ -17,8 +16,6 @@ interface PackForm {
     }
 
     ProgramSource getSource();
-
-    GpuTextureView viewOf(Texture texture);
 
     boolean canDraw();
 

@@ -9,7 +9,6 @@ import java.util.stream.IntStream;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.pass.Pass;
 import com.eminus.gpu.pipeline.Pipeline;
-import com.eminus.gpu.texture.Texture;
 
 import com.google.common.primitives.Ints;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -95,18 +94,9 @@ final class OpenGlPackForm implements PackForm {
         return new OpenGlPackForm(foreign, pipeline, built, request.blendOf().apply(built.source()));
     }
 
-    static GpuTextureView gameView(Foreign foreign, Texture texture) {
-        return (GpuTextureView) foreign.getGameView(texture);
-    }
-
     @Override
     public ProgramSource getSource() {
         return linked.source();
-    }
-
-    @Override
-    public GpuTextureView viewOf(Texture texture) {
-        return gameView(foreign, texture);
     }
 
     @Override

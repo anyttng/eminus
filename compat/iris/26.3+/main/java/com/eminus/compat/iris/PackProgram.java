@@ -46,7 +46,6 @@ public final class PackProgram {
     private static final String PATCHED = "patchDHTerrain returns every stage it was handed";
     private static final String SCREEN_PROBE_SUFFIX = "_screen_probe";
     private static final String HOOKED = "a screen probe runs the pack's vertex hook";
-    private static final String NO_GPU_PATH = "a GPU offers either the foreign path or the game's objects";
 
     private final PackForm form;
 
@@ -100,8 +99,8 @@ public final class PackProgram {
             Eminus.LOGGER.warn("The device lacks {}: LOD keeps its joined faces whole in the shadow pass, and a"
                     + " shadow distortion opens gaps between them", PackLink.DRAW_PARAMETERS);
         }
-        return bound(draw, framebuffers, new LinkRequest(irisPipeline, spec, source, kind, hasShadowPieces,
-                ours -> terrainStages(irisPipeline, programSet, properties, source, ours),
+        return bound(draw, framebuffers, kind == Kind.OPAQUE, new LinkRequest(irisPipeline, spec, source, kind,
+                hasShadowPieces, ours -> terrainStages(irisPipeline, programSet, properties, source, ours),
                 own -> blend(programSet, source, kind, own)));
     }
 
@@ -110,7 +109,7 @@ public final class PackProgram {
             PackFramebuffers framebuffers) {
         Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + SCREEN_PROBE_SUFFIX);
         PipelineSpec spec = draw.packScreenProbePipeline(location, IrisShaderPack.areLodAnimationsChosen());
-        return bound(draw, framebuffers, new LinkRequest(irisPipeline, spec, source, Kind.OPAQUE, false,
+        return bound(draw, framebuffers, false, new LinkRequest(irisPipeline, spec, source, Kind.OPAQUE, false,
                 ours -> screenProbeStages(programSet, properties, source, ours),
                 own -> blend(programSet, source, Kind.OPAQUE, own)));
     }
@@ -153,7 +152,8 @@ public final class PackProgram {
         return CORE_VERSION.matcher(vertex).replaceFirst(CORE_PROFILE);
     }
 
-    private static @Nullable PackProgram bound(FarDraw draw, PackFramebuffers framebuffers, LinkRequest request) {
+    private static @Nullable PackProgram bound(FarDraw draw, PackFramebuffers framebuffers, boolean canDrawOnGame,
+            LinkRequest request) {
         Gpu gpu = draw.getGpu();
         Optional<Foreign> foreign = gpu.getForeign();
         if (foreign.isPresent()) {
@@ -161,9 +161,10 @@ public final class PackProgram {
             return form == null ? null : new PackProgram(form);
         }
 
-        GameObjects objects = gpu.getGameObjects().orElseThrow(() -> new IllegalStateException(NO_GPU_PATH));
+        GameObjects objects = gpu.getGameObjects()
+                .orElseThrow(() -> new IllegalStateException(PackTextures.NO_GPU_PATH));
         Texture depth = draw.getTarget().getDepth();
-        GamePackForm form = GamePackForm.link(objects, request,
+        GamePackForm form = GamePackForm.link(gpu, objects, request, canDrawOnGame,
                 own -> framebuffers.of(request.kind(), own),
                 request.kind().isShadow() ? RenderFramebuffer::getDepthView
                         : framebuffer -> (GpuTextureView) objects.view(depth));
@@ -195,10 +196,11 @@ public final class PackProgram {
     }
 
     void drawScreenProbe(FarDraw draw, RenderFramebuffer framebuffer) {
+        PackTextures textures = PackTextures.of(draw.getGpu());
         Texture probe = draw.getTarget().screenProbe();
-        form.draw(new PackForm.Target(framebuffer, form.viewOf(probe), probe.getWidthTexels(),
-                probe.getHeightTexels()), draw.getView(), draw.getProjection(), form.viewOf(draw.getLightmap()),
-                farPass -> {
+        form.draw(new PackForm.Target(framebuffer, textures.getGameView(probe), probe.getWidthTexels(),
+                probe.getHeightTexels()), draw.getView(), draw.getProjection(),
+                textures.getGameView(draw.getLightmap()), farPass -> {
                     draw.bind(farPass);
                     draw.drawScreenProbe(farPass);
                 });
@@ -218,8 +220,9 @@ public final class PackProgram {
 
     void drawShadow(FarDraw draw, FarShadow shadow, RenderFramebuffer framebuffer, int resolution,
             boolean isTranslucent) {
+        GpuTextureView lightmap = PackTextures.of(draw.getGpu()).getGameView(draw.getLightmap());
         form.draw(new PackForm.Target(framebuffer, framebuffer.getDepthView(), resolution, resolution),
-                shadow.getView(), shadow.getProjection(), form.viewOf(draw.getLightmap()), farPass -> {
+                shadow.getView(), shadow.getProjection(), lightmap, farPass -> {
                     draw.bindShadow(farPass, shadow);
                     if (isTranslucent) {
                         shadow.drawTranslucent(farPass);
@@ -230,10 +233,11 @@ public final class PackProgram {
     }
 
     private void drawOnTarget(FarDraw draw, RenderFramebuffer framebuffer, Texture depth, Consumer<Pass> commands) {
+        PackTextures textures = PackTextures.of(draw.getGpu());
         FarTarget target = draw.getTarget();
-        form.draw(new PackForm.Target(framebuffer, form.viewOf(depth), target.getWidthPixels(),
-                target.getHeightPixels()), draw.getView(), draw.getProjection(), form.viewOf(draw.getLightmap()),
-                commands);
+        form.draw(new PackForm.Target(framebuffer, textures.getGameView(depth), target.getWidthPixels(),
+                target.getHeightPixels()), draw.getView(), draw.getProjection(),
+                textures.getGameView(draw.getLightmap()), commands);
     }
 
     private static PackBlend<BlendModeOverride, BufferBlendInformation> blend(ProgramSet programSet,
