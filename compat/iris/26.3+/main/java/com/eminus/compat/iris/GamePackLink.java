@@ -50,6 +50,8 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
     private static final String READ = "a spec on the game's GPU path names shader files the game reads";
     private static final String VERTEX = "a pack program keeps its vertex stage through patchProgram";
     private static final int NO_BYTES = 0;
+    // Our shadow spec already compares forward; Iris's shadow flag would flip it and LOD would cast nothing.
+    private static final boolean SHOULD_IRIS_FLIP_FOR_SHADOW = false;
     private static final BlendMode TRANSLUCENT = new BlendMode(BlendModeFunction.SRC_ALPHA.getGlId(),
             BlendModeFunction.ONE_MINUS_SRC_ALPHA.getGlId(), BlendModeFunction.ONE.getGlId(),
             BlendModeFunction.ONE_MINUS_SRC_ALPHA.getGlId());
@@ -88,7 +90,7 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
                             request.blendOf().apply(compiled.source())));
             GraphicsPipeline pipeline = compiled.shader().createPipeline(GameFixedState.pipelineState(
                     new FramebufferDescription(colors, depthOf.apply(framebuffer).texture().getFormat()), blends,
-                    attributes, fixedState, request.kind().isShadow(), zeroVertices));
+                    attributes, fixedState, SHOULD_IRIS_FLIP_FOR_SHADOW, zeroVertices));
             return new GamePackLink(compiled.source(), uniforms, compiled.resources(), compiled.bindings(),
                     compiled.shader(), pipeline, zeroVertices, request.isDepthOnly());
         } catch (RuntimeException refused) {

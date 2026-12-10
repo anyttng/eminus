@@ -101,7 +101,7 @@ public final class PackProgram {
             Eminus.LOGGER.warn("The device lacks {}: LOD keeps its joined faces whole in the shadow pass, and a"
                     + " shadow distortion opens gaps between them", PackLink.DRAW_PARAMETERS);
         }
-        return bound(draw, framebuffers, canDrawOnGame && !kind.isShadow(), draw.getTarget().getDepth(),
+        return bound(draw, framebuffers, canDrawOnGame, draw.getTarget().getDepth(),
                 new LinkRequest(irisPipeline, spec, source, kind, hasShadowPieces, !IS_DEPTH_ONLY,
                         ours -> terrainStages(irisPipeline, programSet, properties, source, ours),
                         own -> blend(programSet, source, kind, own)));
