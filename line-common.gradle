@@ -41,6 +41,11 @@ dependencies {
             transitive = false
         }
     }
+    if (findProperty('glsl_transformer_version') != null) {
+        compileOnly("io.github.douira:glsl-transformer:${glsl_transformer_version}") {
+            transitive = false
+        }
+    }
     compileOnly "com.uber.nullaway:nullaway-annotations:${nullaway_version}"
 }
 

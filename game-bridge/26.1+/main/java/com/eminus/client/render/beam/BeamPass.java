@@ -64,6 +64,9 @@ public final class BeamPass implements AutoCloseable {
     private static final String LABEL = "eminus-far-beams";
     private static final String RECORDS_LABEL = "eminus-beam-records";
     private static final String RECORDS = "EminusBeamRecords";
+    private static final Binding FRAME_BINDING = Binding.uniform(FarFrame.BLOCK.getName());
+    private static final Binding RECORDS_BINDING = Binding.texel(RECORDS, TEXEL_FORMAT);
+    public static final List<Binding> PACK_BINDINGS = List.of(FRAME_BINDING, RECORDS_BINDING);
     private static final Set<BufferUsage> UNIFORM_USAGE = EnumSet.of(BufferUsage.UNIFORM, BufferUsage.COPY_DST);
     private static final Set<BufferUsage> RECORD_USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
@@ -96,7 +99,7 @@ public final class BeamPass implements AutoCloseable {
 
     public static PipelineSpec.Builder packPipeline(Location location, boolean isGlow, DepthConvention depth) {
         PipelineSpec.Builder builder = prism(PipelineSpec.builder(location, PACK_SHADER, PACK_SHADER)
-                .withBinding(Binding.uniform(FarFrame.BLOCK.getName())));
+                .withBinding(FRAME_BINDING));
         return isGlow
                 ? builder.withColorTarget(FarTarget.COLOR_FORMAT, Blend.TRANSLUCENT, true)
                         .withDepthTest(depth.compare(), false)
@@ -106,7 +109,7 @@ public final class BeamPass implements AutoCloseable {
     }
 
     private static PipelineSpec.Builder prism(PipelineSpec.Builder builder) {
-        return builder.withBinding(Binding.texel(RECORDS, TEXEL_FORMAT))
+        return builder.withBinding(RECORDS_BINDING)
                 .withDefine("BEAM_TEXELS", BeamTexels.TEXELS)
                 .withDefine("BEAM_PRISM_VERTICES", BeamTexels.VERTICES_PER_PRISM)
                 .withDefine("BEAM_SOLID_RADIUS", BeaconRenderer.SOLID_BEAM_RADIUS)

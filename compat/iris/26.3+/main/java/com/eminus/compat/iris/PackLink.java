@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -48,7 +49,6 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
 
     private static final List<String> MAT4_UNIFORMS = List.of(MODEL_VIEW, MODEL_VIEW_INVERSE, PROJECTION,
             PROJECTION_INVERSE);
-    private static final String LIGHTMAP_KEY = "eminus/lightmap";
     private static final String LIGHTMAP_SET = "a pass sets its lightmap before it binds the program";
     private static final boolean HAS_GAME_TEXTURE = false;
     private static final boolean HAS_LIGHTMAP = true;
@@ -76,7 +76,7 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
                 uniforms.drawUniform(matrix, UniformType.MAT4);
             }
             uniforms.drawUniform(NORMAL_MATRIX, UniformType.MAT3);
-            ProgramSamplers resources = resources(irisPipeline, discovered, kind);
+            ProgramSamplers resources = resources(irisPipeline, discovered, kind, PackLink::addNoOwnSamplers);
             ColorAttachmentPlan.Program outputs = new ColorAttachmentPlan.Builder()
                     .program(name, assembled.source().getDirectives(), Set.of())
                     .build(GL11C.glGetInteger(GL30C.GL_MAX_COLOR_ATTACHMENTS)).program(name);
@@ -118,10 +118,10 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
         uniforms.close();
     }
 
-    private static ProgramSamplers resources(IrisRenderingPipeline irisPipeline, ShaderResourceLayout layout,
-            PackProgram.Kind kind) {
+    static ProgramSamplers resources(IrisRenderingPipeline irisPipeline, ShaderResourceLayout layout,
+            PackProgram.Kind kind, Consumer<ProgramSamplers> ownSamplers) {
         ProgramSamplers resources = new ProgramSamplers(irisPipeline.getPackSamplers(), layout);
-        resources.setExternalBindings(unit -> new SamplerHolder.TextureBinding(LIGHTMAP_KEY,
+        resources.setExternalBindings(unit -> new SamplerHolder.TextureBinding(PackHeap.LIGHTMAP_KEY,
                 PackLink::lightmapView, () -> GlSampler.LINEAR));
         Supplier<ImmutableSet<Integer>> flipped = switch (kind) {
             case OPAQUE, BEAM -> irisPipeline::getFlippedAfterPrepare;
@@ -134,8 +134,12 @@ record PackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers res
                     case TRANSLUCENT, BEAM_GLOW -> WorldRenderTargets.Phase.TRANSLUCENT;
                     case SHADOW, SHADOW_TRANSLUCENT -> WorldRenderTargets.Phase.SHADOW;
                 });
+        ownSamplers.accept(resources);
         resources.finish();
         return resources;
+    }
+
+    private static void addNoOwnSamplers(ProgramSamplers resources) {
     }
 
     private static GpuTextureView lightmapView() {

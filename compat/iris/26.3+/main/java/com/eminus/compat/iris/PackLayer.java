@@ -1,8 +1,5 @@
 package com.eminus.compat.iris;
 
-import java.util.Optional;
-
-import com.eminus.Eminus;
 import com.eminus.client.render.far.AlphaCuts;
 import com.eminus.client.render.far.FarDraw;
 import com.eminus.client.render.far.FarRenderer;
@@ -62,11 +59,7 @@ final class PackLayer {
     private @Nullable PackProgram beam;
     private @Nullable PackProgram beamGlow;
     private @Nullable PackProgram screenProbe;
-    private @Nullable RenderFramebuffer opaqueFramebuffer;
-    private @Nullable RenderFramebuffer translucentFramebuffer;
-    private @Nullable RenderFramebuffer shadowFramebuffer;
-    private @Nullable RenderFramebuffer beamFramebuffer;
-    private @Nullable RenderFramebuffer beamGlowFramebuffer;
+    private final PackFramebuffers framebuffers;
     private @Nullable FarDraw drawn;
     private @Nullable FarShadow shadowDrawn;
     private FarDraw.@Nullable PackVertex opaqueVertex;
@@ -76,6 +69,7 @@ final class PackLayer {
 
     private PackLayer(IrisRenderingPipeline pipeline, @Nullable ShaderPack pack, NamespacedId dimension) {
         this.pipeline = pipeline;
+        this.framebuffers = new PackFramebuffers(pipeline);
         if (pack == null) {
             path = null;
             programSet = null;
@@ -154,7 +148,8 @@ final class PackLayer {
 
         PackLayer layer = of(pipeline);
         layer.shadowDrawn = null;
-        if (!layer.tryBuild(renderer) || layer.shadow == null || layer.shadowFramebuffer == null
+        RenderFramebuffer framebuffer = layer.framebuffers.get(PackProgram.Kind.SHADOW);
+        if (!layer.tryBuild(renderer) || layer.shadow == null || framebuffer == null
                 || Boolean.getBoolean(IrisShaderPack.SHADOW_OFF_PROPERTY)) {
             return;
         }
@@ -166,8 +161,7 @@ final class PackLayer {
         }
 
         if (drawn.getOpaqueCount() > 0) {
-            layer.shadow.drawShadow(renderer.getFarDraw(), drawn, layer.shadowFramebuffer, ShadowRenderer.RESOLUTION,
-                    false);
+            layer.shadow.drawShadow(renderer.getFarDraw(), drawn, framebuffer, ShadowRenderer.RESOLUTION, false);
         }
         layer.shadowDrawn = drawn;
     }
@@ -180,23 +174,24 @@ final class PackLayer {
         PackLayer layer = of(pipeline);
         FarShadow drawn = layer.shadowDrawn;
         layer.shadowDrawn = null;
+        RenderFramebuffer framebuffer = layer.framebuffers.get(PackProgram.Kind.SHADOW_TRANSLUCENT);
         if (drawn == null || drawn.getTranslucentCount() == 0 || layer.shadowTranslucent == null
-                || layer.shadowFramebuffer == null || layer.builtFor != renderer
+                || framebuffer == null || layer.builtFor != renderer
                 || Boolean.getBoolean(IrisShaderPack.SHADOW_TRANSLUCENT_OFF_PROPERTY)) {
             return;
         }
 
         pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
         try {
-            layer.shadowTranslucent.drawShadow(renderer.getFarDraw(), drawn, layer.shadowFramebuffer,
-                    ShadowRenderer.RESOLUTION, true);
+            layer.shadowTranslucent.drawShadow(renderer.getFarDraw(), drawn, framebuffer, ShadowRenderer.RESOLUTION,
+                    true);
         } finally {
             pipeline.setPhase(WorldRenderingPhase.NONE);
         }
     }
 
     static int shadowReachChunks(int irisChunks) {
-        int ours = current == null || (current.shadow == null && !IrisFarState.isDistantHorizons()) ? NO_REACH_CHUNKS
+        int ours = current == null || (!canDraw(current.shadow) && !IrisFarState.isDistantHorizons()) ? NO_REACH_CHUNKS
                 : Math.ceilDiv(IrisFarState.getRenderDistanceBlocks(), FarDistance.BLOCKS_PER_CHUNK);
         return Math.max(irisChunks, ours);
     }
@@ -254,31 +249,24 @@ final class PackLayer {
         if (builtFor != renderer) {
             build(renderer, path);
         }
-        return opaque != null && translucent != null;
+        return canDraw(opaque) && translucent != null;
+    }
+
+    private static boolean canDraw(@Nullable PackProgram program) {
+        return program != null && program.canDraw();
     }
 
     private void build(FarRenderer renderer, PackPath chosen) {
         builtFor = renderer;
         forgetPrograms();
         FarDraw draw = renderer.getFarDraw();
-        Optional<Foreign> foreign = draw.getGpu().getForeign();
-        if (foreign.isEmpty()) {
-            Eminus.LOGGER.warn("Shader pack file {} is not used: the far layer runs on the game's GPU path",
-                    chosen.getFile());
-            return;
-        }
-
-        PackProgram builtOpaque = program(draw, foreign.get(), PackProgram.Kind.OPAQUE, null);
-        PackProgram builtFrontDepth = translucentProgram(draw, foreign.get(), FarDraw.TranslucentStep.FRONT_DEPTH,
-                builtOpaque);
-        PackProgram builtSecondDepth = translucentProgram(draw, foreign.get(), FarDraw.TranslucentStep.SECOND_DEPTH,
+        PackProgram builtOpaque = program(draw, PackProgram.Kind.OPAQUE, null);
+        PackProgram builtFrontDepth = translucentProgram(draw, FarDraw.TranslucentStep.FRONT_DEPTH, builtOpaque);
+        PackProgram builtSecondDepth = translucentProgram(draw, FarDraw.TranslucentStep.SECOND_DEPTH,
                 builtFrontDepth);
-        PackProgram builtBehind = translucentProgram(draw, foreign.get(), FarDraw.TranslucentStep.BEHIND,
-                builtSecondDepth);
-        PackProgram builtTranslucent = translucentProgram(draw, foreign.get(), FarDraw.TranslucentStep.FRONT,
-                builtBehind);
-        PackProgram builtDepth = translucentProgram(draw, foreign.get(), FarDraw.TranslucentStep.DEPTH,
-                builtTranslucent);
+        PackProgram builtBehind = translucentProgram(draw, FarDraw.TranslucentStep.BEHIND, builtSecondDepth);
+        PackProgram builtTranslucent = translucentProgram(draw, FarDraw.TranslucentStep.FRONT, builtBehind);
+        PackProgram builtDepth = translucentProgram(draw, FarDraw.TranslucentStep.DEPTH, builtTranslucent);
         if (builtOpaque == null || builtFrontDepth == null || builtSecondDepth == null || builtBehind == null
                 || builtTranslucent == null || builtDepth == null) {
             for (PackProgram program : new PackProgram[] {builtOpaque, builtFrontDepth, builtSecondDepth,
@@ -290,18 +278,19 @@ final class PackLayer {
             return;
         }
 
-        createFramebuffers(builtOpaque, builtTranslucent);
+        framebuffers.of(PackProgram.Kind.OPAQUE, builtOpaque.getSource());
+        framebuffers.of(PackProgram.Kind.TRANSLUCENT, builtTranslucent.getSource());
         PackPath.Source opaqueSource = chosen.getSource(PackProgram.Kind.OPAQUE);
         opaqueVertex = opaqueSource == null ? null : opaqueSource.vertexStage();
-        screenProbe = screenProbeProgram(draw, foreign.get(), opaqueSource);
+        screenProbe = screenProbeProgram(draw, opaqueSource);
         opaque = builtOpaque;
         translucentFrontDepth = builtFrontDepth;
         translucentSecondDepth = builtSecondDepth;
         translucentBehind = builtBehind;
         translucent = builtTranslucent;
         translucentDepth = builtDepth;
-        buildShadow(draw, foreign.get());
-        buildBeams(draw, foreign.get());
+        buildShadow(draw);
+        buildBeams(draw);
     }
 
     private void forgetPrograms() {
@@ -319,15 +308,6 @@ final class PackLayer {
         shadowDrawn = null;
     }
 
-    private void createFramebuffers(PackProgram builtOpaque, PackProgram builtTranslucent) {
-        if (opaqueFramebuffer == null) {
-            opaqueFramebuffer = pipeline.createDHFramebuffer(builtOpaque.getSource(), false);
-        }
-        if (translucentFramebuffer == null) {
-            translucentFramebuffer = pipeline.createDHFramebuffer(builtTranslucent.getSource(), true);
-        }
-    }
-
     private void release() {
         for (PackProgram program : new PackProgram[] {opaque, translucentFrontDepth, translucentSecondDepth,
                 translucentBehind, translucent, translucentDepth, shadow, shadowTranslucent, beam, beamGlow,
@@ -337,34 +317,27 @@ final class PackLayer {
             }
         }
         forgetPrograms();
-        for (RenderFramebuffer framebuffer : new RenderFramebuffer[] {opaqueFramebuffer, translucentFramebuffer,
-                shadowFramebuffer, beamFramebuffer, beamGlowFramebuffer}) {
-            if (framebuffer != null) {
-                framebuffer.destroy();
-            }
-        }
+        framebuffers.destroy();
     }
 
-    private void buildShadow(FarDraw draw, Foreign foreign) {
+    private void buildShadow(FarDraw draw) {
         if (!pipeline.hasShadowRenderTargets()) {
             return;
         }
 
-        PackProgram built = program(draw, foreign, PackProgram.Kind.SHADOW, null);
+        PackProgram built = program(draw, PackProgram.Kind.SHADOW, null);
         if (built == null) {
             return;
         }
 
-        if (shadowFramebuffer == null) {
-            shadowFramebuffer = pipeline.createDHFramebufferShadow(built.getSource());
-        }
+        framebuffers.of(PackProgram.Kind.SHADOW, built.getSource());
         shadow = built;
-        shadowTranslucent = program(draw, foreign, PackProgram.Kind.SHADOW_TRANSLUCENT, null);
+        shadowTranslucent = program(draw, PackProgram.Kind.SHADOW_TRANSLUCENT, null);
     }
 
-    private void buildBeams(FarDraw draw, Foreign foreign) {
-        PackProgram builtBeam = program(draw, foreign, PackProgram.Kind.BEAM, null);
-        PackProgram builtGlow = builtBeam == null ? null : program(draw, foreign, PackProgram.Kind.BEAM_GLOW, null);
+    private void buildBeams(FarDraw draw) {
+        PackProgram builtBeam = program(draw, PackProgram.Kind.BEAM, null);
+        PackProgram builtGlow = builtBeam == null ? null : program(draw, PackProgram.Kind.BEAM_GLOW, null);
         if (builtBeam == null || builtGlow == null) {
             if (builtBeam != null) {
                 builtBeam.release();
@@ -372,30 +345,26 @@ final class PackLayer {
             return;
         }
 
-        if (beamFramebuffer == null) {
-            beamFramebuffer = pipeline.createDHFramebuffer(builtBeam.getSource(), false);
-        }
-        if (beamGlowFramebuffer == null) {
-            beamGlowFramebuffer = pipeline.createDHFramebuffer(builtGlow.getSource(), true);
-        }
+        framebuffers.of(PackProgram.Kind.BEAM, builtBeam.getSource());
+        framebuffers.of(PackProgram.Kind.BEAM_GLOW, builtGlow.getSource());
         beam = builtBeam;
         beamGlow = builtGlow;
     }
 
-    private @Nullable PackProgram translucentProgram(FarDraw draw, Foreign foreign, FarDraw.TranslucentStep step,
+    private @Nullable PackProgram translucentProgram(FarDraw draw, FarDraw.TranslucentStep step,
             @Nullable PackProgram before) {
-        return before == null ? null : program(draw, foreign, PackProgram.Kind.TRANSLUCENT, step);
+        return before == null ? null : program(draw, PackProgram.Kind.TRANSLUCENT, step);
     }
 
-    private @Nullable PackProgram screenProbeProgram(FarDraw draw, Foreign foreign, PackPath.@Nullable Source source) {
+    private @Nullable PackProgram screenProbeProgram(FarDraw draw, PackPath.@Nullable Source source) {
         if (source == null || !source.vertexStage().isHook() || programSet == null || properties == null) {
             return null;
         }
 
-        return PackProgram.buildScreenProbe(draw, foreign, pipeline, programSet, properties, source);
+        return PackProgram.buildScreenProbe(draw, pipeline, programSet, properties, source, framebuffers);
     }
 
-    private @Nullable PackProgram program(FarDraw draw, Foreign foreign, PackProgram.Kind kind,
+    private @Nullable PackProgram program(FarDraw draw, PackProgram.Kind kind,
             FarDraw.@Nullable TranslucentStep step) {
         if (path == null || programSet == null || properties == null) {
             return null;
@@ -403,11 +372,12 @@ final class PackLayer {
 
         PackPath.Source source = path.getSource(kind);
         return source == null ? null
-                : PackProgram.build(draw, foreign, pipeline, programSet, properties, source, kind, step);
+                : PackProgram.build(draw, pipeline, programSet, properties, source, kind, step, framebuffers);
     }
 
     private void drawOpaque(FarRenderer renderer) {
         drawn = null;
+        RenderFramebuffer opaqueFramebuffer = framebuffers.get(PackProgram.Kind.OPAQUE);
         if (path == null || !tryBuild(renderer) || opaque == null || opaqueFramebuffer == null) {
             clearFarState();
             return;
@@ -423,14 +393,15 @@ final class PackLayer {
         FarTarget target = draw.getTarget();
         IrisFarState.write(foreign.getTextureId(target.getDepth()), foreign.getTextureId(target.opaqueDepth()),
                 draw.getProjection(), draw.getPreviousProjection(), draw.getFarBlocks(), path.isDistantHorizons());
-        IrisFarViews.write(PackProgram.gameView(foreign, target.getDepth()),
-                PackProgram.gameView(foreign, target.opaqueDepth()));
+        IrisFarViews.write(OpenGlPackForm.gameView(foreign, target.getDepth()),
+                OpenGlPackForm.gameView(foreign, target.opaqueDepth()));
         opaque.drawOpaque(draw, opaqueFramebuffer, target.getDepth());
         if (opaqueVertex == FarDraw.PackVertex.OURS) {
             renderer.buildOcclusion();
         } else if (opaqueVertex == FarDraw.PackVertex.HOOK) {
-            renderer.buildOccluderOcclusion(drawScreenProbe(draw, target));
+            renderer.buildOccluderOcclusion(drawScreenProbe(draw, target, opaqueFramebuffer));
         }
+        RenderFramebuffer beamFramebuffer = framebuffers.get(PackProgram.Kind.BEAM);
         if (beam != null && beamFramebuffer != null && draw.hasBeams()) {
             beam.drawBeams(draw, beamFramebuffer, target.getDepth());
         }
@@ -439,8 +410,8 @@ final class PackLayer {
         drawn = draw;
     }
 
-    private @Nullable Texture drawScreenProbe(FarDraw draw, FarTarget target) {
-        if (screenProbe == null || opaqueFramebuffer == null) {
+    private @Nullable Texture drawScreenProbe(FarDraw draw, FarTarget target, RenderFramebuffer opaqueFramebuffer) {
+        if (screenProbe == null) {
             return null;
         }
 
@@ -454,8 +425,8 @@ final class PackLayer {
         renderer.mergeOpaqueDepth(game.invert(gameInverse), IrisFarState.getProjectionInverse(), HAND_DEPTH);
         IrisFarState.writeMerged(foreign.getTextureId(target.mergedDepth()),
                 foreign.getTextureId(target.mergedOpaqueDepth()), MergedDepthPass.projection(game, mergedProjection));
-        IrisFarViews.writeMerged(PackProgram.gameView(foreign, target.mergedDepth()),
-                PackProgram.gameView(foreign, target.mergedOpaqueDepth()));
+        IrisFarViews.writeMerged(OpenGlPackForm.gameView(foreign, target.mergedDepth()),
+                OpenGlPackForm.gameView(foreign, target.mergedOpaqueDepth()));
         isMergePending = true;
     }
 
@@ -472,6 +443,7 @@ final class PackLayer {
     private void drawTranslucent() {
         FarDraw draw = drawn;
         drawn = null;
+        RenderFramebuffer translucentFramebuffer = framebuffers.get(PackProgram.Kind.TRANSLUCENT);
         if (draw == null || translucentFrontDepth == null || translucentSecondDepth == null
                 || translucentBehind == null || translucent == null || translucentDepth == null
                 || translucentFramebuffer == null) {
@@ -483,6 +455,7 @@ final class PackLayer {
         Texture depth = target.getDepth();
         Texture frontDepth = target.getFrontDepth();
         Texture secondDepth = target.getSecondDepth();
+        RenderFramebuffer beamGlowFramebuffer = framebuffers.get(PackProgram.Kind.BEAM_GLOW);
         if (beamGlow != null && beamGlowFramebuffer != null && draw.hasBeams()) {
             beamGlow.drawBeams(draw, beamGlowFramebuffer, depth);
         }

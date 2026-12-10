@@ -1,5 +1,7 @@
 package com.eminus.client.render.far;
 
+import java.util.List;
+
 import com.eminus.Eminus;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
@@ -51,6 +53,19 @@ final class FarQuads {
     private static final String FRONT_DEPTH = "EminusFrontDepth";
     private static final String OPAQUE_DEPTH = "EminusOpaqueDepth";
     private static final String NEXT_LONG_MODULO = "VARIANT_NEXT_LONG_MODULO";
+    private static final Binding FRAME_BINDING = Binding.uniform(FarFrame.BLOCK.getName());
+    private static final Binding QUADS_BINDING = Binding.texel(QUADS, GeometryArena.QUAD_FORMAT);
+    private static final Binding MESH_RECORDS_BINDING = Binding.texel(MESH_RECORDS, MeshRecords.TEXEL_FORMAT);
+    private static final Binding MODEL_RECORDS_BINDING = Binding.texel(MODEL_RECORDS, ModelRecords.TEXEL_FORMAT);
+    private static final Binding MODEL_VARIANTS_BINDING = Binding.texel(MODEL_VARIANTS, ModelVariants.TEXEL_FORMAT);
+    private static final Binding NEAR_SECTIONS_BINDING = Binding.texel(NEAR_SECTIONS, NearSectionTable.TEXEL_FORMAT);
+    private static final Binding ATLAS_BINDING = Binding.sampled(ATLAS);
+    private static final Binding TINT_MASK_BINDING = Binding.sampled(TINT_MASK);
+    private static final Binding OPAQUE_DEPTH_BINDING = Binding.sampled(OPAQUE_DEPTH);
+    private static final Binding FRONT_DEPTH_BINDING = Binding.sampled(FRONT_DEPTH);
+    static final List<Binding> PACK_BINDINGS = List.of(FRAME_BINDING, QUADS_BINDING, MESH_RECORDS_BINDING,
+            MODEL_RECORDS_BINDING, MODEL_VARIANTS_BINDING, NEAR_SECTIONS_BINDING, ATLAS_BINDING, TINT_MASK_BINDING,
+            OPAQUE_DEPTH_BINDING, FRONT_DEPTH_BINDING);
 
     static PipelineSpec.Builder pipeline(Location location, Capabilities capabilities, VariantDraw variantDraw) {
         return pipeline(location, SHADER, capabilities, variantDraw, true, true)
@@ -79,18 +94,18 @@ final class FarQuads {
     private static PipelineSpec.Builder pipeline(Location location, Location shader, Capabilities capabilities,
             VariantDraw variantDraw, boolean hasNearSections, boolean hasTintMask) {
         PipelineSpec.Builder builder = PipelineSpec.builder(location, shader, shader)
-                .withBinding(Binding.uniform(FarFrame.BLOCK.getName()))
-                .withBinding(Binding.texel(QUADS, GeometryArena.QUAD_FORMAT))
-                .withBinding(Binding.texel(MESH_RECORDS, MeshRecords.TEXEL_FORMAT))
-                .withBinding(Binding.texel(MODEL_RECORDS, ModelRecords.TEXEL_FORMAT))
-                .withBinding(Binding.texel(MODEL_VARIANTS, ModelVariants.TEXEL_FORMAT));
+                .withBinding(FRAME_BINDING)
+                .withBinding(QUADS_BINDING)
+                .withBinding(MESH_RECORDS_BINDING)
+                .withBinding(MODEL_RECORDS_BINDING)
+                .withBinding(MODEL_VARIANTS_BINDING);
         if (hasNearSections) {
-            builder.withBinding(Binding.texel(NEAR_SECTIONS, NearSectionTable.TEXEL_FORMAT));
+            builder.withBinding(NEAR_SECTIONS_BINDING);
         }
 
-        builder.withBinding(Binding.sampled(ATLAS));
+        builder.withBinding(ATLAS_BINDING);
         if (hasTintMask) {
-            builder.withBinding(Binding.sampled(TINT_MASK));
+            builder.withBinding(TINT_MASK_BINDING);
         }
 
         builder.withDefine("QUADS_PER_SEGMENT", ArenaAllocator.QUADS_PER_SEGMENT)
@@ -205,11 +220,11 @@ final class FarQuads {
     }
 
     static PipelineSpec.Builder inFrontOfOpaque(PipelineSpec.Builder builder) {
-        return builder.withDefine("IN_FRONT_OF_OPAQUE").withBinding(Binding.sampled(OPAQUE_DEPTH));
+        return builder.withDefine("IN_FRONT_OF_OPAQUE").withBinding(OPAQUE_DEPTH_BINDING);
     }
 
     static PipelineSpec.Builder behindFront(PipelineSpec.Builder builder) {
-        return builder.withDefine("BEHIND_FRONT").withBinding(Binding.sampled(FRONT_DEPTH));
+        return builder.withDefine("BEHIND_FRONT").withBinding(FRONT_DEPTH_BINDING);
     }
 
     static void bindOpaqueDepth(Pass pass, Texture opaqueDepth) {

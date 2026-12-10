@@ -10,12 +10,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.IrisFarViews;
 import com.eminus.compat.iris.IrisShaderPack;
+import com.eminus.compat.iris.PackHeap;
 import com.eminus.compat.iris.dh.DistantHorizonsPack;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
 
 import org.joml.Matrix4f;
 
@@ -27,6 +30,14 @@ public class DHCompatMixin {
     private static final String DEPTH_SAMPLER_ALIAS = "dhDepthTex0";
     private static final String OPAQUE_DEPTH_SAMPLER = "dhDepthTex1";
     private static final boolean IS_DEFAULT_SAMPLER = false;
+
+    @Inject(method = "<init>(Lnet/irisshaders/iris/pipeline/WorldRenderingPipeline;Z)V", at = @At("RETURN"))
+    private void eminus$registerPackHeapKeys(WorldRenderingPipeline pipeline, boolean isDhShadowRendered,
+            CallbackInfo callback) {
+        if (pipeline instanceof IrisRenderingPipeline iris) {
+            PackHeap.registerKeys(iris);
+        }
+    }
 
     @ModifyReturnValue(method = "getRenderDistance()I", at = @At("RETURN"))
     private static int eminus$reachFarLayer(int chunks) {
