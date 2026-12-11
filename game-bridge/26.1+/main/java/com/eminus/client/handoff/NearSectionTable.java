@@ -34,10 +34,12 @@ public final class NearSectionTable implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.R32_UINT;
 
     private static final String LABEL = "eminus-near-sections";
+    private static final String SHADOW_LABEL = "eminus-shadow-near-sections";
     private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
 
     private final Gpu gpu;
+    private final boolean isShadow;
     private final NearSections sections = new NearSections();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final NearSections.SectionQuery query = this::isOwned;
@@ -55,14 +57,20 @@ public final class NearSectionTable implements AutoCloseable {
     private int cameraSectionZ;
     private int viewDistanceChunks;
 
-    private NearSectionTable(Gpu gpu) {
+    private NearSectionTable(Gpu gpu, boolean isShadow) {
         this.gpu = gpu;
+        this.isShadow = isShadow;
         allocate(Integer.BYTES);
     }
 
     public static NearSectionTable create(Gpu gpu) {
         gpu.assertRenderThread();
-        return new NearSectionTable(gpu);
+        return new NearSectionTable(gpu, false);
+    }
+
+    public static NearSectionTable createShadow(Gpu gpu) {
+        gpu.assertRenderThread();
+        return new NearSectionTable(gpu, true);
     }
 
     public NearSections getSections() {
@@ -114,8 +122,9 @@ public final class NearSectionTable implements AutoCloseable {
                 sectionZ * NearSections.SECTION_BLOCKS);
         LevelRenderer renderer = Objects.requireNonNull(levelRenderer, "sections are queried inside fill");
         if (isSodiumPresent) {
-            return GameFrames.isSectionDrawn(renderer, pos, sectionFadeMillis)
-                    && SodiumDrawnSections.isDrawn(sectionX, sectionY, sectionZ);
+            return GameFrames.isSectionDrawn(renderer, pos, sectionFadeMillis) && (isShadow
+                    ? SodiumDrawnSections.isShadowDrawn(sectionX, sectionY, sectionZ)
+                    : SodiumDrawnSections.isDrawn(sectionX, sectionY, sectionZ));
         }
 
         // The graph never lists an all-air section, yet the game still answers for its blocks.
@@ -137,7 +146,7 @@ public final class NearSectionTable implements AutoCloseable {
     }
 
     private void allocate(int bytes) {
-        buffer = gpu.buffer(LABEL, USAGE, bytes);
+        buffer = gpu.buffer(isShadow ? SHADOW_LABEL : LABEL, USAGE, bytes);
         view = gpu.texelView(buffer, TEXEL_FORMAT);
         scratch = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
         texels = scratch.asIntBuffer();

@@ -322,7 +322,7 @@ public final class FarRenderer implements AutoCloseable {
         }
 
         return shadow.tryWrite(order.getMeshes(), order.getTranslucent(), renderList::borderFaces, arena, runtime.getFrame(),
-                game, models.getAtlas(), nearSections.getSections(), farViewProjection, shadowView,
+                game, models.getAtlas(), nearSections, farViewProjection, shadowView,
                 shadowProjection) ? shadow : null;
     }
 

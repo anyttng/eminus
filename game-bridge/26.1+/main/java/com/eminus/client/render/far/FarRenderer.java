@@ -80,6 +80,7 @@ public final class FarRenderer implements AutoCloseable {
     private final FarFrame frame;
     private final NearMaskPass mask;
     private final NearSectionTable nearSections;
+    private final NearSectionTable shadowNearSections;
     private final OpaquePass opaque;
     private final OcclusionReads occlusion;
     private final TranslucentPass translucent;
@@ -145,6 +146,7 @@ public final class FarRenderer implements AutoCloseable {
         draw = new FarDraw(gpu, depth, baking.variantDraw(), arena, models, frame, nearSections, target,
                 overlays.getBeams());
         shadow = FarShadow.create(gpu);
+        shadowNearSections = NearSectionTable.createShadow(gpu);
         occlusion = new OcclusionReads(gpu, depth);
         tree = TreeManager.start(new FarBuilds(() -> meshes),
                 new TreeExtent(runtime.getFrame(), Math.ceilDiv(levelHeightBlocks, FarDistance.BLOCKS_PER_TOP_LEVEL_CELL),
@@ -320,8 +322,10 @@ public final class FarRenderer implements AutoCloseable {
             return null;
         }
 
+        fillNearSections(shadowNearSections, client, Objects.requireNonNull(client.level,
+                "a shadow frame steps with a level"), game);
         return shadow.tryWrite(order.getMeshes(), order.getTranslucent(), renderList::borderFaces, arena, runtime.getFrame(),
-                game, models.getAtlas(), nearSections.getSections(), farViewProjection, shadowView,
+                game, models.getAtlas(), shadowNearSections, farViewProjection, shadowView,
                 shadowProjection) ? shadow : null;
     }
 
@@ -378,7 +382,7 @@ public final class FarRenderer implements AutoCloseable {
             return;
         }
 
-        fillNearSections(client, level, game);
+        fillNearSections(nearSections, client, level, game);
         writeFrame(game, settings);
         isTerrainDrawn = true;
     }
@@ -556,6 +560,7 @@ public final class FarRenderer implements AutoCloseable {
         opaque.close();
         mask.close();
         nearSections.close();
+        shadowNearSections.close();
         frame.close();
         target.close();
         models.close();
@@ -564,9 +569,9 @@ public final class FarRenderer implements AutoCloseable {
         Eminus.LOGGER.info("Far renderer stopped for {}", runtime.getIdentity().dimension());
     }
 
-    private void fillNearSections(Minecraft client, ClientLevel level, GameFrame game) {
+    private void fillNearSections(NearSectionTable table, Minecraft client, ClientLevel level, GameFrame game) {
         int renderDistanceChunks = game.renderDistanceChunks();
-        nearSections.fill(client.levelRenderer, game.sectionFadeMillis(), order.getMeshes(), runtime.getFrame(),
+        table.fill(client.levelRenderer, game.sectionFadeMillis(), order.getMeshes(), runtime.getFrame(),
                 NearSections.section(Mth.floor(game.eyeX())), NearSections.section(Mth.floor(game.eyeY())),
                 NearSections.section(Mth.floor(game.eyeZ())), renderDistanceChunks,
                 renderDistanceChunks + ClientSession.CLIENT_EXTRA_CHUNKS, level.getMinSectionY(), level.getSectionsCount());

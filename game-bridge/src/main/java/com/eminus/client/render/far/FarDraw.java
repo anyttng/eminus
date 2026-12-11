@@ -253,7 +253,7 @@ public final class FarDraw {
     }
 
     public void bindShadow(Pass pass, FarShadow shadow) {
-        FarQuads.bind(pass, arena, models, null, atlas, shadow.getFrameBuffer(), nearSections.getTexels());
+        FarQuads.bind(pass, arena, models, null, atlas, shadow.getFrameBuffer(), shadow.getNearTexels());
     }
 
     public void drawOpaque(Pass pass) {

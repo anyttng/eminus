@@ -1,14 +1,16 @@
 package com.eminus.client.render.far;
 
 import java.util.List;
+import java.util.Objects;
 
 import com.eminus.cell.CellFrame;
 import com.eminus.client.frame.GameFrame;
+import com.eminus.client.handoff.NearSectionTable;
 import com.eminus.client.model.ModelAtlas;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.buffer.Buffer;
+import com.eminus.gpu.buffer.TexelView;
 import com.eminus.gpu.pass.Pass;
-import com.eminus.handoff.NearSections;
 import com.eminus.mesh.MeshSummary;
 import com.eminus.render.arena.MeshSlots;
 import com.eminus.render.far.CameraOrigin;
@@ -21,6 +23,7 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 public final class FarShadow implements AutoCloseable {
     private static final int FIRST_COMMAND = 0;
@@ -37,6 +40,7 @@ public final class FarShadow implements AutoCloseable {
     private final boolean hasPieces;
 
     private IndirectCommands indirect;
+    private @Nullable TexelView nearTexels;
 
     private FarShadow(Gpu gpu, FarFrame frame, IndirectCommands indirect) {
         this.gpu = gpu;
@@ -50,7 +54,7 @@ public final class FarShadow implements AutoCloseable {
     }
 
     boolean tryWrite(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,
-            MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSections near,
+            MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSectionTable near,
             Matrix4fc cameraViewProjection, Matrix4fc shadowView, Matrix4fc shadowProjection) {
         project(cameraViewProjection, shadowView, shadowProjection);
         commands.writeShadow(meshes, translucent, borderFaces, slots, cells, frustum, casters, hasPieces,
@@ -60,7 +64,8 @@ public final class FarShadow implements AutoCloseable {
         }
 
         writeIndirect();
-        frame.write(viewProjection, view, cells.getMinBlockY(), atlas, near, game.shade(), game.hasSmoothLighting(),
+        nearTexels = near.getTexels();
+        frame.write(viewProjection, view, cells.getMinBlockY(), atlas, near.getSections(), game.shade(), game.hasSmoothLighting(),
                 game.hasRgss(), game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()),
                 FarFrame.NO_TARGET, FarFrame.NO_TARGET, AlphaCuts.OWN);
         return true;
@@ -93,6 +98,10 @@ public final class FarShadow implements AutoCloseable {
 
     Buffer getFrameBuffer() {
         return frame.getBuffer();
+    }
+
+    TexelView getNearTexels() {
+        return Objects.requireNonNull(nearTexels, "a shadow is bound only after it was written");
     }
 
     public int getOpaqueCount() {

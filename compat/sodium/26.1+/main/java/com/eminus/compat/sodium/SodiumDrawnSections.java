@@ -9,33 +9,28 @@ import net.minecraft.core.SectionPos;
 public final class SodiumDrawnSections {
     private static final LongOpenHashSet VISITED = new LongOpenHashSet();
     private static final LongOpenHashSet DRAWN = new LongOpenHashSet();
-
-    private static boolean isRecording;
+    private static final LongOpenHashSet SHADOW_DRAWN = new LongOpenHashSet();
 
     public static void beginTraversal() {
-        isRecording = !IrisShaderPack.isRenderingShadowPass();
-        if (isRecording) {
-            VISITED.clear();
-        }
+        VISITED.clear();
     }
 
     public static void visited(int sectionX, int sectionY, int sectionZ) {
-        if (isRecording) {
-            VISITED.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
-        }
+        VISITED.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
     }
 
     public static void publish() {
-        if (IrisShaderPack.isRenderingShadowPass()) {
-            return;
-        }
-
-        DRAWN.clear();
-        DRAWN.addAll(VISITED);
+        LongOpenHashSet drawn = IrisShaderPack.isRenderingShadowPass() ? SHADOW_DRAWN : DRAWN;
+        drawn.clear();
+        drawn.addAll(VISITED);
     }
 
     public static boolean isDrawn(int sectionX, int sectionY, int sectionZ) {
         return DRAWN.contains(SectionPos.asLong(sectionX, sectionY, sectionZ));
+    }
+
+    public static boolean isShadowDrawn(int sectionX, int sectionY, int sectionZ) {
+        return SHADOW_DRAWN.contains(SectionPos.asLong(sectionX, sectionY, sectionZ));
     }
 
     private SodiumDrawnSections() {
