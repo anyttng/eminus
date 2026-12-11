@@ -24,7 +24,7 @@ import org.sqlite.SQLiteDataSource;
 public final class SqliteCellStore implements CellStore {
     public static final String FILE_NAME = "cells.db";
 
-    private static final int VACUUM_FREE_PAGES = 4096;
+    private static final int VACUUM_FREE_PAGE_COUNT = 4096;
     private static final int PAGE_SIZE_BYTES = 1024;
 
     private static final String URL_PREFIX = "jdbc:sqlite:";
@@ -66,8 +66,8 @@ public final class SqliteCellStore implements CellStore {
 
     private final Path file;
     private final int heldLevel;
-    private final boolean keepsCellsBelow;
-    private final boolean upgraded;
+    private final boolean shouldKeepCellsBelow;
+    private final boolean isUpgraded;
     private final LongSupplier clock;
     private final long openedAt;
     private final Connection connection;
@@ -82,8 +82,8 @@ public final class SqliteCellStore implements CellStore {
     private PreparedStatement deleteBeam;
     private PreparedStatement selectBeams;
 
-    private boolean closed;
-    private boolean unclean;
+    private boolean isClosed;
+    private boolean isUnclean;
 
     public static SqliteCellStore open(Path folder, int lowestStoredLevel, long dropGraceMillis, LongSupplier clock) {
         Path file = folder.resolve(FILE_NAME);
@@ -101,7 +101,7 @@ public final class SqliteCellStore implements CellStore {
                 statement.execute(USE_WAL);
             }
 
-            boolean upgraded = StoreSchema.prepare(connection, file);
+            boolean isUpgraded = StoreSchema.tryPrepare(connection, file);
             try (Statement statement = connection.createStatement()) {
                 statement.execute(CREATE_META);
                 statement.execute(CREATE_BEAMS);
@@ -109,7 +109,7 @@ public final class SqliteCellStore implements CellStore {
 
             int heldLevel = settleHeldLevel(connection, lowestStoredLevel, dropGraceMillis, file);
             outdateColumnsLeftOpen(connection, file);
-            SqliteCellStore store = new SqliteCellStore(file, heldLevel, heldLevel < lowestStoredLevel, upgraded,
+            SqliteCellStore store = new SqliteCellStore(file, heldLevel, heldLevel < lowestStoredLevel, isUpgraded,
                     clock, connection);
             writeMeta(connection, OPEN_KEY, OPEN);
             try (Statement statement = connection.createStatement()) {
@@ -127,12 +127,12 @@ public final class SqliteCellStore implements CellStore {
         }
     }
 
-    private SqliteCellStore(Path file, int heldLevel, boolean keepsCellsBelow, boolean upgraded, LongSupplier clock,
+    private SqliteCellStore(Path file, int heldLevel, boolean shouldKeepCellsBelow, boolean isUpgraded, LongSupplier clock,
             Connection connection) throws SQLException {
         this.file = file;
         this.heldLevel = heldLevel;
-        this.keepsCellsBelow = keepsCellsBelow;
-        this.upgraded = upgraded;
+        this.shouldKeepCellsBelow = shouldKeepCellsBelow;
+        this.isUpgraded = isUpgraded;
         this.clock = clock;
         this.openedAt = clock.getAsLong();
         this.connection = connection;
@@ -166,12 +166,12 @@ public final class SqliteCellStore implements CellStore {
         selectBeams.close();
     }
 
-    public int heldLevel() {
+    public int getHeldLevel() {
         return heldLevel;
     }
 
-    public boolean upgraded() {
-        return upgraded;
+    public boolean isUpgraded() {
+        return isUpgraded;
     }
 
     @Override
@@ -300,18 +300,18 @@ public final class SqliteCellStore implements CellStore {
 
     @Override
     public synchronized void maintain() {
-        if (closed) {
+        if (isClosed) {
             return;
         }
 
         try {
-            if (!keepsCellsBelow) {
+            if (!shouldKeepCellsBelow) {
                 dropBelowLevel(connection, heldLevel, file);
                 deleteMeta(connection, RAISED_LEVEL_KEY);
                 deleteMeta(connection, PLAYED_MILLIS_KEY);
             }
 
-            if (sparse(connection)) {
+            if (isSparse(connection)) {
                 vacuumBetweenStatements();
             }
         } catch (SQLException failure) {
@@ -321,27 +321,27 @@ public final class SqliteCellStore implements CellStore {
 
     @Override
     public synchronized void leaveUnclean() {
-        unclean = true;
+        isUnclean = true;
     }
 
     @Override
     public synchronized void close() {
-        if (closed) {
+        if (isClosed) {
             return;
         }
 
-        closed = true;
+        isClosed = true;
         try {
-            if (keepsCellsBelow) {
+            if (shouldKeepCellsBelow) {
                 addMeta(connection, PLAYED_MILLIS_KEY, clock.getAsLong() - openedAt);
             }
 
-            if (!unclean) {
+            if (!isUnclean) {
                 deleteMeta(connection, OPEN_KEY);
             }
 
             closeStatements();
-            if (sparse(connection)) {
+            if (isSparse(connection)) {
                 vacuum(connection);
             }
 
@@ -492,10 +492,10 @@ public final class SqliteCellStore implements CellStore {
         }
     }
 
-    private static boolean sparse(Connection connection) throws SQLException {
+    private static boolean isSparse(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement();
                 ResultSet rows = statement.executeQuery(READ_FREE_PAGES)) {
-            return rows.next() && rows.getInt(1) > VACUUM_FREE_PAGES;
+            return rows.next() && rows.getInt(1) > VACUUM_FREE_PAGE_COUNT;
         }
     }
 

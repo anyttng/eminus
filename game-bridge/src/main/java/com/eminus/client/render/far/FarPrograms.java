@@ -17,10 +17,10 @@ final class FarPrograms {
 
     static @Nullable String refusal(NearMaskPass mask, OpaquePass opaque, TranslucentPass translucent,
             CompositePass composite, FarOverlays overlays) {
-        List<Pipeline> pipelines = new ArrayList<>(List.of(mask.pipeline()));
+        List<Pipeline> pipelines = new ArrayList<>(mask.pipelines());
         pipelines.addAll(opaque.pipelines());
         pipelines.addAll(translucent.pipelines());
-        pipelines.add(composite.pipeline());
+        pipelines.add(composite.getPipeline());
         pipelines.addAll(overlays.pipelines());
         Location refused = refused(pipelines);
         return refused == null ? null : PROGRAM_REFUSED.formatted(refused);
@@ -28,7 +28,7 @@ final class FarPrograms {
 
     static @Nullable Location refused(List<Pipeline> pipelines) {
         for (Pipeline pipeline : pipelines) {
-            if (!pipeline.compiles()) {
+            if (!pipeline.isCompiled()) {
                 return pipeline.location();
             }
         }

@@ -3,19 +3,21 @@ package com.eminus.render.tree;
 import java.util.List;
 
 public record TreeState(
-        long walks,
-        int nodes,
-        int freeNodes,
-        int drawnMeshes,
+        long walkCount,
+        int nodeCount,
+        int freeNodeCount,
+        int drawnMeshCount,
         int buildBacklog,
-        int buildingNodes,
+        int buildingNodeCount,
+        int revisingNodeCount,
         int lastRequested,
-        boolean starved,
-        boolean walkPending,
-        boolean batchWaiting,
-        long pressureEvictions,
-        boolean settled,
+        boolean isStarved,
+        boolean isWalkPending,
+        boolean isBatchWaiting,
+        long pressureEvictionCount,
+        boolean isSettled,
         int waitingInView,
+        int arrivingInView,
         FrontState front,
         List<LevelState> levels) {
 }

@@ -15,10 +15,10 @@ public final class FaceOcclusion {
 
     private final CellVoxels voxels;
     private final MeshModels models;
-    private final boolean finest;
-    private final boolean drawn;
-    private final boolean ownSide;
-    private final boolean water;
+    private final boolean isFinest;
+    private final boolean isDrawn;
+    private final boolean isOwnSide;
+    private final boolean hasWater;
 
     private int baseX;
     private int baseY;
@@ -33,25 +33,25 @@ public final class FaceOcclusion {
     private int vY;
     private int vZ;
 
-    public FaceOcclusion(CellVoxels voxels, MeshModels models, int level, CornerRule corners, boolean water) {
+    public FaceOcclusion(CellVoxels voxels, MeshModels models, int level, CornerRule corners, boolean hasWater) {
         this.voxels = voxels;
         this.models = models;
-        finest = level == DetailLevel.MIN;
-        drawn = corners != CornerRule.NONE;
-        ownSide = corners == CornerRule.OWN_SIDE;
-        this.water = water;
+        isFinest = level == DetailLevel.MIN;
+        isDrawn = corners != CornerRule.NONE;
+        isOwnSide = corners == CornerRule.OWN_SIDE;
+        this.hasWater = hasWater;
     }
 
-    public int face(Direction face, int x, int y, int z, int stateId, int metadata, float inset) {
-        if (!drawn || !ModelMetadata.has(metadata, ModelMetadata.SMOOTH)) {
+    public int face(Direction face, int x, int y, int z, int stateId, int metadata, float insetVoxels) {
+        if (!isDrawn || !ModelMetadata.has(metadata, ModelMetadata.SMOOTH)) {
             return OcclusionWord.NONE;
         }
 
-        return word(face, x, y, z, FaceCubic.of(models, stateId, metadata, inset));
+        return word(face, x, y, z, FaceCubic.isCubic(models, stateId, metadata, insetVoxels));
     }
 
     public int fluid(Direction face, int x, int y, int z, int stateId) {
-        if (!drawn || !water || !models.water(stateId)) {
+        if (!isDrawn || !hasWater || !models.isWater(stateId)) {
             return OcclusionWord.NONE;
         }
 
@@ -60,25 +60,25 @@ public final class FaceOcclusion {
     }
 
     public int blade(int x, int y, int z, int metadata) {
-        return drawn && ModelMetadata.has(metadata, ModelMetadata.SMOOTH)
+        return isDrawn && ModelMetadata.has(metadata, ModelMetadata.SMOOTH)
                 ? word(BLADE_FACING, x, y, z, false)
                 : OcclusionWord.NONE;
     }
 
-    private int word(Direction face, int x, int y, int z, boolean cubic) {
-        aim(face, x, y, z, cubic);
+    private int word(Direction face, int x, int y, int z, boolean isCubic) {
+        aim(face, x, y, z, isCubic);
         return bits(face);
     }
 
-    private void aim(Direction face, int x, int y, int z, boolean cubic) {
-        int lift = cubic ? 1 : 0;
+    private void aim(Direction face, int x, int y, int z, boolean isCubic) {
+        int lift = isCubic ? 1 : 0;
         baseX = x + face.getStepX() * lift;
         baseY = y + face.getStepY() * lift;
         baseZ = z + face.getStepZ() * lift;
-        int reach = finest || !cubic ? 1 : 0;
-        reachX = face.getStepX() * reach;
-        reachY = face.getStepY() * reach;
-        reachZ = face.getStepZ() * reach;
+        int reachVoxels = isFinest || !isCubic ? 1 : 0;
+        reachX = face.getStepX() * reachVoxels;
+        reachY = face.getStepY() * reachVoxels;
+        reachZ = face.getStepZ() * reachVoxels;
 
         Direction.Axis normal = face.getAxis();
         Direction.Axis width = PlaneAxes.width(normal);
@@ -93,63 +93,63 @@ public final class FaceOcclusion {
 
     private int bits(Direction face) {
         Direction.Axis width = PlaneAxes.width(face.getAxis());
-        boolean lowU = dark(LOW, 0);
-        boolean highU = dark(HIGH, 0);
-        boolean lowV = dark(0, LOW);
-        boolean highV = dark(0, HIGH);
+        boolean isLowUDark = isDark(LOW, 0);
+        boolean isHighUDark = isDark(HIGH, 0);
+        boolean isLowVDark = isDark(0, LOW);
+        boolean isHighVDark = isDark(0, HIGH);
         Direction first = FIRST_CORNER[face.get3DDataValue()];
-        boolean firstOnWidth = first.getAxis() == width;
-        boolean firstDark = firstOnWidth
-                ? first.getAxisDirection() == Direction.AxisDirection.POSITIVE ? highU : lowU
-                : first.getAxisDirection() == Direction.AxisDirection.POSITIVE ? highV : lowV;
+        boolean isFirstOnWidth = first.getAxis() == width;
+        boolean isFirstDark = isFirstOnWidth
+                ? first.getAxisDirection() == Direction.AxisDirection.POSITIVE ? isHighUDark : isLowUDark
+                : first.getAxisDirection() == Direction.AxisDirection.POSITIVE ? isHighVDark : isLowVDark;
 
-        return (dark(0, 0) ? OcclusionWord.FRONT : 0)
-                | (lowU ? OcclusionWord.LOW_U : 0)
-                | (highU ? OcclusionWord.HIGH_U : 0)
-                | (lowV ? OcclusionWord.LOW_V : 0)
-                | (highV ? OcclusionWord.HIGH_V : 0)
-                | (corner(LOW, LOW, firstDark, firstOnWidth) ? OcclusionWord.LOW_U_LOW_V : 0)
-                | (corner(HIGH, LOW, firstDark, firstOnWidth) ? OcclusionWord.HIGH_U_LOW_V : 0)
-                | (corner(LOW, HIGH, firstDark, firstOnWidth) ? OcclusionWord.LOW_U_HIGH_V : 0)
-                | (corner(HIGH, HIGH, firstDark, firstOnWidth) ? OcclusionWord.HIGH_U_HIGH_V : 0);
+        return (isDark(0, 0) ? OcclusionWord.FRONT : 0)
+                | (isLowUDark ? OcclusionWord.LOW_U : 0)
+                | (isHighUDark ? OcclusionWord.HIGH_U : 0)
+                | (isLowVDark ? OcclusionWord.LOW_V : 0)
+                | (isHighVDark ? OcclusionWord.HIGH_V : 0)
+                | (isCornerDark(LOW, LOW, isFirstDark, isFirstOnWidth) ? OcclusionWord.LOW_U_LOW_V : 0)
+                | (isCornerDark(HIGH, LOW, isFirstDark, isFirstOnWidth) ? OcclusionWord.HIGH_U_LOW_V : 0)
+                | (isCornerDark(LOW, HIGH, isFirstDark, isFirstOnWidth) ? OcclusionWord.LOW_U_HIGH_V : 0)
+                | (isCornerDark(HIGH, HIGH, isFirstDark, isFirstOnWidth) ? OcclusionWord.HIGH_U_HIGH_V : 0);
     }
 
-    private boolean corner(int alongU, int alongV, boolean firstDark, boolean firstOnWidth) {
-        if (ownSide) {
-            if (!permeableBeside(alongU, 0) && !permeableBeside(0, alongV)) {
-                return firstOnWidth ? dark(alongU, 0) : dark(0, alongV);
+    private boolean isCornerDark(int alongU, int alongV, boolean isFirstDark, boolean isFirstOnWidth) {
+        if (isOwnSide) {
+            if (!isPermeableBeside(alongU, 0) && !isPermeableBeside(0, alongV)) {
+                return isFirstOnWidth ? isDark(alongU, 0) : isDark(0, alongV);
             }
-            return dark(alongU, alongV);
+            return isDark(alongU, alongV);
         }
 
-        if (!permeable(alongU, 0) && !permeable(0, alongV)) {
-            return firstDark;
+        if (!isPermeable(alongU, 0) && !isPermeable(0, alongV)) {
+            return isFirstDark;
         }
 
-        return dark(alongU, alongV);
+        return isDark(alongU, alongV);
     }
 
-    private boolean dark(int alongU, int alongV) {
-        long entry = voxels.entry(baseX + uX * alongU + vX * alongV, baseY + uY * alongU + vY * alongV,
+    private boolean isDark(int alongU, int alongV) {
+        long entry = voxels.getEntry(baseX + uX * alongU + vX * alongV, baseY + uY * alongU + vY * alongV,
                 baseZ + uZ * alongU + vZ * alongV);
-        return whole(entry) && StateShade.has(models.shade(VoxelEntry.state(entry)), StateShade.DARK);
+        return isWhole(entry) && StateShade.has(models.getShade(VoxelEntry.state(entry)), StateShade.DARK);
     }
 
-    private boolean permeable(int alongU, int alongV) {
-        return lets(voxels.entry(baseX + reachX + uX * alongU + vX * alongV,
+    private boolean isPermeable(int alongU, int alongV) {
+        return isPassable(voxels.getEntry(baseX + reachX + uX * alongU + vX * alongV,
                 baseY + reachY + uY * alongU + vY * alongV, baseZ + reachZ + uZ * alongU + vZ * alongV));
     }
 
-    private boolean permeableBeside(int alongU, int alongV) {
-        return lets(voxels.entry(baseX + uX * alongU + vX * alongV, baseY + uY * alongU + vY * alongV,
+    private boolean isPermeableBeside(int alongU, int alongV) {
+        return isPassable(voxels.getEntry(baseX + uX * alongU + vX * alongV, baseY + uY * alongU + vY * alongV,
                 baseZ + uZ * alongU + vZ * alongV));
     }
 
-    private boolean lets(long entry) {
-        return !whole(entry) || StateShade.has(models.shade(VoxelEntry.state(entry)), StateShade.PERMEABLE);
+    private boolean isPassable(long entry) {
+        return !isWhole(entry) || StateShade.has(models.getShade(VoxelEntry.state(entry)), StateShade.PERMEABLE);
     }
 
-    private static boolean whole(long entry) {
+    private static boolean isWhole(long entry) {
         return !VoxelEntry.isAir(entry) && VoxelEntry.gaps(entry) == VoxelEntry.NO_GAPS;
     }
 

@@ -16,9 +16,9 @@ final class ContractSources {
     private ContractSources() {
     }
 
-    static List<String> candidates(String file, @Nullable String folder) {
-        return folder == null || folder.isEmpty() ? List.of(PackContract.ROOT + file)
-                : List.of(PackContract.ROOT + folder + PackContract.ROOT + file, PackContract.ROOT + file);
+    static List<String> candidates(String hasFile, @Nullable String folder) {
+        return folder == null || folder.isEmpty() ? List.of(PackContract.ROOT + hasFile)
+                : List.of(PackContract.ROOT + folder + PackContract.ROOT + hasFile, PackContract.ROOT + hasFile);
     }
 
     static String splice(String packSource, String header) {
@@ -39,11 +39,11 @@ final class ContractSources {
         NONE
     }
 
-    static ShadowSource shadowSource(boolean file, boolean packProgram) {
-        if (file) {
+    static ShadowSource shadowSource(boolean hasFile, boolean hasPackProgram) {
+        if (hasFile) {
             return ShadowSource.FILE;
         }
-        return packProgram ? ShadowSource.PACK_PROGRAM : ShadowSource.NONE;
+        return hasPackProgram ? ShadowSource.PACK_PROGRAM : ShadowSource.NONE;
     }
 
     static String spliceShadowFragment(String packSource, String header) {

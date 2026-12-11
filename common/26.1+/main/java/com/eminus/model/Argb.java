@@ -9,9 +9,9 @@ public final class Argb {
     private static final int GREEN_SHIFT = 8;
     private static final int CHANNEL_MASK = 0xFF;
     private static final int CHANNEL_MAX = 255;
-    private static final int CORNERS = 4;
-    private static final int LINEAR_DEPTH = 1024;
-    private static final float LINEAR_MAX = LINEAR_DEPTH - 1;
+    private static final int CORNER_COUNT = 4;
+    private static final int LINEAR_LEVEL_COUNT = 1024;
+    private static final float LINEAR_MAX = LINEAR_LEVEL_COUNT - 1;
     private static final float SRGB_KNEE = 0.04045F;
     private static final float LINEAR_KNEE = 0.0031308F;
     private static final float LINEAR_SLOPE = 12.92F;
@@ -44,7 +44,7 @@ public final class Argb {
 
     public static int meanLinear(int first, int second, int third, int fourth) {
         int alpha = (channel(first, ALPHA_SHIFT) + channel(second, ALPHA_SHIFT) + channel(third, ALPHA_SHIFT)
-                + channel(fourth, ALPHA_SHIFT)) / CORNERS;
+                + channel(fourth, ALPHA_SHIFT)) / CORNER_COUNT;
         return alpha << ALPHA_SHIFT
                 | linearMean(first, second, third, fourth, RED_SHIFT) << RED_SHIFT
                 | linearMean(first, second, third, fourth, GREEN_SHIFT) << GREEN_SHIFT
@@ -72,7 +72,7 @@ public final class Argb {
         total += drawnLinear(second, shift);
         total += drawnLinear(third, shift);
         total += drawnLinear(fourth, shift);
-        return LINEAR_TO_SRGB[Mth.floor(total / CORNERS * LINEAR_MAX)] & CHANNEL_MASK;
+        return LINEAR_TO_SRGB[Mth.floor(total / CORNER_COUNT * LINEAR_MAX)] & CHANNEL_MASK;
     }
 
     private static float drawnLinear(int argb, int shift) {
@@ -81,7 +81,7 @@ public final class Argb {
 
     private static int linearMean(int first, int second, int third, int fourth, int shift) {
         int linear = (SRGB_TO_LINEAR[channel(first, shift)] + SRGB_TO_LINEAR[channel(second, shift)]
-                + SRGB_TO_LINEAR[channel(third, shift)] + SRGB_TO_LINEAR[channel(fourth, shift)]) / CORNERS;
+                + SRGB_TO_LINEAR[channel(third, shift)] + SRGB_TO_LINEAR[channel(fourth, shift)]) / CORNER_COUNT;
         return LINEAR_TO_SRGB[linear] & CHANNEL_MASK;
     }
 
@@ -106,7 +106,7 @@ public final class Argb {
     }
 
     private static byte[] linearToSrgb() {
-        byte[] table = new byte[LINEAR_DEPTH];
+        byte[] table = new byte[LINEAR_LEVEL_COUNT];
         for (int index = 0; index < table.length; index++) {
             float x = index / LINEAR_MAX;
             float srgb = x >= LINEAR_KNEE ? (float) (GAMMA_SCALE * Math.pow(x, INVERSE_GAMMA) - GAMMA_OFFSET)

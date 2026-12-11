@@ -9,7 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
 public final class BladePass {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int ONE_VOXEL = 1;
     private static final Direction[] FACES = Direction.values();
 
@@ -22,6 +22,7 @@ public final class BladePass {
     private final int originZ;
     private final FaceOcclusion occlusion;
     private final QuadLight light;
+    private final int level;
 
     public BladePass(MeshScratch scratch, MeshModels models, long key, CornerRule corners, MeshBlades blades,
             QuadLight light, Runnable whenBaked) {
@@ -30,34 +31,35 @@ public final class BladePass {
         this.blades = blades;
         this.light = light;
         this.whenBaked = whenBaked;
-        originX = CellKey.x(key) * SIDE;
-        originY = CellKey.y(key) * SIDE;
-        originZ = CellKey.z(key) * SIDE;
-        occlusion = new FaceOcclusion(scratch.voxels(), models, CellKey.level(key), corners, false);
+        originX = CellKey.x(key) * SIDE_VOXELS;
+        originY = CellKey.y(key) * SIDE_VOXELS;
+        originZ = CellKey.z(key) * SIDE_VOXELS;
+        level = CellKey.level(key);
+        occlusion = new FaceOcclusion(scratch.getVoxels(), models, CellKey.level(key), corners, false);
     }
 
-    public boolean run() {
-        CellVoxels voxels = scratch.voxels();
+    public boolean tryRun() {
+        CellVoxels voxels = scratch.getVoxels();
 
-        for (int y = 0; y < SIDE; y++) {
-            for (int z = 0; z < SIDE; z++) {
-                for (int x = 0; x < SIDE; x++) {
-                    long entry = voxels.entry(x, y, z);
+        for (int y = 0; y < SIDE_VOXELS; y++) {
+            for (int z = 0; z < SIDE_VOXELS; z++) {
+                for (int x = 0; x < SIDE_VOXELS; x++) {
+                    long entry = voxels.getEntry(x, y, z);
                     if (VoxelEntry.isAir(entry)) {
                         continue;
                     }
 
-                    int modelId = scratch.voxelModels().at(models, VoxelEntry.state(entry), x, y, z, whenBaked);
+                    int modelId = scratch.getVoxelModels().at(models, VoxelEntry.state(entry), x, y, z, whenBaked);
                     if (modelId == MeshModels.MISSING) {
                         return false;
                     }
 
-                    int metadata = models.metadata(modelId);
+                    int metadata = models.getMetadata(modelId);
                     if (ModelMetadata.has(metadata, ModelMetadata.BLADED)) {
                         blades(entry, metadata, modelId, x, y, z);
                     }
 
-                    for (int pieceId : models.pieceIds(modelId)) {
+                    for (int pieceId : models.getPieceIds(modelId)) {
                         piece(entry, pieceId, x, y, z);
                     }
                 }
@@ -68,7 +70,7 @@ public final class BladePass {
     }
 
     private void piece(long entry, int modelId, int x, int y, int z) {
-        int metadata = models.metadata(modelId);
+        int metadata = models.getMetadata(modelId);
         if (ModelMetadata.has(metadata, ModelMetadata.BLADED)) {
             blades(entry, metadata, modelId, x, y, z);
         } else {
@@ -77,8 +79,8 @@ public final class BladePass {
     }
 
     private void blades(long entry, int metadata, int modelId, int x, int y, int z) {
-        if (!Quad.fitsModelId(modelId)) {
-            scratch.buffer().dropUnaddressable();
+        if (!Quad.canFitModelId(modelId)) {
+            scratch.getBuffer().dropUnaddressable();
             return;
         }
 
@@ -86,11 +88,11 @@ public final class BladePass {
         int group = QuadGroups.ofBlade(metadata);
         int word = occlusion.blade(x, y, z, metadata);
 
-        boolean one = blades == MeshBlades.ONE;
-        int first = one ? diagonal(originX + x, originY + y, originZ + z) : 0;
-        int end = one ? first + 1 : Quad.BLADE_COUNT;
+        boolean isSingleBlade = blades == MeshBlades.ONE;
+        int first = isSingleBlade ? diagonal(originX + x, originY + y, originZ + z) : 0;
+        int end = isSingleBlade ? first + 1 : Quad.BLADE_COUNT;
         for (int blade = first; blade < end; blade++) {
-            scratch.buffer().add(group, Quad.of(data, Quad.bladeFace(blade), x, y, z, ONE_VOXEL, ONE_VOXEL), word);
+            scratch.getBuffer().add(group, Quad.of(data, Quad.bladeFace(blade), x, y, z, ONE_VOXEL, ONE_VOXEL), word);
         }
     }
 
@@ -100,14 +102,14 @@ public final class BladePass {
     }
 
     private void faces(long entry, int metadata, int modelId, int x, int y, int z) {
-        if (!Quad.fitsModelId(modelId)) {
-            scratch.buffer().dropUnaddressable();
+        if (!Quad.canFitModelId(modelId)) {
+            scratch.getBuffer().dropUnaddressable();
             return;
         }
 
         long data = data(entry, metadata, modelId, x, y, z);
         int present = ModelMetadata.present(metadata);
-        int solid = models.solidFaces(modelId);
+        int solid = models.getSolidFaces(modelId);
 
         for (Direction face : FACES) {
             int index = face.get3DDataValue();
@@ -115,9 +117,16 @@ public final class BladePass {
                 continue;
             }
 
-            int word = occlusion.face(face, x, y, z, VoxelEntry.state(entry), metadata, models.inset(modelId, index));
-            scratch.buffer().add(QuadGroups.of(face, metadata), Quad.of(data, index, x, y, z, ONE_VOXEL, ONE_VOXEL),
-                    word, (solid & 1 << index) != 0);
+            int word = occlusion.face(face, x, y, z, VoxelEntry.state(entry), metadata, models.getInsetVoxels(modelId, index));
+            int group = QuadGroups.of(face, metadata);
+            long quad = Quad.of(data, index, x, y, z, ONE_VOXEL, ONE_VOXEL);
+            scratch.getBuffer().addOrdered(group, quad, word, (solid & 1 << index) != 0, level, models);
+
+            int overlayId = models.getFaceOverlayId(modelId, index);
+            if (overlayId != MeshModels.NO_OVERLAY) {
+                scratch.getBuffer().addOrdered(group, Quad.withModelId(quad, overlayId), word,
+                        (models.getSolidFaces(overlayId) & 1 << index) != 0, level, models);
+            }
         }
     }
 

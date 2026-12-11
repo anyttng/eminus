@@ -29,22 +29,22 @@ public final class NodeTable {
     }
 
     public static int capacity(int lowestLevel, float focalPixels, int subdivisionPixels, int farRenderCells,
-            int levelHeight) {
-        long cells = 0;
+            int levelHeightBlocks) {
+        long cellCount = 0;
         for (int level = Math.max(lowestLevel, DetailLevel.MIN); level <= DetailLevel.MAX; level++) {
-            cells += (long) ArenaDemand.columns(level, focalPixels, subdivisionPixels, farRenderCells)
-                    * Math.ceilDiv(levelHeight, DetailLevel.blocksPerCell(level));
+            cellCount += (long) ArenaDemand.columnCount(level, focalPixels, subdivisionPixels, farRenderCells)
+                    * Math.ceilDiv(levelHeightBlocks, DetailLevel.blocksPerCell(level));
         }
 
-        long wanted = Math.ceilDiv(cells * WHOLE_PERCENT, ArenaPressure.HIGH_WATER_PERCENT);
+        long wanted = Math.ceilDiv(cellCount * WHOLE_PERCENT, ArenaPressure.HIGH_WATER_PERCENT);
         return Math.clamp(wanted, CAPACITY, Integer.MAX_VALUE);
     }
 
-    public int size() {
+    public int getSize() {
         return nodes.size();
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
@@ -57,19 +57,19 @@ public final class NodeTable {
         return Math.max(0, capacity - nodes.size());
     }
 
-    boolean pressure() {
-        return pressure.holding();
+    boolean isUnderPressure() {
+        return pressure.isHolding();
     }
 
     @Nullable TreeNode get(long key) {
         return nodes.get(key);
     }
 
-    Collection<TreeNode> all() {
+    Collection<TreeNode> getAll() {
         return nodes.values();
     }
 
-    Collection<TreeNode> roots() {
+    Collection<TreeNode> getRoots() {
         return roots.values();
     }
 
@@ -90,7 +90,7 @@ public final class NodeTable {
             return null;
         }
 
-        long key = CellKey.child(parent.key(), octant);
+        long key = CellKey.child(parent.getKey(), octant);
         TreeNode child = new TreeNode(key, parent, octant);
         nodes.put(key, child);
         parent.attach(child);
@@ -99,11 +99,11 @@ public final class NodeTable {
     }
 
     void remove(TreeNode node, Consumer<TreeNode> removed) {
-        TreeNode parent = node.parent();
+        TreeNode parent = node.getParent();
         if (parent == null) {
-            roots.remove(node.key());
+            roots.remove(node.getKey());
         } else {
-            parent.detach(node.octant());
+            parent.detach(node.getOctant());
         }
 
         removeSubtree(node, removed);
@@ -111,18 +111,18 @@ public final class NodeTable {
     }
 
     private void updatePressure() {
-        pressure.update(nodes.size(), capacity, false);
+        pressure.tryUpdate(nodes.size(), capacity, false);
     }
 
     private void removeSubtree(TreeNode node, Consumer<TreeNode> removed) {
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
-            TreeNode child = node.child(octant);
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
+            TreeNode child = node.getChild(octant);
             if (child != null) {
                 removeSubtree(child, removed);
             }
         }
 
-        nodes.remove(node.key());
+        nodes.remove(node.getKey());
         removed.accept(node);
     }
 }

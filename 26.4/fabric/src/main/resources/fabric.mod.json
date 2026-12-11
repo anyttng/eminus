@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "eminus",
+  "version": "${version}",
+  "name": "Eminus",
+  "description": "Terrain far beyond the render distance: a coarse, persistent copy of every chunk you have seen, drawn as a far layer behind the game's own terrain. Runs on both of the game's graphics APIs, OpenGL and Vulkan.",
+  "authors": [
+    "Anyttng"
+  ],
+  "license": "PolyForm-Shield-1.0.0",
+  "icon": "logo.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.eminus.client.EminusFabricClient"
+    ],
+    "modmenu": [
+      "com.eminus.client.EminusModMenu"
+    ],
+    "sodium:config_api_user": [
+      "com.eminus.compat.sodium.settings.SodiumSettingsPage"
+    ]
+  },
+  "mixins": [
+    "eminus.mixins.json",
+    "eminus.compat.sodium.mixins.json",
+    "eminus.compat.sodium.settings.mixins.json",
+    "eminus.compat.iris.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "minecraft": "26.4"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

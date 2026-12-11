@@ -7,36 +7,36 @@ import com.eminus.Eminus;
 import com.eminus.cell.CellKey;
 
 final class FailedBuilds {
-    static final int ATTEMPTS = 3;
+    static final int ATTEMPT_COUNT = 3;
 
     private static final long RETRY_NANOS = 1_000_000_000L;
 
     private final List<TreeNode> nodes = new ArrayList<>();
-    private long retryAt;
+    private long retryAtNanos;
 
     boolean isEmpty() {
         return nodes.isEmpty();
     }
 
-    boolean add(TreeNode node, int failures, long now) {
-        if (failures >= ATTEMPTS) {
-            long key = node.key();
+    boolean tryAdd(TreeNode node, int failureCount, long nowNanos) {
+        if (failureCount >= ATTEMPT_COUNT) {
+            long key = node.getKey();
             Eminus.LOGGER.warn("Meshing cell {} at level {} ({}, {}, {}) failed {} times, so the tree asks for it "
                     + "again only once it changes", key, CellKey.level(key), CellKey.x(key), CellKey.y(key),
-                    CellKey.z(key), failures);
+                    CellKey.z(key), failureCount);
             return false;
         }
 
         if (nodes.isEmpty()) {
-            retryAt = now + RETRY_NANOS;
+            retryAtNanos = nowNanos + RETRY_NANOS;
         }
 
         nodes.add(node);
         return true;
     }
 
-    boolean due(long now) {
-        return !nodes.isEmpty() && now - retryAt >= 0;
+    boolean isDue(long nowNanos) {
+        return !nodes.isEmpty() && nowNanos - retryAtNanos >= 0;
     }
 
     List<TreeNode> take() {

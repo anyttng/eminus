@@ -27,7 +27,7 @@ class SettingsDraftTest {
         draft.edit(settings -> settings.withFog(false).withLodChoice(LodChoice.LOW));
 
         assertTrue(writes.isEmpty());
-        assertTrue(draft.changed());
+        assertTrue(draft.isChanged());
         assertEquals(Settings.defaults(), saved);
     }
 
@@ -40,7 +40,7 @@ class SettingsDraftTest {
         draft.write();
 
         assertEquals(List.of(Settings.defaults().withFog(false).withLodChoice(LodChoice.LOW)), writes);
-        assertFalse(draft.changed());
+        assertFalse(draft.isChanged());
     }
 
     @Test
@@ -51,7 +51,7 @@ class SettingsDraftTest {
         draft.edit(settings -> settings.withFog(true));
         draft.write();
 
-        assertFalse(draft.changed());
+        assertFalse(draft.isChanged());
         assertTrue(writes.isEmpty());
     }
 }

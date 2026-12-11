@@ -1,6 +1,7 @@
 package com.eminus.mesh;
 
 import com.eminus.model.ModelBakery;
+import com.eminus.model.ModelMetadata;
 
 import net.minecraft.core.Direction;
 
@@ -17,45 +18,51 @@ public interface MeshModels {
 
     int fluidModelId(int stateId, Runnable whenBaked);
 
-    int submergedModelId(int modelId);
+    int getSubmergedModelId(int modelId);
 
-    int opaqueModelId(int modelId);
+    int getCoarseModelId(int modelId);
 
-    int[] pieceIds(int modelId);
+    int[] getPieceIds(int modelId);
 
-    int overlayModelId(int modelId);
+    int getOverlayModelId(int modelId);
 
-    int oneSidedModelId(int modelId);
+    default int getFaceOverlayId(int modelId, int face) {
+        int overlayId = getOverlayModelId(modelId);
+        return overlayId != NO_OVERLAY && Quad.canFitModelId(overlayId)
+                && (ModelMetadata.present(getMetadata(overlayId)) & 1 << face) != 0 ? overlayId : NO_OVERLAY;
+    }
+
+    int getOneSidedModelId(int modelId);
 
     int inwardModelId(int seabedModelId, int fluidModelId);
 
-    int metadata(int modelId);
+    int getMetadata(int modelId);
 
-    float inset(int modelId, int face);
+    float getInsetVoxels(int modelId, int face);
 
-    int solidFaces(int modelId);
+    int getSolidFaces(int modelId);
 
-    boolean skipsFace(int stateId, int facingStateId, Direction face);
+    boolean shouldSkipFace(int stateId, int facingStateId, Direction face);
 
-    boolean overlaysFluid(int stateId, int facingStateId);
+    boolean isOverlayingFluid(int stateId, int facingStateId);
 
-    int tintRow(int modelId);
+    int getTintRow(int modelId);
 
-    boolean fillsHeight(int modelId);
+    boolean isFillingHeight(int modelId);
 
     int offset(int stateId, int blockX, int blockY, int blockZ);
 
-    boolean holdsFluid(int stateId);
+    boolean hasFluid(int stateId);
 
-    boolean sameFluid(int stateId, int otherStateId);
+    boolean isSameFluid(int stateId, int otherStateId);
 
-    boolean water(int stateId);
+    boolean isWater(int stateId);
 
-    float fluidHeight(int stateId);
+    float getFluidHeightVoxels(int stateId);
 
-    int layerBlocks(int stateId);
+    int getLayerBlocks(int stateId);
 
-    boolean solid(int stateId);
+    boolean isSolid(int stateId);
 
-    int shade(int stateId);
+    int getShade(int stateId);
 }

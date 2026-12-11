@@ -36,8 +36,8 @@ public final class FluidCorners {
 
     public int of(int stateId, int x, int y, int z) {
         fluid = stateId;
-        double self = height(x, y, z);
-        int flat = step(models.fluidHeight(stateId));
+        double self = heightVoxels(x, y, z);
+        int flat = step(models.getFluidHeightVoxels(stateId));
 
         int northWest;
         int northEast;
@@ -46,10 +46,10 @@ public final class FluidCorners {
         if (self >= FULL) {
             northWest = northEast = southWest = southEast = STEPS;
         } else {
-            double north = height(x, y, z - 1);
-            double south = height(x, y, z + 1);
-            double west = height(x - 1, y, z);
-            double east = height(x + 1, y, z);
+            double north = heightVoxels(x, y, z - 1);
+            double south = heightVoxels(x, y, z + 1);
+            double west = heightVoxels(x - 1, y, z);
+            double east = heightVoxels(x + 1, y, z);
             northWest = step(average(self, north, west, x - 1, y, z - 1));
             northEast = step(average(self, north, east, x + 1, y, z - 1));
             southWest = step(average(self, south, west, x - 1, y, z + 1));
@@ -80,20 +80,20 @@ public final class FluidCorners {
         return corners >>> SOUTH_EAST_SHIFT & MASK;
     }
 
-    public static float height(int corners, boolean east, boolean south) {
-        int steps = south
-                ? (east ? southEast(corners) : southWest(corners))
-                : (east ? northEast(corners) : northWest(corners));
+    public static float heightVoxels(int corners, boolean isEast, boolean isSouth) {
+        int steps = isSouth
+                ? (isEast ? southEast(corners) : southWest(corners))
+                : (isEast ? northEast(corners) : northWest(corners));
         return steps / (float) STEPS;
     }
 
-    public static boolean full(int corners) {
+    public static boolean isFull(int corners) {
         return corners != FLAT && northWest(corners) == STEPS && northEast(corners) == STEPS
                 && southWest(corners) == STEPS && southEast(corners) == STEPS;
     }
 
-    public static int step(double height) {
-        return (int) Math.round(height * STEPS);
+    public static int step(double heightVoxels) {
+        return (int) Math.round(heightVoxels * STEPS);
     }
 
     // Summed in double, so the two voxels sharing a corner reach the same bits although they add in another order.
@@ -105,7 +105,7 @@ public final class FluidCorners {
         weightedSum = 0.0;
         weights = 0.0;
         if (first > OPEN || second > OPEN) {
-            double corner = height(cornerX, y, cornerZ);
+            double corner = heightVoxels(cornerX, y, cornerZ);
             if (corner >= FULL) {
                 return FULL;
             }
@@ -119,30 +119,30 @@ public final class FluidCorners {
         return weightedSum / weights;
     }
 
-    private void weigh(double height) {
-        if (height >= HEAVY_FROM) {
-            weightedSum += height * HEAVY_WEIGHT;
+    private void weigh(double heightVoxels) {
+        if (heightVoxels >= HEAVY_FROM) {
+            weightedSum += heightVoxels * HEAVY_WEIGHT;
             weights += HEAVY_WEIGHT;
-        } else if (height >= OPEN) {
-            weightedSum += height;
+        } else if (heightVoxels >= OPEN) {
+            weightedSum += heightVoxels;
             weights += LIGHT_WEIGHT;
         }
     }
 
-    private double height(int x, int y, int z) {
-        long entry = voxels.entry(x, y, z);
+    private double heightVoxels(int x, int y, int z) {
+        long entry = voxels.getEntry(x, y, z);
         if (VoxelEntry.isAir(entry)) {
             return OPEN;
         }
 
         int stateId = VoxelEntry.state(entry);
-        if (models.sameFluid(fluid, stateId)) {
-            long above = voxels.entry(x, y + 1, z);
-            return !VoxelEntry.isAir(above) && models.sameFluid(fluid, VoxelEntry.state(above))
+        if (models.isSameFluid(fluid, stateId)) {
+            long above = voxels.getEntry(x, y + 1, z);
+            return !VoxelEntry.isAir(above) && models.isSameFluid(fluid, VoxelEntry.state(above))
                     ? FULL
-                    : models.fluidHeight(stateId);
+                    : models.getFluidHeightVoxels(stateId);
         }
 
-        return models.solid(stateId) ? BLOCKED : OPEN;
+        return models.isSolid(stateId) ? BLOCKED : OPEN;
     }
 }

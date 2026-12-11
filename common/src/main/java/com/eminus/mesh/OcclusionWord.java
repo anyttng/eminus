@@ -24,8 +24,8 @@ public final class OcclusionWord {
     private static final int HIGH_U_ENDS = HIGH_U_END | HIGH_U_END << INNER_SHIFT;
     private static final int HIGH_V_ENDS = HIGH_V_END | HIGH_V_END << INNER_SHIFT;
 
-    public static int slots(int quads) {
-        return Math.ceilDiv(quads, PER_SLOT);
+    public static int slotCount(int quadCount) {
+        return Math.ceilDiv(quadCount, PER_SLOT);
     }
 
     public static int of(int outer, int inner) {
@@ -41,8 +41,8 @@ public final class OcclusionWord {
     }
 
     public static long[] pack(int[] words, int count) {
-        int outerSlots = slots(count);
-        long[] slots = new long[2 * outerSlots];
+        int outerSlotCount = slotCount(count);
+        long[] slots = new long[2 * outerSlotCount];
         long outerAny = 0L;
         long innerAny = 0L;
         for (int index = 0; index < count; index++) {
@@ -50,7 +50,7 @@ public final class OcclusionWord {
             long inner = inner(words[index]);
             int shift = index % PER_SLOT * BITS;
             slots[index / PER_SLOT] |= outer << shift;
-            slots[outerSlots + index / PER_SLOT] |= inner << shift;
+            slots[outerSlotCount + index / PER_SLOT] |= inner << shift;
             outerAny |= outer;
             innerAny |= inner;
         }
@@ -59,11 +59,11 @@ public final class OcclusionWord {
             return slots;
         }
 
-        return outerAny == NONE ? NO_STREAM : Arrays.copyOf(slots, outerSlots);
+        return outerAny == NONE ? NO_STREAM : Arrays.copyOf(slots, outerSlotCount);
     }
 
     public static boolean hasInner(long[] slots, int count) {
-        return slots.length > slots(count);
+        return slots.length > slotCount(count);
     }
 
     public static int unpack(long[] slots, int count, int index) {
@@ -72,19 +72,19 @@ public final class OcclusionWord {
         }
 
         int outer = field(slots, 0, index);
-        return hasInner(slots, count) ? of(outer, field(slots, slots(count), index)) : outer;
+        return hasInner(slots, count) ? of(outer, field(slots, slotCount(count), index)) : outer;
     }
 
-    public static boolean joinsAlongU(int low, int high) {
-        return halfJoinsAlongU(outer(low), outer(high)) && halfJoinsAlongU(inner(low), inner(high));
+    public static boolean canJoinAlongU(int low, int high) {
+        return canHalfJoinAlongU(outer(low), outer(high)) && canHalfJoinAlongU(inner(low), inner(high));
     }
 
     public static int joinAlongU(int low, int high) {
         return (low & ~HIGH_U_ENDS) | (high & HIGH_U_ENDS);
     }
 
-    public static boolean joinsAlongV(int low, int high) {
-        return halfJoinsAlongV(outer(low), outer(high)) && halfJoinsAlongV(inner(low), inner(high));
+    public static boolean canJoinAlongV(int low, int high) {
+        return canHalfJoinAlongV(outer(low), outer(high)) && canHalfJoinAlongV(inner(low), inner(high));
     }
 
     public static int joinAlongV(int low, int high) {
@@ -95,25 +95,25 @@ public final class OcclusionWord {
         return (int) (slots[first + index / PER_SLOT] >>> (index % PER_SLOT * BITS) & MASK);
     }
 
-    private static boolean halfJoinsAlongU(int low, int high) {
-        return same(low, high, FRONT | LOW_V | HIGH_V)
-                && matches(low, HIGH_U, FRONT) && matches(low, HIGH_U_LOW_V, LOW_V)
-                && matches(low, HIGH_U_HIGH_V, HIGH_V) && matches(high, LOW_U, FRONT)
-                && matches(high, LOW_U_LOW_V, LOW_V) && matches(high, LOW_U_HIGH_V, HIGH_V);
+    private static boolean canHalfJoinAlongU(int low, int high) {
+        return isSame(low, high, FRONT | LOW_V | HIGH_V)
+                && isMatching(low, HIGH_U, FRONT) && isMatching(low, HIGH_U_LOW_V, LOW_V)
+                && isMatching(low, HIGH_U_HIGH_V, HIGH_V) && isMatching(high, LOW_U, FRONT)
+                && isMatching(high, LOW_U_LOW_V, LOW_V) && isMatching(high, LOW_U_HIGH_V, HIGH_V);
     }
 
-    private static boolean halfJoinsAlongV(int low, int high) {
-        return same(low, high, FRONT | LOW_U | HIGH_U)
-                && matches(low, HIGH_V, FRONT) && matches(low, LOW_U_HIGH_V, LOW_U)
-                && matches(low, HIGH_U_HIGH_V, HIGH_U) && matches(high, LOW_V, FRONT)
-                && matches(high, LOW_U_LOW_V, LOW_U) && matches(high, HIGH_U_LOW_V, HIGH_U);
+    private static boolean canHalfJoinAlongV(int low, int high) {
+        return isSame(low, high, FRONT | LOW_U | HIGH_U)
+                && isMatching(low, HIGH_V, FRONT) && isMatching(low, LOW_U_HIGH_V, LOW_U)
+                && isMatching(low, HIGH_U_HIGH_V, HIGH_U) && isMatching(high, LOW_V, FRONT)
+                && isMatching(high, LOW_U_LOW_V, LOW_U) && isMatching(high, HIGH_U_LOW_V, HIGH_U);
     }
 
-    private static boolean same(int first, int second, int bits) {
+    private static boolean isSame(int first, int second, int bits) {
         return (first & bits) == (second & bits);
     }
 
-    private static boolean matches(int word, int bit, int other) {
+    private static boolean isMatching(int word, int bit, int other) {
         return ((word & bit) != 0) == ((word & other) != 0);
     }
 

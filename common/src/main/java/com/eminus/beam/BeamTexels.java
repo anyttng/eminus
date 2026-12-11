@@ -12,7 +12,7 @@ public final class BeamTexels {
 
     private static final int UNUSED = 0;
 
-    public static int sections(List<Beam> beams) {
+    public static int sectionCount(List<Beam> beams) {
         int count = 0;
         for (Beam beam : beams) {
             count += beam.sections().size();
@@ -21,11 +21,11 @@ public final class BeamTexels {
         return count;
     }
 
-    public static long bytes(int sections) {
-        return (long) sections * BYTES;
+    public static long bytes(int sectionCount) {
+        return (long) sectionCount * BYTES;
     }
 
-    public static void write(List<Beam> beams, int lastSectionHeight, ByteBuffer target) {
+    public static void write(List<Beam> beams, int lastSectionHeightBlocks, ByteBuffer target) {
         for (Beam beam : beams) {
             int x = BlockPos.getX(beam.pos());
             int z = BlockPos.getZ(beam.pos());
@@ -33,10 +33,10 @@ public final class BeamTexels {
             List<BeamSection> sections = beam.sections();
             for (int index = 0; index < sections.size(); index++) {
                 BeamSection section = sections.get(index);
-                int top = bottom + (index == sections.size() - 1 ? lastSectionHeight : section.height());
+                int top = bottom + (index == sections.size() - 1 ? lastSectionHeightBlocks : section.heightBlocks());
                 target.putInt(x).putInt(bottom).putInt(z).putInt(section.argb())
                         .putInt(top).putInt(UNUSED).putInt(UNUSED).putInt(UNUSED);
-                bottom += section.height();
+                bottom += section.heightBlocks();
             }
         }
     }

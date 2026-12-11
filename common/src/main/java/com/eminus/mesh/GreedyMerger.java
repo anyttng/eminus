@@ -5,19 +5,19 @@ import com.eminus.cell.DetailLevel;
 public final class GreedyMerger {
     @FunctionalInterface
     public interface Emitter {
-        void emit(int u, int v, int width, int height, long data, int occlusion);
+        void emit(int u, int v, int widthVoxels, int heightVoxels, long data, int occlusion);
 
-        default boolean merges(long data) {
+        default boolean canMerge(long data) {
             return true;
         }
 
-        default boolean stacks(long data) {
+        default boolean canStack(long data) {
             return true;
         }
     }
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int MAX_RUN = Quad.MAX_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int MAX_RUN = Quad.MAX_SIDE_VOXELS;
 
     private static final int START_SHIFT = 0;
     private static final int WIDTH_SHIFT = 5;
@@ -25,17 +25,17 @@ public final class GreedyMerger {
     private static final int HEIGHT_SHIFT = 15;
     private static final int FIELD_MASK = 0x1F;
 
-    private final int[] rowStart = new int[SIDE];
-    private final int[] rowWidth = new int[SIDE];
-    private final long[] rowData = new long[SIDE];
-    private final int[] rowOcclusion = new int[SIDE];
+    private final int[] rowStart = new int[SIDE_VOXELS];
+    private final int[] rowWidth = new int[SIDE_VOXELS];
+    private final long[] rowData = new long[SIDE_VOXELS];
+    private final int[] rowOcclusion = new int[SIDE_VOXELS];
 
-    private int[] open = new int[SIDE];
-    private long[] openData = new long[SIDE];
-    private int[] openOcclusion = new int[SIDE];
-    private int[] grown = new int[SIDE];
-    private long[] grownData = new long[SIDE];
-    private int[] grownOcclusion = new int[SIDE];
+    private int[] open = new int[SIDE_VOXELS];
+    private long[] openData = new long[SIDE_VOXELS];
+    private int[] openOcclusion = new int[SIDE_VOXELS];
+    private int[] grown = new int[SIDE_VOXELS];
+    private long[] grownData = new long[SIDE_VOXELS];
+    private int[] grownOcclusion = new int[SIDE_VOXELS];
 
     private int openCount;
     private int rowCount;
@@ -43,8 +43,8 @@ public final class GreedyMerger {
     public void merge(FacePlane plane, Emitter emitter) {
         openCount = 0;
 
-        for (int v = 0; v < SIDE; v++) {
-            rowCount = runs(plane, v, emitter);
+        for (int v = 0; v < SIDE_VOXELS; v++) {
+            rowCount = runCount(plane, v, emitter);
             match(v, emitter);
         }
 
@@ -53,12 +53,12 @@ public final class GreedyMerger {
         }
     }
 
-    private int runs(FacePlane plane, int v, Emitter emitter) {
-        int present = plane.row(v);
+    private int runCount(FacePlane plane, int v, Emitter emitter) {
+        int present = plane.getRow(v);
         int count = 0;
         int u = 0;
 
-        while (u < SIDE) {
+        while (u < SIDE_VOXELS) {
             if ((present & (1 << u)) == 0) {
                 u++;
                 continue;
@@ -66,23 +66,23 @@ public final class GreedyMerger {
 
             long data = plane.data(u, v);
             int occlusion = plane.occlusion(u, v);
-            int width = 1;
-            boolean merges = emitter.merges(data);
+            int widthVoxels = 1;
+            boolean canMerge = emitter.canMerge(data);
 
-            while (merges && width < MAX_RUN && u + width < SIDE
-                    && (present & (1 << (u + width))) != 0
-                    && plane.data(u + width, v) == data
-                    && OcclusionWord.joinsAlongU(occlusion, plane.occlusion(u + width, v))) {
-                occlusion = OcclusionWord.joinAlongU(occlusion, plane.occlusion(u + width, v));
-                width++;
+            while (canMerge && widthVoxels < MAX_RUN && u + widthVoxels < SIDE_VOXELS
+                    && (present & (1 << (u + widthVoxels))) != 0
+                    && plane.data(u + widthVoxels, v) == data
+                    && OcclusionWord.canJoinAlongU(occlusion, plane.occlusion(u + widthVoxels, v))) {
+                occlusion = OcclusionWord.joinAlongU(occlusion, plane.occlusion(u + widthVoxels, v));
+                widthVoxels++;
             }
 
             rowStart[count] = u;
-            rowWidth[count] = width;
+            rowWidth[count] = widthVoxels;
             rowData[count] = data;
             rowOcclusion[count] = occlusion;
             count++;
-            u += width;
+            u += widthVoxels;
         }
 
         return count;
@@ -94,21 +94,21 @@ public final class GreedyMerger {
 
         for (int at = 0; at < rowCount; at++) {
             int start = rowStart[at];
-            int width = rowWidth[at];
+            int widthVoxels = rowWidth[at];
             long data = rowData[at];
             int occlusion = rowOcclusion[at];
-            boolean merged = false;
+            boolean isMerged = false;
 
             while (index < openCount && start(open[index]) <= start) {
-                if (start(open[index]) == start && width(open[index]) == width
-                        && openData[index] == data && height(open[index]) < MAX_RUN && emitter.merges(data)
-                        && emitter.stacks(data) && OcclusionWord.joinsAlongV(openOcclusion[index], occlusion)) {
+                if (start(open[index]) == start && widthVoxels(open[index]) == widthVoxels
+                        && openData[index] == data && heightVoxels(open[index]) < MAX_RUN && emitter.canMerge(data)
+                        && emitter.canStack(data) && OcclusionWord.canJoinAlongV(openOcclusion[index], occlusion)) {
                     grown[grownCount] = taller(open[index]);
                     grownData[grownCount] = data;
                     grownOcclusion[grownCount] = OcclusionWord.joinAlongV(openOcclusion[index], occlusion);
                     grownCount++;
                     index++;
-                    merged = true;
+                    isMerged = true;
                     break;
                 }
 
@@ -116,8 +116,8 @@ public final class GreedyMerger {
                 index++;
             }
 
-            if (!merged) {
-                grown[grownCount] = run(start, width, v, 1);
+            if (!isMerged) {
+                grown[grownCount] = run(start, widthVoxels, v, 1);
                 grownData[grownCount] = data;
                 grownOcclusion[grownCount] = occlusion;
                 grownCount++;
@@ -146,11 +146,11 @@ public final class GreedyMerger {
     }
 
     private static void emit(int run, long data, int occlusion, Emitter emitter) {
-        emitter.emit(start(run), row(run), width(run), height(run), data, occlusion);
+        emitter.emit(start(run), row(run), widthVoxels(run), heightVoxels(run), data, occlusion);
     }
 
-    private static int run(int start, int width, int row, int height) {
-        return start << START_SHIFT | width << WIDTH_SHIFT | row << ROW_SHIFT | height << HEIGHT_SHIFT;
+    private static int run(int start, int widthVoxels, int row, int heightVoxels) {
+        return start << START_SHIFT | widthVoxels << WIDTH_SHIFT | row << ROW_SHIFT | heightVoxels << HEIGHT_SHIFT;
     }
 
     private static int taller(int run) {
@@ -161,7 +161,7 @@ public final class GreedyMerger {
         return run >>> START_SHIFT & FIELD_MASK;
     }
 
-    private static int width(int run) {
+    private static int widthVoxels(int run) {
         return run >>> WIDTH_SHIFT & FIELD_MASK;
     }
 
@@ -169,7 +169,7 @@ public final class GreedyMerger {
         return run >>> ROW_SHIFT & FIELD_MASK;
     }
 
-    private static int height(int run) {
+    private static int heightVoxels(int run) {
         return run >>> HEIGHT_SHIFT & FIELD_MASK;
     }
 }

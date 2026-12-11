@@ -16,7 +16,7 @@ public enum Format {
         this.bytesPerTexel = bytesPerTexel;
     }
 
-    public int bytesPerTexel() {
+    public int getBytesPerTexel() {
         return bytesPerTexel;
     }
 }

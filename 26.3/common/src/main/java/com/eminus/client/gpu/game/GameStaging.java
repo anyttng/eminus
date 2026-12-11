@@ -22,8 +22,8 @@ final class GameStaging implements Staging {
         this.staging = staging;
     }
 
-    static GameStaging create(String label, int bytes, boolean persistentlyMapped) {
-        return new GameStaging(persistentlyMapped ? mapped(label, bytes)
+    static GameStaging create(String label, int bytes, boolean isPersistentlyMapped) {
+        return new GameStaging(isPersistentlyMapped ? mapped(label, bytes)
                 : StagingBuffer.create(label, RenderSystem.getDevice(), bytes));
     }
 

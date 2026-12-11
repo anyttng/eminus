@@ -19,9 +19,9 @@ import com.eminus.gpu.texture.Texture;
 import com.eminus.gpu.texture.TextureUsage;
 
 public interface Gpu extends AutoCloseable {
-    Capabilities capabilities();
+    Capabilities getCapabilities();
 
-    int maxTextureSide(Format format);
+    int getMaxTextureSideTexels(Format format);
 
     void assertRenderThread();
 
@@ -33,33 +33,35 @@ public interface Gpu extends AutoCloseable {
 
     void copy(Buffer source, long sourceOffset, Buffer target, long targetOffset, long bytes);
 
-    OptionalLong freeBytes();
+    OptionalLong readFreeBytes();
 
     TexelView texelView(Buffer buffer, Format format);
 
-    Texture texture(String label, Set<TextureUsage> usage, Format format, int width, int height, int mips);
+    Texture texture(String label, Set<TextureUsage> usage, Format format, int widthTexels, int heightTexels, int mipCount);
 
-    void write(Texture target, int mip, int x, int y, int width, int height, ByteBuffer data);
+    void write(Texture target, int mip, int x, int y, int widthTexels, int heightTexels, ByteBuffer data);
 
-    Texture mainColor();
+    Texture getMainColor();
 
-    Texture mainDepth();
+    Texture getMainDepth();
 
-    Texture lightmap();
+    Texture getLightmap();
 
     Pipeline pipeline(PipelineSpec spec);
 
     Pass pass(PassSpec spec);
 
-    Staging staging(String label, int bytes, boolean persistentlyMapped);
+    Staging staging(String label, int bytes, boolean isPersistentlyMapped);
 
     Readback readback(String label, int maxBytes);
 
-    Optional<Compute> compute();
+    Optional<Compute> getCompute();
 
-    Optional<Foreign> foreign();
+    Optional<Foreign> getForeign();
 
-    Optional<Sparse> sparse();
+    Optional<GameObjects> getGameObjects();
+
+    Optional<Sparse> getSparse();
 
     @Override
     void close();

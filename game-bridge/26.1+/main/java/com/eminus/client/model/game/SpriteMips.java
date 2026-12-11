@@ -13,11 +13,11 @@ public final class SpriteMips {
 
         for (int level = 0; level < images.length; level++) {
             NativeImage image = images[level];
-            int width = image.getWidth();
-            levels[level] = new int[width * image.getHeight()];
+            int widthTexels = image.getWidth();
+            levels[level] = new int[widthTexels * image.getHeight()];
             for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < width; x++) {
-                    levels[level][y * width + x] = image.getPixel(x, y);
+                for (int x = 0; x < widthTexels; x++) {
+                    levels[level][y * widthTexels + x] = image.getPixel(x, y);
                 }
             }
         }

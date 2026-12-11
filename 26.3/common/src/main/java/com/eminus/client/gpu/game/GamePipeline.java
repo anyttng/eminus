@@ -22,6 +22,10 @@ import org.jspecify.annotations.Nullable;
 
 record GamePipeline(RenderPipeline pipeline, Location location) implements Pipeline {
     static GamePipeline of(PipelineSpec spec) {
+        return new GamePipeline(renderPipeline(spec), spec.location());
+    }
+
+    static RenderPipeline renderPipeline(PipelineSpec spec) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(GameTypes.identifier(spec.location()))
                 .withVertexShader(GameTypes.identifier(spec.vertexShader()))
@@ -45,15 +49,15 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
                 .withColorTargetState(new ColorTargetState(
                         Optional.ofNullable(color.blend()).map(GameTypes::blend),
                         GameTypes.format(color.format()),
-                        color.writes() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
+                        color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
                 .withCull(false);
 
         PipelineSpec.DepthTest depth = spec.depth();
         if (depth != null) {
-            builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.writes()));
+            builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.isWriting()));
         }
 
-        return new GamePipeline(builder.build(), spec.location());
+        return builder.build();
     }
 
     private static BindGroupLayout layout(PipelineSpec spec) {
@@ -70,7 +74,7 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
     }
 
     @Override
-    public boolean compiles() {
+    public boolean isCompiled() {
         return RenderSystem.getCompiledPipelineNullable(pipeline) != null;
     }
 

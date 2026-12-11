@@ -34,7 +34,7 @@ public final class TintSweep {
         Map<BiomeColors.Colors, Set<Block>> users = new HashMap<>();
         for (BlockState state : states) {
             BlockState shape = shapes.apply(state);
-            for (TintSource tint : blockTints.sources(shape)) {
+            for (TintSource tint : blockTints.getSources(shape)) {
                 count(users, colors, tint, shape, state.getBlock());
             }
 
@@ -59,7 +59,7 @@ public final class TintSweep {
     private static void count(Map<BiomeColors.Colors, Set<Block>> users, BiomeColors colors,
             TintSource tint, BlockState state, Block block) {
         BiomeColors.Colors sampled = colors.sample(tint, state);
-        if (sampled.values().length > 0 && !sampled.blank()) {
+        if (sampled.values().length > 0 && !sampled.isBlank()) {
             users.computeIfAbsent(sampled, set -> new HashSet<>()).add(block);
         }
     }

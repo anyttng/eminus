@@ -19,46 +19,46 @@ class ShadowCasterVolumeTest {
 
     @Test
     void aBoxAboveThePointsInViewCastsDownIntoView() {
-        assertTrue(casts(DOWN, 0.0F, 100.0F, -50.0F));
+        assertTrue(canCast(DOWN, 0.0F, 100.0F, -50.0F));
     }
 
     @Test
     void aBoxInsideTheViewCasts() {
-        assertTrue(casts(DOWN, 0.0F, 0.0F, -50.0F));
+        assertTrue(canCast(DOWN, 0.0F, 0.0F, -50.0F));
     }
 
     @Test
     void aBoxBehindTheCameraCastsNothingIntoViewUnderALightFromAbove() {
-        assertFalse(casts(DOWN, 0.0F, 100.0F, 50.0F));
+        assertFalse(canCast(DOWN, 0.0F, 100.0F, 50.0F));
     }
 
     @Test
     void aBoxBesideTheViewCastsNothingIntoViewUnderALightFromAbove() {
-        assertFalse(casts(DOWN, 200.0F, 100.0F, -50.0F));
+        assertFalse(canCast(DOWN, 200.0F, 100.0F, -50.0F));
     }
 
     @Test
     void aBoxTwoBlocksBesideTheViewStillCastsForALookupThatReachesPastItsReceiver() {
-        assertTrue(casts(DOWN, 52.0F, 100.0F, -50.0F));
+        assertTrue(canCast(DOWN, 52.0F, 100.0F, -50.0F));
     }
 
     @Test
     void aBoxBelowTheViewCastsOnlyFurtherDown() {
-        assertFalse(casts(DOWN, 0.0F, -200.0F, -50.0F));
+        assertFalse(canCast(DOWN, 0.0F, -200.0F, -50.0F));
     }
 
     @Test
     void aBoxBehindTheCameraCastsNothingWhenTheLightTravelsTowardsTheCamera() {
-        assertFalse(casts(TOWARDS_THE_CAMERA, 0.0F, 0.0F, 50.0F));
+        assertFalse(canCast(TOWARDS_THE_CAMERA, 0.0F, 0.0F, 50.0F));
     }
 
     @Test
     void aBoxAheadOfTheCameraCastsWhenTheLightTravelsTowardsTheCamera() {
-        assertTrue(casts(TOWARDS_THE_CAMERA, 0.0F, 0.0F, -100.0F));
+        assertTrue(canCast(TOWARDS_THE_CAMERA, 0.0F, 0.0F, -100.0F));
     }
 
-    private boolean casts(Vector3f lightTravel, float x, float y, float z) {
+    private boolean canCast(Vector3f lightTravel, float x, float y, float z) {
         return new ShadowCasterVolume().set(camera, lightTravel)
-                .testAab(x - HALF, y - HALF, z - HALF, x + HALF, y + HALF, z + HALF);
+                .canCast(x - HALF, y - HALF, z - HALF, x + HALF, y + HALF, z + HALF);
     }
 }

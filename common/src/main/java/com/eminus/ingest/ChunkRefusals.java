@@ -13,9 +13,9 @@ public final class ChunkRefusals {
         REFUSALS.add(refusal);
     }
 
-    public static boolean refuses(Level level, int chunkX, int chunkZ) {
+    public static boolean isRefusing(Level level, int chunkX, int chunkZ) {
         for (Refusal refusal : REFUSALS) {
-            if (refusal.refuses(level, chunkX, chunkZ)) {
+            if (refusal.isRefusing(level, chunkX, chunkZ)) {
                 return true;
             }
         }
@@ -25,7 +25,7 @@ public final class ChunkRefusals {
 
     @FunctionalInterface
     public interface Refusal {
-        boolean refuses(Level level, int chunkX, int chunkZ);
+        boolean isRefusing(Level level, int chunkX, int chunkZ);
     }
 
     private ChunkRefusals() {

@@ -9,7 +9,7 @@ import net.minecraft.world.level.material.FluidState;
 
 public record GameFluids(FluidStateModelSet models) implements FluidModels {
     @Override
-    public FluidModel model(FluidState fluid) {
+    public FluidModel getModel(FluidState fluid) {
         net.minecraft.client.renderer.block.FluidModel model = models.get(fluid);
         BlockTintSource tint = model.tintSource();
         return new FluidModel(new GameSprite(model.stillMaterial().sprite()), model.layer().translucent(),

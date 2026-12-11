@@ -10,38 +10,38 @@ public final class ArenaPages {
     private final boolean[] held;
     private final IntArrayList emptied = new IntArrayList();
 
-    private int committed;
+    private int committedPageCount;
 
-    public ArenaPages(int segments, int segmentsPerPage) {
-        if (segments <= 0 || segmentsPerPage <= 0) {
+    public ArenaPages(int segmentCount, int segmentsPerPage) {
+        if (segmentCount <= 0 || segmentsPerPage <= 0) {
             throw new IllegalArgumentException(
-                    "An arena of " + segments + " segments in pages of " + segmentsPerPage
+                    "An arena of " + segmentCount + " segments in pages of " + segmentsPerPage
                             + " segments holds nothing.");
         }
 
         this.segmentsPerPage = segmentsPerPage;
-        this.used = new int[Math.ceilDiv(segments, segmentsPerPage)];
+        this.used = new int[Math.ceilDiv(segmentCount, segmentsPerPage)];
         this.held = new boolean[used.length];
     }
 
-    public int segmentsPerPage() {
+    public int getSegmentsPerPage() {
         return segmentsPerPage;
     }
 
-    public int pages() {
+    public int getPageCount() {
         return used.length;
     }
 
-    public int committed() {
-        return committed;
+    public int getCommittedPageCount() {
+        return committedPageCount;
     }
 
-    public void place(int segment, int segments, PageRuns commits) {
-        if (segments <= 0) {
+    public void place(int segment, int segmentCount, PageRuns commits) {
+        if (segmentCount <= 0) {
             return;
         }
 
-        int end = segment + segments;
+        int end = segment + segmentCount;
         int lastPage = (end - 1) / segmentsPerPage;
         int runStart = NO_PAGE;
 
@@ -53,19 +53,19 @@ public final class ArenaPages {
             }
 
             held[page] = true;
-            committed++;
+            committedPageCount++;
             runStart = runStart == NO_PAGE ? page : runStart;
         }
 
         close(commits, runStart, lastPage + 1);
     }
 
-    public void free(int segment, int segments) {
-        if (segments <= 0) {
+    public void free(int segment, int segmentCount) {
+        if (segmentCount <= 0) {
             return;
         }
 
-        int end = segment + segments;
+        int end = segment + segmentCount;
 
         for (int page = segment / segmentsPerPage; page <= (end - 1) / segmentsPerPage; page++) {
             count(page, -overlap(page, segment, end), segment, end);
@@ -86,7 +86,7 @@ public final class ArenaPages {
             }
 
             held[page] = false;
-            committed--;
+            committedPageCount--;
             if (page != runEnd) {
                 close(decommits, runStart, runEnd);
                 runStart = page;

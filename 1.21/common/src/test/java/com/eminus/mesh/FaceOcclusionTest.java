@@ -45,12 +45,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class FaceOcclusionTest {
-    private static final int TRIALS = 500;
+    private static final int TRIAL_COUNT = 500;
     private static final long SEED = 248L;
-    private static final int REACH = CellVoxels.APRON;
+    private static final int REACH_VOXELS = CellVoxels.APRON_VOXELS;
     private static final int INSIDE = 8;
     private static final int LAST = DetailLevel.VOXELS_PER_SIDE - 1;
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int BIOME = 0;
     private static final int STONE = 1;
     private static final int SLAB = 5;
@@ -61,11 +61,11 @@ class FaceOcclusionTest {
     private static final double LIT = 1.0;
     private static final double DARK = 0.2;
     private static final int BLOCKS_AROUND_VERTEX = 4;
-    private static final int VERTICES = 4;
+    private static final int VERTEX_COUNT = 4;
     private static final int VERTEX_INTS = 8;
     private static final int SHAPE_FLAGS = 3;
     private static final float EVEN = 1.0F;
-    private static final boolean SHADED = true;
+    private static final boolean IS_SHADED = true;
     private static final String AMBIENT_FACE = ModelBlockRenderer.class.getName() + "$AmbientOcclusionFace";
     private static final String CALCULATE_SHAPE = "calculateShape";
     private static final String CALCULATE = "calculate";
@@ -135,7 +135,7 @@ class FaceOcclusionTest {
     @Test
     void aFullFaceDarkensItsCornersAsTheGameDoes() throws ReflectiveOperationException {
         Random random = new Random(SEED);
-        for (int trial = 0; trial < TRIALS; trial++) {
+        for (int trial = 0; trial < TRIAL_COUNT; trial++) {
             BlockPos center = new BlockPos(INSIDE, INSIDE, INSIDE);
             Map<BlockPos, Integer> world = around(random, center, STONE);
             for (Direction face : Direction.values()) {
@@ -147,7 +147,7 @@ class FaceOcclusionTest {
     @Test
     void aFullFaceAtTheCellCornerReadsTheNeighborCells() throws ReflectiveOperationException {
         Random random = new Random(SEED + 1);
-        for (int trial = 0; trial < TRIALS; trial++) {
+        for (int trial = 0; trial < TRIAL_COUNT; trial++) {
             BlockPos center = new BlockPos(LAST, LAST, LAST);
             Map<BlockPos, Integer> world = around(random, center, STONE);
             for (Direction face : Direction.values()) {
@@ -159,7 +159,7 @@ class FaceOcclusionTest {
     @Test
     void aSlabTopReadsItsOwnLayer() throws ReflectiveOperationException {
         Random random = new Random(SEED + 2);
-        for (int trial = 0; trial < TRIALS; trial++) {
+        for (int trial = 0; trial < TRIAL_COUNT; trial++) {
             BlockPos center = new BlockPos(INSIDE, INSIDE, INSIDE);
             Map<BlockPos, Integer> world = around(random, center, SLAB);
             assertMatches(world, center, Direction.UP, HALF, HALF, trial);
@@ -170,9 +170,9 @@ class FaceOcclusionTest {
     void aSlopeWallAboveALedgeMatchesTheGame() throws ReflectiveOperationException {
         BlockPos center = new BlockPos(INSIDE, INSIDE, INSIDE);
         Map<BlockPos, Integer> world = new HashMap<>();
-        for (int dy = -REACH; dy <= REACH; dy++) {
-            for (int dz = -REACH; dz <= REACH; dz++) {
-                for (int dx = -REACH; dx <= REACH; dx++) {
+        for (int dy = -REACH_VOXELS; dy <= REACH_VOXELS; dy++) {
+            for (int dz = -REACH_VOXELS; dz <= REACH_VOXELS; dz++) {
+                for (int dx = -REACH_VOXELS; dx <= REACH_VOXELS; dx++) {
                     world.put(center.offset(dx, dy, dz), AIR);
                 }
             }
@@ -188,9 +188,9 @@ class FaceOcclusionTest {
     void aSlopeWallAboveALedgeTakesItsOwnSideUnderTheEnhancedRule() {
         BlockPos center = new BlockPos(INSIDE, INSIDE, INSIDE);
         Map<BlockPos, Integer> world = new HashMap<>();
-        for (int dy = -REACH; dy <= REACH; dy++) {
-            for (int dz = -REACH; dz <= REACH; dz++) {
-                for (int dx = -REACH; dx <= REACH; dx++) {
+        for (int dy = -REACH_VOXELS; dy <= REACH_VOXELS; dy++) {
+            for (int dz = -REACH_VOXELS; dz <= REACH_VOXELS; dz++) {
+                for (int dx = -REACH_VOXELS; dx <= REACH_VOXELS; dx++) {
                     world.put(center.offset(dx, dy, dz), AIR);
                 }
             }
@@ -209,16 +209,16 @@ class FaceOcclusionTest {
     @Test
     void aFullFaceTakesEachCornersOwnSideUnderTheEnhancedRule() {
         Random random = new Random(SEED + 3);
-        for (int trial = 0; trial < TRIALS; trial++) {
+        for (int trial = 0; trial < TRIAL_COUNT; trial++) {
             BlockPos center = new BlockPos(INSIDE, INSIDE, INSIDE);
             Map<BlockPos, Integer> world = around(random, center, STONE);
             for (Direction face : Direction.values()) {
                 int word = ownSideWord(world, center, face);
-                for (boolean highU : new boolean[] {false, true}) {
-                    for (boolean highV : new boolean[] {false, true}) {
-                        assertEquals(ownSideVertex(world, center, face, highU, highV), value(word, highU, highV),
-                                ONE_STEP, "trial " + trial + ", " + face + " face, high u " + highU + ", high v "
-                                        + highV + ", word " + word);
+                for (boolean isHighU : new boolean[] {false, true}) {
+                    for (boolean isHighV : new boolean[] {false, true}) {
+                        assertEquals(ownSideVertex(world, center, face, isHighU, isHighV), value(word, isHighU, isHighV),
+                                ONE_STEP, "trial " + trial + ", " + face + " face, high u " + isHighU + ", high v "
+                                        + isHighV + ", word " + word);
                     }
                 }
             }
@@ -235,26 +235,26 @@ class FaceOcclusionTest {
                         NO_INSET);
     }
 
-    private static double ownSideVertex(Map<BlockPos, Integer> world, BlockPos center, Direction face, boolean highU,
-            boolean highV) {
+    private static double ownSideVertex(Map<BlockPos, Integer> world, BlockPos center, Direction face, boolean isHighU,
+            boolean isHighV) {
         Direction.Axis width = PlaneAxes.width(face.getAxis());
         Direction.Axis height = PlaneAxes.height(face.getAxis());
         BlockPos front = center.relative(face);
-        BlockPos sideU = front.relative(Direction.get(positive(highU), width));
-        BlockPos sideV = front.relative(Direction.get(positive(highV), height));
-        BlockPos corner = sideU.relative(Direction.get(positive(highV), height));
-        double cornerShade = !lets(world, sideU) && !lets(world, sideV)
+        BlockPos sideU = front.relative(Direction.get(positive(isHighU), width));
+        BlockPos sideV = front.relative(Direction.get(positive(isHighV), height));
+        BlockPos corner = sideU.relative(Direction.get(positive(isHighV), height));
+        double cornerShade = !isLettingLight(world, sideU) && !isLettingLight(world, sideV)
                 ? shadeOf(world, FIRST_PAIR_AXIS.get(face) == width ? sideU : sideV)
                 : shadeOf(world, corner);
         return (shadeOf(world, sideU) + shadeOf(world, sideV) + cornerShade + shadeOf(world, front))
                 / BLOCKS_AROUND_VERTEX;
     }
 
-    private static Direction.AxisDirection positive(boolean high) {
-        return high ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE;
+    private static Direction.AxisDirection positive(boolean isHigh) {
+        return isHigh ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE;
     }
 
-    private static boolean lets(Map<BlockPos, Integer> world, BlockPos pos) {
+    private static boolean isLettingLight(Map<BlockPos, Integer> world, BlockPos pos) {
         int id = world.getOrDefault(pos, AIR);
         return id == AIR || StateShade.has(StateShade.of(palette.get(id)), StateShade.PERMEABLE);
     }
@@ -266,9 +266,9 @@ class FaceOcclusionTest {
 
     private Map<BlockPos, Integer> around(Random random, BlockPos center, int stateId) {
         Map<BlockPos, Integer> world = new HashMap<>();
-        for (int dy = -REACH; dy <= REACH; dy++) {
-            for (int dz = -REACH; dz <= REACH; dz++) {
-                for (int dx = -REACH; dx <= REACH; dx++) {
+        for (int dy = -REACH_VOXELS; dy <= REACH_VOXELS; dy++) {
+            for (int dz = -REACH_VOXELS; dz <= REACH_VOXELS; dz++) {
+                for (int dx = -REACH_VOXELS; dx <= REACH_VOXELS; dx++) {
                     world.put(center.offset(dx, dy, dz), random.nextInt(palette.size()));
                 }
             }
@@ -278,7 +278,7 @@ class FaceOcclusionTest {
         return world;
     }
 
-    private void assertMatches(Map<BlockPos, Integer> world, BlockPos center, Direction face, float top, float inset,
+    private void assertMatches(Map<BlockPos, Integer> world, BlockPos center, Direction face, float top, float insetVoxels,
             int trial) throws ReflectiveOperationException {
         for (int id = 1; id < palette.size(); id++) {
             models.shadeAs(id, StateShade.of(palette.get(id)));
@@ -287,25 +287,25 @@ class FaceOcclusionTest {
         int stateId = world.get(center);
         int word = new FaceOcclusion(voxels(world), models, DetailLevel.MIN, CornerRule.VANILLA, false)
                 .face(face, center.getX(), center.getY(), center.getZ(), stateId, ModelMetadata.SMOOTH,
-                        face == Direction.UP ? inset : NO_INSET);
+                        face == Direction.UP ? insetVoxels : NO_INSET);
 
         Vector3fc[] corners = corners(face, top);
         float[] game = gameBrightness(level(world), palette.get(stateId), center, face, corners);
 
         Direction.Axis width = PlaneAxes.width(face.getAxis());
         Direction.Axis height = PlaneAxes.height(face.getAxis());
-        for (int vertex = 0; vertex < VERTICES; vertex++) {
-            boolean highU = along(corners[vertex], width) > HALF;
-            boolean highV = along(corners[vertex], height) > HALF;
-            assertEquals(game[vertex], value(word, highU, highV), ONE_STEP,
+        for (int vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+            boolean isHighU = along(corners[vertex], width) > HALF;
+            boolean isHighV = along(corners[vertex], height) > HALF;
+            assertEquals(game[vertex], value(word, isHighU, isHighV), ONE_STEP,
                     "trial " + trial + ", " + face + " face, vertex " + vertex + ", word " + word);
         }
     }
 
     private static float[] gameBrightness(BlockAndTintGetter level, BlockState state, BlockPos pos, Direction face,
             Vector3fc[] corners) throws ReflectiveOperationException {
-        int[] vertices = new int[VERTICES * VERTEX_INTS];
-        for (int vertex = 0; vertex < VERTICES; vertex++) {
+        int[] vertices = new int[VERTEX_COUNT * VERTEX_INTS];
+        for (int vertex = 0; vertex < VERTEX_COUNT; vertex++) {
             int base = vertex * VERTEX_INTS;
             vertices[base] = Float.floatToRawIntBits(corners[vertex].x());
             vertices[base + 1] = Float.floatToRawIntBits(corners[vertex].y());
@@ -316,7 +316,7 @@ class FaceOcclusionTest {
         BitSet flags = new BitSet(SHAPE_FLAGS);
         calculateShape.invoke(renderer, level, state, pos, vertices, face, shape, flags);
         Object ambient = ambientFace.newInstance();
-        calculate.invoke(ambient, level, state, pos, face, shape, flags, SHADED);
+        calculate.invoke(ambient, level, state, pos, face, shape, flags, IS_SHADED);
         return (float[]) brightness.get(ambient);
     }
 
@@ -339,26 +339,26 @@ class FaceOcclusionTest {
     private static Cell cell(Map<BlockPos, Integer> world, int cellX, int cellY, int cellZ) {
         Cell cell = Cell.blank(CellKey.pack(DetailLevel.MIN, cellX, cellY, cellZ));
         world.forEach((pos, id) -> {
-            int x = pos.getX() - cellX * SIDE;
-            int y = pos.getY() - cellY * SIDE;
-            int z = pos.getZ() - cellZ * SIDE;
-            if (id != VoxelEntry.AIR_STATE_ID && inside(x) && inside(y) && inside(z)) {
-                cell.set(x, y, z, VoxelEntry.pack(id, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
+            int x = pos.getX() - cellX * SIDE_VOXELS;
+            int y = pos.getY() - cellY * SIDE_VOXELS;
+            int z = pos.getZ() - cellZ * SIDE_VOXELS;
+            if (id != VoxelEntry.AIR_STATE_ID && isInside(x) && isInside(y) && isInside(z)) {
+                cell.trySet(x, y, z, VoxelEntry.pack(id, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
             }
         });
         return cell;
     }
 
-    private static boolean inside(int coordinate) {
-        return coordinate >= 0 && coordinate < SIDE;
+    private static boolean isInside(int coordinate) {
+        return coordinate >= 0 && coordinate < SIDE_VOXELS;
     }
 
-    private static double value(int word, boolean highU, boolean highV) {
-        int side = highU ? OcclusionWord.HIGH_U : OcclusionWord.LOW_U;
-        int up = highV ? OcclusionWord.HIGH_V : OcclusionWord.LOW_V;
-        int corner = highU
-                ? highV ? OcclusionWord.HIGH_U_HIGH_V : OcclusionWord.HIGH_U_LOW_V
-                : highV ? OcclusionWord.LOW_U_HIGH_V : OcclusionWord.LOW_U_LOW_V;
+    private static double value(int word, boolean isHighU, boolean isHighV) {
+        int side = isHighU ? OcclusionWord.HIGH_U : OcclusionWord.LOW_U;
+        int up = isHighV ? OcclusionWord.HIGH_V : OcclusionWord.LOW_V;
+        int corner = isHighU
+                ? isHighV ? OcclusionWord.HIGH_U_HIGH_V : OcclusionWord.HIGH_U_LOW_V
+                : isHighV ? OcclusionWord.LOW_U_HIGH_V : OcclusionWord.LOW_U_LOW_V;
         return (shade(word, side) + shade(word, up) + shade(word, corner) + shade(word, OcclusionWord.FRONT))
                 / BLOCKS_AROUND_VERTEX;
     }
@@ -382,8 +382,8 @@ class FaceOcclusionTest {
         bounds[Direction.EAST.get3DDataValue()] = FULL;
 
         FaceInfo info = FaceInfo.fromFacing(face);
-        Vector3fc[] corners = new Vector3fc[VERTICES];
-        for (int vertex = 0; vertex < VERTICES; vertex++) {
+        Vector3fc[] corners = new Vector3fc[VERTEX_COUNT];
+        for (int vertex = 0; vertex < VERTEX_COUNT; vertex++) {
             FaceInfo.VertexInfo corner = info.getVertexInfo(vertex);
             corners[vertex] = new Vector3f(bounds[corner.xFace], bounds[corner.yFace], bounds[corner.zFace]);
         }

@@ -9,6 +9,6 @@ public final class SpriteTexels {
     private final Map<Sprite, int[]> texels = new HashMap<>();
 
     public int argb(Sprite sprite, float u, float v) {
-        return texels.computeIfAbsent(sprite, Sprite::argb)[sprite.index(u, v)];
+        return texels.computeIfAbsent(sprite, Sprite::readArgb)[sprite.index(u, v)];
     }
 }

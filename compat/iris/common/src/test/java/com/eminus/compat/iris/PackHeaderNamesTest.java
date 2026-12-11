@@ -224,7 +224,7 @@ class PackHeaderNamesTest {
     }
 
     private static String header(String shader) {
-        return GlslSource.compose(read(SHADERS + shader).orElseThrow(), List.of(), PackHeaderNamesTest::include);
+        return GlslSource.compose(read(SHADERS + shader).orElseThrow(), List.of(), true, PackHeaderNamesTest::include);
     }
 
     private static Optional<String> include(Location location) {

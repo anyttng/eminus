@@ -18,11 +18,11 @@ public abstract class ReadbackRing<S> implements Readback {
     private final Deque<S> free;
     private final Deque<Pending<S>> pending = new ArrayDeque<>();
     private long nextSequence;
-    private boolean closed;
+    private boolean isClosed;
 
-    private record Pending<S>(S slot, long sequence, int width, int height, Format format) {
+    private record Pending<S>(S slot, long sequence, int widthTexels, int heightTexels, Format format) {
         long bytes() {
-            return (long) width * height * format.bytesPerTexel();
+            return (long) widthTexels * heightTexels * format.getBytesPerTexel();
         }
     }
 
@@ -33,10 +33,10 @@ public abstract class ReadbackRing<S> implements Readback {
     }
 
     @Override
-    public final long request(Texture source, int mip, int x, int y, int width, int height) {
-        long bytes = (long) width * height * source.format().bytesPerTexel();
+    public final long request(Texture source, int mip, int x, int y, int widthTexels, int heightTexels) {
+        long bytes = (long) widthTexels * heightTexels * source.getFormat().getBytesPerTexel();
         if (bytes > maxBytes) {
-            throw new IllegalArgumentException("A read of " + width + "x" + height + " " + source.format()
+            throw new IllegalArgumentException("A read of " + widthTexels + "x" + heightTexels + " " + source.getFormat()
                     + " texels takes " + bytes + " bytes, past the " + maxBytes + " a slot holds");
         }
 
@@ -46,20 +46,20 @@ public abstract class ReadbackRing<S> implements Readback {
         }
 
         try {
-            copy(slot, source, mip, x, y, width, height);
+            copy(slot, source, mip, x, y, widthTexels, heightTexels);
         } catch (RuntimeException refused) {
             free.addFirst(slot);
             throw refused;
         }
         long sequence = nextSequence++;
-        pending.addLast(new Pending<>(slot, sequence, width, height, source.format()));
+        pending.addLast(new Pending<>(slot, sequence, widthTexels, heightTexels, source.getFormat()));
         return sequence;
     }
 
     @Override
-    public final boolean poll(Consumer<Read> reader) {
+    public final boolean tryPoll(Consumer<Read> reader) {
         Pending<S> newest = null;
-        while (!pending.isEmpty() && signalled(pending.peekFirst().slot())) {
+        while (!pending.isEmpty() && isSignalled(pending.peekFirst().slot())) {
             if (newest != null) {
                 release(newest.slot());
             }
@@ -72,8 +72,8 @@ public abstract class ReadbackRing<S> implements Readback {
 
         Pending<S> read = newest;
         try {
-            map(read.slot(), read.bytes(), texels -> reader.accept(new Read(read.sequence(), read.width(),
-                    read.height(), read.format(), texels.duplicate().order(ByteOrder.nativeOrder()))));
+            map(read.slot(), read.bytes(), texels -> reader.accept(new Read(read.sequence(), read.widthTexels(),
+                    read.heightTexels(), read.format(), texels.duplicate().order(ByteOrder.nativeOrder()))));
         } finally {
             release(read.slot());
         }
@@ -82,18 +82,18 @@ public abstract class ReadbackRing<S> implements Readback {
 
     @Override
     public final void close() {
-        if (closed) {
+        if (isClosed) {
             return;
         }
 
-        closed = true;
+        isClosed = true;
         for (Pending<S> each : pending) {
             forget(each.slot());
         }
         pending.clear();
         free.clear();
         slots.forEach(this::destroy);
-        closed();
+        afterClose();
     }
 
     private void release(S slot) {
@@ -101,9 +101,9 @@ public abstract class ReadbackRing<S> implements Readback {
         free.addLast(slot);
     }
 
-    protected abstract void copy(S slot, Texture source, int mip, int x, int y, int width, int height);
+    protected abstract void copy(S slot, Texture source, int mip, int x, int y, int widthTexels, int heightTexels);
 
-    protected abstract boolean signalled(S slot);
+    protected abstract boolean isSignalled(S slot);
 
     protected abstract void map(S slot, long bytes, Consumer<ByteBuffer> texels);
 
@@ -111,6 +111,6 @@ public abstract class ReadbackRing<S> implements Readback {
 
     protected abstract void destroy(S slot);
 
-    protected void closed() {
+    protected void afterClose() {
     }
 }

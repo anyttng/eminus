@@ -15,6 +15,7 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateTable;
 import com.eminus.cell.cache.CellCache;
 import com.eminus.ingest.CellMerger;
@@ -38,7 +39,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class SaveImportDirectTest {
-    private static final int WORKERS = 2;
+    private static final int WORKER_COUNT = 2;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int MIN_SECTION_Y = -4;
@@ -50,7 +51,7 @@ class SaveImportDirectTest {
     private static final long POLL_MILLIS = 10L;
     private static final long SETTLE_MILLIS = 300L;
 
-    private final WorkerHarness harness = new WorkerHarness(WORKERS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_COUNT);
     private final AtomicInteger reads = new AtomicInteger();
 
     @BeforeAll
@@ -70,11 +71,11 @@ class SaveImportDirectTest {
 
         importer.saved(IngestColumns.stoneChunk(FAR_CHUNK, FAR_CHUNK, MIN_SECTION_Y));
         Thread.sleep(SETTLE_MILLIS);
-        assertFalse(coverage.covers(FAR_CHUNK, FAR_CHUNK), "a chunk was imported before its neighbors were saved");
+        assertFalse(coverage.isCovering(FAR_CHUNK, FAR_CHUNK), "a chunk was imported before its neighbors were saved");
 
         saveRing(importer, FAR_CHUNK, FAR_CHUNK);
 
-        assertTrue(covered(coverage, FAR_CHUNK, FAR_CHUNK), "the chunk was not imported from its snapshot");
+        assertTrue(tryAwaitCovered(coverage, FAR_CHUNK, FAR_CHUNK), "the chunk was not imported from its snapshot");
         assertEquals(0, reads.get());
         importer.stop();
     }
@@ -88,7 +89,7 @@ class SaveImportDirectTest {
         saveRing(importer, 1, 1);
         Thread.sleep(SETTLE_MILLIS);
 
-        assertFalse(coverage.covers(1, 1));
+        assertFalse(coverage.isCovering(1, 1));
         importer.stop();
     }
 
@@ -109,10 +110,10 @@ class SaveImportDirectTest {
         }
     }
 
-    private static boolean covered(ColumnCoverage coverage, int chunkX, int chunkZ) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
-        while (System.nanoTime() < deadline) {
-            if (coverage.covers(chunkX, chunkZ)) {
+    private static boolean tryAwaitCovered(ColumnCoverage coverage, int chunkX, int chunkZ) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        while (System.nanoTime() < deadlineNanos) {
+            if (coverage.isCovering(chunkX, chunkZ)) {
                 return true;
             }
 
@@ -125,7 +126,7 @@ class SaveImportDirectTest {
     private static IngestService ingest(WorkService<SectionPyramid> service, ColumnCoverage coverage) {
         AtomicLong clock = new AtomicLong();
         CellCache cells = new CellCache(new FakeCellStore(), handle -> { }, clock::get);
-        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL,
+        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL, NoBurial.RULE,
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
         return new IngestService(service, new StateTable(new Dictionary<>((id, value) -> { })),
                 new Dictionary<>((id, value) -> { }), merger, coverage,
@@ -134,7 +135,7 @@ class SaveImportDirectTest {
 
     private final class EmptySave implements SaveSource {
         @Override
-        public LongSet regions() {
+        public LongSet listRegions() {
             return new LongOpenHashSet();
         }
 

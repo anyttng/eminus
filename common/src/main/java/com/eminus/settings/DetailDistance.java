@@ -10,19 +10,19 @@ public enum DetailDistance {
     MINIMAL("minimal", 256);
 
     private final String key;
-    private final int pixels;
+    private final int subdivisionPixels;
 
-    DetailDistance(String key, int pixels) {
+    DetailDistance(String key, int subdivisionPixels) {
         this.key = key;
-        this.pixels = pixels;
+        this.subdivisionPixels = subdivisionPixels;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 
-    public int pixels() {
-        return pixels;
+    public int getSubdivisionPixels() {
+        return subdivisionPixels;
     }
 
     public static Optional<DetailDistance> fromKey(String key) {

@@ -8,6 +8,7 @@ import java.util.function.LongSupplier;
 
 import com.eminus.Eminus;
 import com.eminus.beam.BeamSet;
+import com.eminus.cell.BuriedVoxels;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.Dictionary;
@@ -39,7 +40,7 @@ public final class DimensionRuntime {
     private volatile CellChangeListener changes;
     private CellStore store;
     private int ingestLevel;
-    private boolean storeUpgraded;
+    private boolean isStoreUpgraded;
     private SaveService saves;
     private CellCache cells;
     private ColumnCoverage coverage;
@@ -48,9 +49,9 @@ public final class DimensionRuntime {
     private CellMerger merger;
     private IngestService ingest;
     private BeamSet beams;
-    private int references;
-    private long idleSince;
-    private boolean closed;
+    private int referenceCount;
+    private long idleSinceMillis;
+    private boolean isClosed;
 
     DimensionRuntime(WorldIdentity identity, Path folder, CellFrame frame, int lowestStoredLevel) {
         this.identity = identity;
@@ -59,56 +60,56 @@ public final class DimensionRuntime {
         this.lowestStoredLevel = lowestStoredLevel;
     }
 
-    public WorldIdentity identity() {
+    public WorldIdentity getIdentity() {
         return identity;
     }
 
-    public Path folder() {
+    public Path getFolder() {
         return folder;
     }
 
-    public CellFrame frame() {
+    public CellFrame getFrame() {
         return frame;
     }
 
-    public int lowestStoredLevel() {
+    public int getLowestStoredLevel() {
         return lowestStoredLevel;
     }
 
-    public boolean storeUpgraded() {
-        return storeUpgraded;
+    public boolean isStoreUpgraded() {
+        return isStoreUpgraded;
     }
 
-    public CellCache cells() {
+    public CellCache getCells() {
         return cells;
     }
 
-    public ColumnCoverage coverage() {
+    public ColumnCoverage getCoverage() {
         return coverage;
     }
 
-    public StateTable states() {
+    public StateTable getStates() {
         return states;
     }
 
-    public Dictionary<String> biomes() {
+    public Dictionary<String> getBiomes() {
         return biomes;
     }
 
-    public CellMerger merger() {
+    public CellMerger getMerger() {
         return merger;
     }
 
-    public IngestService ingest() {
+    public IngestService getIngest() {
         return ingest;
     }
 
-    public BeamSet beams() {
+    public BeamSet getBeams() {
         return beams;
     }
 
-    public boolean closed() {
-        return closed;
+    public boolean isClosed() {
+        return isClosed;
     }
 
     // A listener that takes the handle replaces the one that releases it, so a cell reaches exactly one owner.
@@ -134,8 +135,8 @@ public final class DimensionRuntime {
         try {
             SqliteCellStore opened = SqliteCellStore.open(folder, lowestStoredLevel, dropGraceMillis, clock);
             store = opened;
-            ingestLevel = opened.heldLevel();
-            storeUpgraded = opened.upgraded();
+            ingestLevel = opened.getHeldLevel();
+            isStoreUpgraded = opened.isUpgraded();
         } catch (RuntimeException failure) {
             store = EmptyCellStore.INSTANCE;
             ingestLevel = lowestStoredLevel;
@@ -156,7 +157,7 @@ public final class DimensionRuntime {
         coverage = openCoverage();
         stopListening();
         Changes forwarded = new Changes();
-        merger = new CellMerger(cells, frame, ingestLevel, forwarded);
+        merger = new CellMerger(cells, frame, ingestLevel, BuriedVoxels.of(states), forwarded);
         ingest = new IngestService(ingestService, states, biomes, merger, coverage, forwarded);
         beams = openBeams(saveService);
         saveService.enqueue(scratch -> store.maintain());
@@ -205,29 +206,29 @@ public final class DimensionRuntime {
     }
 
     void acquire() {
-        references++;
+        referenceCount++;
     }
 
     void release(long now) {
-        if (references == 0) {
+        if (referenceCount == 0) {
             throw new IllegalStateException("Dimension runtime " + identity.dimension() + " was released more often than acquired.");
         }
 
-        references--;
-        if (references == 0) {
-            idleSince = now;
+        referenceCount--;
+        if (referenceCount == 0) {
+            idleSinceMillis = now;
         }
     }
 
     void close() {
-        if (closed) {
+        if (isClosed) {
             return;
         }
 
-        closed = true;
+        isClosed = true;
         ingest.stop();
         saves.flush();
-        if (!cells.flush()) {
+        if (!cells.tryFlush()) {
             store.leaveUnclean();
         }
 
@@ -243,8 +244,8 @@ public final class DimensionRuntime {
         }
     }
 
-    int references() {
-        return references;
+    int getReferenceCount() {
+        return referenceCount;
     }
 
     private final class Changes implements CellChangeListener {
@@ -259,7 +260,7 @@ public final class DimensionRuntime {
         }
     }
 
-    long idleSince() {
-        return idleSince;
+    long getIdleSinceMillis() {
+        return idleSinceMillis;
     }
 }

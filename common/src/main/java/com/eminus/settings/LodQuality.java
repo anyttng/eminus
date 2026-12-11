@@ -1,7 +1,7 @@
 package com.eminus.settings;
 
-public record LodQuality(int storedLevel, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean fullTextures,
-        CornerOcclusion cornerOcclusion) {
+public record LodQuality(int storedLevel, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean hasFullTextures,
+        CornerOcclusion cornerOcclusion, boolean hasFullShapes) {
     public static final int MIN_STORED_LEVEL = 0;
     public static final int MAX_STORED_LEVEL = 3;
 
@@ -15,32 +15,36 @@ public record LodQuality(int storedLevel, LeafMode leaves, GrassAndFlowers grass
         }
     }
 
-    public boolean seeThroughLeaves() {
-        return leaves.seeThrough();
+    public boolean areLeavesSeeThrough() {
+        return leaves.isSeeThrough();
     }
 
     public int atlasFirstMip() {
-        return fullTextures ? FULL_ATLAS_MIP : ECONOMY_ATLAS_MIP;
+        return hasFullTextures ? FULL_ATLAS_MIP : ECONOMY_ATLAS_MIP;
     }
 
     public LodQuality withStoredLevel(int value) {
-        return new LodQuality(value, leaves, grassAndFlowers, fullTextures, cornerOcclusion);
+        return new LodQuality(value, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withLeaves(LeafMode value) {
-        return new LodQuality(storedLevel, value, grassAndFlowers, fullTextures, cornerOcclusion);
+        return new LodQuality(storedLevel, value, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withGrassAndFlowers(GrassAndFlowers value) {
-        return new LodQuality(storedLevel, leaves, value, fullTextures, cornerOcclusion);
+        return new LodQuality(storedLevel, leaves, value, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
-    public LodQuality withFullTextures(boolean value) {
-        return new LodQuality(storedLevel, leaves, grassAndFlowers, value, cornerOcclusion);
+    public LodQuality withFullTextures(boolean hasFullTextures) {
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public LodQuality withCornerOcclusion(CornerOcclusion value) {
-        return new LodQuality(storedLevel, leaves, grassAndFlowers, fullTextures, value);
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, value, hasFullShapes);
+    }
+
+    public LodQuality withFullShapes(boolean hasFullShapes) {
+        return new LodQuality(storedLevel, leaves, grassAndFlowers, hasFullTextures, cornerOcclusion, hasFullShapes);
     }
 
     public static int voxelBlocks(int storedLevel) {

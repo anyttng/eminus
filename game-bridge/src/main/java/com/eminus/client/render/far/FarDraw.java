@@ -30,6 +30,8 @@ public final class FarDraw {
     private static final Location PACK_SHADER = new Location(Eminus.MODID, "core/far_pack");
     private static final float NO_CUTOUT = 0.0F;
     private static final String FRONT_DEPTH_CLEAR_LABEL = "eminus-pack-translucent-front-depth-clear";
+    private static final String SCREEN_PROBE_CLEAR_LABEL = "eminus-pack-screen-probe-clear";
+    private static final int SCREEN_PROBE_CORNERS = 3;
 
     private final Gpu gpu;
     private final DepthConvention depth;
@@ -57,7 +59,7 @@ public final class FarDraw {
         PROGRAM,
         SHADOW_PROGRAM;
 
-        public boolean hook() {
+        public boolean isHook() {
             return this == HOOK;
         }
     }
@@ -69,7 +71,7 @@ public final class FarDraw {
         FRONT,
         DEPTH;
 
-        public boolean drawsColor() {
+        public boolean isDrawingColor() {
             return this == BEHIND || this == FRONT;
         }
     }
@@ -101,107 +103,119 @@ public final class FarDraw {
         this.farBlocks = farBlocks;
     }
 
-    public Gpu gpu() {
+    public Gpu getGpu() {
         return gpu;
     }
 
-    public FarTarget target() {
+    public FarTarget getTarget() {
         return target;
     }
 
-    public Texture lightmap() {
+    public Texture getLightmap() {
         return lightmap;
     }
 
-    public Matrix4fc projection() {
+    public Matrix4fc getProjection() {
         return projection;
     }
 
-    public Matrix4fc previousProjection() {
+    public Matrix4fc getPreviousProjection() {
         return previousProjection;
     }
 
-    public Matrix4fc view() {
+    public Matrix4fc getView() {
         return view;
     }
 
-    public int farBlocks() {
+    public int getFarBlocks() {
         return farBlocks;
     }
 
-    public PipelineSpec packOpaquePipeline(Location location, PackVertex vertex, boolean animated, boolean separateAo,
-            @Nullable AlphaCut cut, boolean packCuts) {
+    // mc/26.3: its pack host clears the screen probe to it on the game's GPU path.
+    public double getFarthestDepth() {
+        return depth.farthest();
+    }
+
+    public PipelineSpec packOpaquePipeline(Location location, PackVertex vertex, boolean isAnimated, boolean hasSeparateAo,
+            @Nullable AlphaCut cut, boolean hasPackCuts) {
         PipelineSpec.Builder builder = coverage(pack(location, cut, null, true, depth.compare(), true, vertex,
-                animated), packCuts);
-        return separateAo ? builder.withDefine("SEPARATE_AO").build() : builder.build();
+                isAnimated), hasPackCuts);
+        return hasSeparateAo ? builder.withDefine("SEPARATE_AO").build() : builder.build();
     }
 
     public PipelineSpec packTranslucentPipeline(Location location, TranslucentStep step, PackVertex vertex,
-            boolean animated, boolean separateAo, @Nullable AlphaCut cut) {
+            boolean isAnimated, boolean hasSeparateAo, @Nullable AlphaCut cut) {
         PipelineSpec.Builder builder = switch (step) {
             case FRONT_DEPTH -> FarQuads.inFrontOfOpaque(
-                    pack(location, cut, null, false, depth.compare(), true, vertex, animated));
+                    pack(location, cut, null, false, depth.compare(), true, vertex, isAnimated));
             case SECOND_DEPTH -> FarQuads.behindFront(
-                    pack(location, cut, null, false, depth.compare(), true, vertex, animated));
+                    pack(location, cut, null, false, depth.compare(), true, vertex, isAnimated));
             case BEHIND -> FarQuads.behindFront(
-                    pack(location, cut, Blend.TRANSLUCENT, true, depth.compare(), false, vertex, animated));
-            case FRONT -> pack(location, cut, Blend.TRANSLUCENT, true, DepthCompare.EQUAL, false, vertex, animated);
-            case DEPTH -> pack(location, cut, null, false, depth.compare(), true, vertex, animated);
+                    pack(location, cut, Blend.TRANSLUCENT, true, depth.compare(), false, vertex, isAnimated));
+            case FRONT -> pack(location, cut, Blend.TRANSLUCENT, true, DepthCompare.EQUAL, false, vertex, isAnimated);
+            case DEPTH -> pack(location, cut, null, false, depth.compare(), true, vertex, isAnimated);
         };
         builder.withDefine("TRANSLUCENT_PASS");
-        if (depth.reversed()) {
+        if (depth.isReversed()) {
             builder.withDefine("EMINUS_DEPTH_REVERSED");
         }
-        return separateAo && step.drawsColor() ? builder.withDefine("SEPARATE_AO").build() : builder.build();
+        return hasSeparateAo && step.isDrawingColor() ? builder.withDefine("SEPARATE_AO").build() : builder.build();
     }
 
-    public PipelineSpec packBeamPipeline(Location location, boolean glow, PackVertex vertex, boolean animated) {
-        return withVertex(BeamPass.packPipeline(location, glow, depth), vertex, animated).build();
+    public PipelineSpec packBeamPipeline(Location location, boolean isGlowing, PackVertex vertex, boolean isAnimated) {
+        return withVertex(BeamPass.packPipeline(location, isGlowing, depth), vertex, isAnimated).build();
+    }
+
+    public PipelineSpec packScreenProbePipeline(Location location, boolean isAnimated) {
+        return pack(location, null, null, false, depth.compare(), true, PackVertex.HOOK, isAnimated)
+                .withDefine("EMINUS_SCREEN_PROBE")
+                .withDefine("EMINUS_PROBE_TEXELS", FarTarget.SCREEN_PROBE_TEXELS)
+                .build();
     }
 
     private PipelineSpec.Builder pack(Location location, @Nullable AlphaCut cut, @Nullable Blend blend,
-            boolean writesColor, DepthCompare compare, boolean writesDepth, PackVertex vertex, boolean animated) {
+            boolean isWritingColor, DepthCompare compare, boolean isWritingDepth, PackVertex vertex, boolean isAnimated) {
         return withVertex(packShader(location, cut)
-                .withColorTarget(FarTarget.COLOR_FORMAT, blend, writesColor)
-                .withDepthTest(compare, writesDepth), vertex, animated);
+                .withColorTarget(FarTarget.COLOR_FORMAT, blend, isWritingColor)
+                .withDepthTest(compare, isWritingDepth), vertex, isAnimated);
     }
 
     // Under a pack Iris clears the shadow depth to 1.0 and draws it forward, whatever the game's own direction.
-    public PipelineSpec shadowPipeline(Location location, boolean translucent, PackVertex vertex, boolean animated,
-            @Nullable AlphaCut cut, boolean packCuts) {
+    public PipelineSpec shadowPipeline(Location location, boolean isTranslucent, PackVertex vertex, boolean isAnimated,
+            @Nullable AlphaCut cut, boolean hasPackCuts) {
         PipelineSpec.Builder builder = packShader(location, cut)
                 .withColorTarget(FarTarget.COLOR_FORMAT, null, true)
-                .withDepthTest(DepthConvention.of(depth.zeroToOne(), false).compare(), true)
+                .withDepthTest(DepthConvention.of(depth.isZeroToOne(), false).compare(), true)
                 .withDefine("SHADOW_PASS");
-        builder = withVertex(translucent ? builder.withDefine("TRANSLUCENT_PASS") : coverage(builder, packCuts),
-                vertex, animated);
-        if (vertex.hook() && depth.zeroToOne()) {
+        builder = withVertex(isTranslucent ? builder.withDefine("TRANSLUCENT_PASS") : coverage(builder, hasPackCuts),
+                vertex, isAnimated);
+        if (vertex.isHook() && depth.isZeroToOne()) {
             builder.withDefine("SHADOW_ZERO_TO_ONE");
         }
-        if (shadowPieces()) {
+        if (hasShadowPieces()) {
             builder.withDefine("SHADOW_PIECES");
         }
         return builder.build();
     }
 
-    public boolean shadowPieces() {
-        return gpu.capabilities().drawParameters();
+    public boolean hasShadowPieces() {
+        return gpu.getCapabilities().hasDrawParameters();
     }
 
     private PipelineSpec.Builder packShader(Location location, @Nullable AlphaCut cut) {
         PipelineSpec.Builder builder = FarQuads.pipeline(location, PACK_SHADER,
-                cut == null ? NO_CUTOUT : cut.reference(), gpu.capabilities(), variantDraw);
+                cut == null ? NO_CUTOUT : cut.reference(), gpu.getCapabilities(), variantDraw);
         return cut == null ? builder : cut.define(builder);
     }
 
-    private static PipelineSpec.Builder coverage(PipelineSpec.Builder builder, boolean packCuts) {
-        return packCuts ? builder : builder.withDefine("FULL_COVERAGE");
+    private static PipelineSpec.Builder coverage(PipelineSpec.Builder builder, boolean hasPackCuts) {
+        return hasPackCuts ? builder : builder.withDefine("FULL_COVERAGE");
     }
 
-    private static PipelineSpec.Builder withVertex(PipelineSpec.Builder builder, PackVertex vertex, boolean animated) {
+    private static PipelineSpec.Builder withVertex(PipelineSpec.Builder builder, PackVertex vertex, boolean isAnimated) {
         return switch (vertex) {
             case OURS -> builder;
-            case HOOK -> animated ? builder.withDefine("PACK_VERTEX")
+            case HOOK -> isAnimated ? builder.withDefine("PACK_VERTEX")
                     : builder.withDefine("PACK_VERTEX").withDefine("STILL");
             case PROGRAM -> program(builder);
             case SHADOW_PROGRAM -> program(builder).withDefine("PACK_SHADOW_PROGRAM");
@@ -213,28 +227,33 @@ public final class FarDraw {
     }
 
     public void bind(Pass pass) {
-        FarQuads.bind(pass, arena, models, null, atlas, frame.buffer(), nearSections.texels());
+        FarQuads.bind(pass, arena, models, null, atlas, frame.getBuffer(), nearSections.getTexels());
     }
 
     public void bindOpaqueDepth(Pass pass) {
-        FarQuads.bindOpaqueDepth(pass, target.depth());
+        FarQuads.bindOpaqueDepth(pass, target.getDepth());
     }
 
     public void bindFrontDepth(Pass pass) {
-        FarQuads.bindFrontDepth(pass, target.frontDepth());
+        FarQuads.bindFrontDepth(pass, target.getFrontDepth());
     }
 
     public void bindSecondDepth(Pass pass) {
-        FarQuads.bindFrontDepth(pass, target.secondDepth());
+        FarQuads.bindFrontDepth(pass, target.getSecondDepth());
     }
 
     public void clearFrontDepth() {
-        gpu.pass(PassSpec.of(FRONT_DEPTH_CLEAR_LABEL, target.color(), null)
-                .withDepth(target.frontDepth(), OptionalDouble.of(depth.farthest()))).close();
+        gpu.pass(PassSpec.of(FRONT_DEPTH_CLEAR_LABEL, target.getColor(), null)
+                .withDepth(target.getFrontDepth(), OptionalDouble.of(depth.farthest()))).close();
+    }
+
+    public void clearScreenProbe() {
+        gpu.pass(PassSpec.of(SCREEN_PROBE_CLEAR_LABEL, target.getColor(), null)
+                .withDepth(target.screenProbe(), OptionalDouble.of(depth.farthest()))).close();
     }
 
     public void bindShadow(Pass pass, FarShadow shadow) {
-        FarQuads.bind(pass, arena, models, null, atlas, shadow.frameBuffer(), nearSections.texels());
+        FarQuads.bind(pass, arena, models, null, atlas, shadow.getFrameBuffer(), shadow.getNearTexels());
     }
 
     public void drawOpaque(Pass pass) {
@@ -249,11 +268,15 @@ public final class FarDraw {
         }
     }
 
-    public boolean beamsDrawn() {
-        return beams.drawsAny();
+    public void drawScreenProbe(Pass pass) {
+        pass.draw(FarTarget.SCREEN_PROBE_TEXELS * SCREEN_PROBE_CORNERS);
+    }
+
+    public boolean hasBeams() {
+        return beams.isDrawingAny();
     }
 
     public void drawBeams(Pass pass) {
-        beams.drawPack(pass, frame.buffer());
+        beams.drawPack(pass, frame.getBuffer());
     }
 }

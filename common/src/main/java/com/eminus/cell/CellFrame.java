@@ -7,7 +7,7 @@ public final class CellFrame {
         this.minBlockY = minBlockY;
     }
 
-    public int minBlockY() {
+    public int getMinBlockY() {
         return minBlockY;
     }
 

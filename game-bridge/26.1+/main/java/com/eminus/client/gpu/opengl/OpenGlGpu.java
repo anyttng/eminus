@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.eminus.Eminus;
@@ -19,7 +20,9 @@ import com.eminus.client.gpu.DeviceQueries;
 import com.eminus.gpu.Capabilities;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.Format;
+import com.eminus.gpu.GameObjects;
 import com.eminus.gpu.Gpu;
+import com.eminus.gpu.LinkedProgram;
 import com.eminus.gpu.ShaderSources;
 import com.eminus.gpu.Sparse;
 import com.eminus.gpu.buffer.Buffer;
@@ -84,7 +87,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
     private final int vertexArray;
     private int quadIndices = NO_BUFFER;
     private int quadIndexCapacity;
-    private int texelViews;
+    private int texelViewCount;
 
     private OpenGlGpu(Capabilities capabilities) {
         this.capabilities = capabilities;
@@ -98,31 +101,31 @@ public final class OpenGlGpu implements Gpu, Foreign {
     public static OpenGlGpu create() {
         RenderSystem.assertOnRenderThread();
         GLCapabilities gl = GL.getCapabilities();
-        boolean zeroToOne = gl.GL_ARB_clip_control
+        boolean isZeroToOne = gl.GL_ARB_clip_control
                 && GL11C.glGetInteger(ARBClipControl.GL_CLIP_DEPTH_MODE) == ARBClipControl.GL_ZERO_TO_ONE;
 
-        return new OpenGlGpu(new Capabilities(BACKEND, zeroToOne, GameHandles.depthReversed(),
-                GameHandles.lightmapHalfTexel(),
+        return new OpenGlGpu(new Capabilities(BACKEND, isZeroToOne, GameHandles.isDepthReversed(),
+                GameHandles.isLightmapHalfTexel(),
                 gl.GL_ARB_draw_indirect, gl.GL_ARB_multi_draw_indirect, gl.GL_ARB_shader_draw_parameters,
                 gl.GL_ARB_buffer_storage, NO_ALLOCATION_LIMIT,
                 DeviceQueries.openGlTexelElements(), DeviceQueries.openGlFreeBytes()));
     }
 
-    OpenGlObjects objects() {
+    OpenGlObjects getObjects() {
         return objects;
     }
 
-    int vertexArray() {
+    int getVertexArray() {
         return vertexArray;
     }
 
     @Override
-    public Capabilities capabilities() {
+    public Capabilities getCapabilities() {
         return capabilities;
     }
 
     @Override
-    public int maxTextureSide(Format format) {
+    public int getMaxTextureSideTexels(Format format) {
         return GL11C.glGetInteger(GL11C.GL_MAX_TEXTURE_SIZE);
     }
 
@@ -133,12 +136,12 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
     @Override
     public Buffer buffer(String label, Set<BufferUsage> usage, long bytes) {
-        return OpenGlBuffer.create(objects, capabilities.persistentMapping(), label, bytes);
+        return OpenGlBuffer.create(objects, capabilities.canMapPersistently(), label, bytes);
     }
 
     @Override
     public Buffer buffer(String label, Set<BufferUsage> usage, ByteBuffer data) {
-        return OpenGlBuffer.create(objects, capabilities.persistentMapping(), label, data);
+        return OpenGlBuffer.create(objects, capabilities.canMapPersistently(), label, data);
     }
 
     @Override
@@ -148,56 +151,56 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
     @Override
     public void copy(Buffer source, long sourceOffset, Buffer target, long targetOffset, long bytes) {
-        OpenGlStaging.copy(((OpenGlBuffer) source).handle(), sourceOffset, (OpenGlBuffer) target, targetOffset, bytes);
+        OpenGlStaging.copy(((OpenGlBuffer) source).getHandle(), sourceOffset, (OpenGlBuffer) target, targetOffset, bytes);
     }
 
     @Override
-    public OptionalLong freeBytes() {
+    public OptionalLong readFreeBytes() {
         return DeviceQueries.openGlFreeBytes();
     }
 
     @Override
     public TexelView texelView(Buffer buffer, Format format) {
-        return OpenGlTexelView.create(objects, TEXEL_LABEL + texelViews++, (OpenGlBuffer) buffer, format);
+        return OpenGlTexelView.create(objects, TEXEL_LABEL + texelViewCount++, (OpenGlBuffer) buffer, format);
     }
 
     @Override
-    public Texture texture(String label, Set<TextureUsage> usage, Format format, int width, int height, int mips) {
-        return OpenGlTexture.create(this, label, format, width, height, mips);
+    public Texture texture(String label, Set<TextureUsage> usage, Format format, int widthTexels, int heightTexels, int mipCount) {
+        return OpenGlTexture.create(this, label, usage, format, widthTexels, heightTexels, mipCount);
     }
 
     @Override
-    public void write(Texture target, int mip, int x, int y, int width, int height, ByteBuffer data) {
-        ((OpenGlTexture) target).write(mip, x, y, width, height, data);
+    public void write(Texture target, int mip, int x, int y, int widthTexels, int heightTexels, ByteBuffer data) {
+        ((OpenGlTexture) target).write(mip, x, y, widthTexels, heightTexels, data);
     }
 
     @Override
-    public Texture mainColor() {
+    public Texture getMainColor() {
         return borrowed(Borrowed.MAIN_COLOR, GameHandles.mainColor());
     }
 
     @Override
-    public Texture mainDepth() {
+    public Texture getMainDepth() {
         return borrowed(Borrowed.MAIN_DEPTH, GameHandles.mainDepth());
     }
 
     @Override
-    public Texture lightmap() {
+    public Texture getLightmap() {
         return borrowed(Borrowed.LIGHTMAP, GameHandles.lightmap());
     }
 
     private OpenGlTexture borrowed(Borrowed slot, GameHandles.Handle handle) {
         OpenGlTexture kept = borrowed.get(slot);
-        if (kept != null && kept.borrowedFrom(handle)) {
+        if (kept != null && kept.isBorrowedFrom(handle)) {
             return kept;
         }
 
-        OpenGlTexture fresh = OpenGlTexture.borrowed(handle);
+        OpenGlTexture isFresh = OpenGlTexture.borrowed(handle);
         if (kept != null) {
-            textureClosed(kept.id());
+            textureClosed(kept.getId());
         }
-        borrowed.put(slot, fresh);
-        return fresh;
+        borrowed.put(slot, isFresh);
+        return isFresh;
     }
 
     @Override
@@ -215,6 +218,13 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     @Override
+    public Pipeline pipeline(PipelineSpec spec, Function<ShaderSources, @Nullable LinkedProgram> link) {
+        OpenGlPipeline pipeline = OpenGlPipeline.ofLinked(spec, link);
+        pipelines.add(pipeline);
+        return pipeline;
+    }
+
+    @Override
     public void release(Pipeline pipeline) {
         OpenGlPipeline own = (OpenGlPipeline) pipeline;
         if (pipelines.remove(own)) {
@@ -223,18 +233,23 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     @Override
-    public int program(Pipeline pipeline) {
-        return ((OpenGlPipeline) pipeline).program();
+    public int getProgramId(Pipeline pipeline) {
+        return ((OpenGlPipeline) pipeline).getProgramId();
     }
 
     @Override
-    public int textureUnits(Pipeline pipeline) {
-        return ((OpenGlPipeline) pipeline).textureUnits();
+    public int getTextureUnitCount(Pipeline pipeline) {
+        return ((OpenGlPipeline) pipeline).getTextureUnitCount();
     }
 
     @Override
-    public int texture(Texture texture) {
-        return ((OpenGlTexture) texture).id();
+    public int getTextureId(Texture texture) {
+        return ((OpenGlTexture) texture).getId();
+    }
+
+    @Override
+    public Object getGameView(Texture texture) {
+        return ((OpenGlTexture) texture).getGameView();
     }
 
     @Override
@@ -243,8 +258,8 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     @Override
-    public Pass pass(int framebuffer, int width, int height, int colorTargets) {
-        return OpenGlPass.openForeign(this, framebuffer, width, height, colorTargets);
+    public Pass pass(int framebuffer, int widthTexels, int heightTexels, int colorTargetCount) {
+        return OpenGlPass.openForeign(this, framebuffer, widthTexels, heightTexels, colorTargetCount);
     }
 
     @Override
@@ -252,14 +267,14 @@ public final class OpenGlGpu implements Gpu, Foreign {
         OpenGlTexture carrier = (OpenGlTexture) color;
         GameHandles.bindFramebuffers(framebuffer(carrier, (OpenGlTexture) from),
                 framebuffer(carrier, (OpenGlTexture) to));
-        GL30C.glBlitFramebuffer(0, 0, from.width(), from.height(), 0, 0, to.width(), to.height(),
+        GL30C.glBlitFramebuffer(0, 0, from.getWidthTexels(), from.getHeightTexels(), 0, 0, to.getWidthTexels(), to.getHeightTexels(),
                 GL11C.GL_DEPTH_BUFFER_BIT, GL11C.GL_NEAREST);
         GameHandles.bindFramebuffer(UNBOUND);
     }
 
     @Override
-    public Staging staging(String label, int bytes, boolean persistentlyMapped) {
-        return OpenGlStaging.create(objects, label, bytes, persistentlyMapped && capabilities.persistentMapping());
+    public Staging staging(String label, int bytes, boolean isPersistentlyMapped) {
+        return OpenGlStaging.create(objects, label, bytes, isPersistentlyMapped && capabilities.canMapPersistently());
     }
 
     @Override
@@ -268,17 +283,22 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     @Override
-    public Optional<Compute> compute() {
+    public Optional<Compute> getCompute() {
         return Optional.empty();
     }
 
     @Override
-    public Optional<Foreign> foreign() {
+    public Optional<Foreign> getForeign() {
         return Optional.of(this);
     }
 
     @Override
-    public Optional<Sparse> sparse() {
+    public Optional<GameObjects> getGameObjects() {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<Sparse> getSparse() {
         return sparse;
     }
 
@@ -315,8 +335,8 @@ public final class OpenGlGpu implements Gpu, Foreign {
     }
 
     int framebuffer(OpenGlTexture color, @Nullable OpenGlTexture depth) {
-        int depthId = depth == null ? NO_TEXTURE : depth.id();
-        return framebuffers.computeIfAbsent(key(color.id(), depthId), key -> createFramebuffer(color.id(), depthId));
+        int depthId = depth == null ? NO_TEXTURE : depth.getId();
+        return framebuffers.computeIfAbsent(key(color.getId(), depthId), key -> createFramebuffer(color.getId(), depthId));
     }
 
     private int createFramebuffer(int color, int depth) {
@@ -362,27 +382,27 @@ public final class OpenGlGpu implements Gpu, Foreign {
         return (int) key;
     }
 
-    void bindQuadIndices(int maxIndices) {
-        boolean fresh = quadIndices == NO_BUFFER;
-        if (fresh) {
+    void bindQuadIndices(int maxIndexCount) {
+        boolean isFresh = quadIndices == NO_BUFFER;
+        if (isFresh) {
             quadIndices = GL15C.glGenBuffers();
         }
 
         GL15C.glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, quadIndices);
-        if (fresh) {
+        if (isFresh) {
             objects.created(OpenGlObjects.Kind.BUFFER, quadIndices, QUAD_INDICES_LABEL);
         }
 
-        if (quadIndexCapacity < maxIndices) {
-            fillQuadIndices(maxIndices);
+        if (quadIndexCapacity < maxIndexCount) {
+            fillQuadIndices(maxIndexCount);
         }
     }
 
-    private void fillQuadIndices(int maxIndices) {
-        int quads = Math.ceilDiv(maxIndices, INDICES_PER_QUAD);
-        IntBuffer indices = MemoryUtil.memAllocInt(quads * INDICES_PER_QUAD);
+    private void fillQuadIndices(int maxIndexCount) {
+        int quadCount = Math.ceilDiv(maxIndexCount, INDICES_PER_QUAD);
+        IntBuffer indices = MemoryUtil.memAllocInt(quadCount * INDICES_PER_QUAD);
         try {
-            for (int quad = 0; quad < quads; quad++) {
+            for (int quad = 0; quad < quadCount; quad++) {
                 for (int corner : QUAD_CORNERS) {
                     indices.put(quad * VERTICES_PER_QUAD + corner);
                 }
@@ -391,7 +411,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
         } finally {
             MemoryUtil.memFree(indices);
         }
-        quadIndexCapacity = quads * INDICES_PER_QUAD;
+        quadIndexCapacity = quadCount * INDICES_PER_QUAD;
     }
 
     @Override

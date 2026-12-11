@@ -20,7 +20,7 @@ class ArenaSizingTest {
     private static final long TEXEL_LIMITED = 1024L * 1024 * 1024;
     private static final float FOCAL_PIXELS = 978.0F;
     private static final int FAR_CELLS = Settings.DEFAULT_FAR_RENDER_CELLS;
-    private static final int SUBDIVISION = Settings.DEFAULT_DETAIL_DISTANCE.pixels();
+    private static final int SUBDIVISION = Settings.DEFAULT_DETAIL_DISTANCE.getSubdivisionPixels();
     private static final int LOWEST_LEVEL = Settings.defaults().lodQuality().storedLevel();
     private static final float MEASURED_FOCAL_PIXELS = 977.6F;
     private static final int MEASURED_FAR_CHUNKS = 128;
@@ -33,7 +33,7 @@ class ArenaSizingTest {
     @Test
     void aBudgetBelowTheFloorIsLiftedToIt() {
         assertEquals(ArenaSizing.MIN_BYTES, ArenaSizing.wanted(Settings.MIN_FAR_RENDER_CELLS,
-                DetailDistance.MINIMAL.pixels(), FOCAL_PIXELS, DetailLevel.MAX, MeshOcclusion.EVERY_LEVEL));
+                DetailDistance.MINIMAL.getSubdivisionPixels(), FOCAL_PIXELS, DetailLevel.MAX, MeshOcclusion.EVERY_LEVEL));
     }
 
     @Test
@@ -57,7 +57,7 @@ class ArenaSizingTest {
         long bytes = ArenaSizing.wanted(FAR_CELLS, SUBDIVISION, FOCAL_PIXELS, LOWEST_LEVEL, MeshOcclusion.EVERY_LEVEL);
 
         assertTrue(bytes > ArenaSizing.MIN_BYTES, "The default asks for more than the minimum: " + bytes);
-        assertTrue(bytes < ArenaSizing.UNREAD_TEXEL_BYTES, "The default asks for less than the fallback: " + bytes);
+        assertTrue(bytes < ArenaSizing.VERTEX_INDEX_BYTES, "The default asks for less than the vertex index cap: " + bytes);
     }
 
     @Test
@@ -98,58 +98,58 @@ class ArenaSizingTest {
 
     @Test
     void theDemandAtLowIsPinned() {
-        long[] quads = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
-        assertEquals(withHeadroom(quads, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
-                DetailDistance.LOW.pixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
+        assertEquals(withHeadroom(quadCount, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
+                DetailDistance.LOW.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
     }
 
     @Test
     void theDemandAtMediumIsPinned() {
-        long[] quads = {2932L * 3 * 7400, 2932L * 2 * 10900, 804L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {4891L * 7 * 3300, 3477L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
-        assertEquals(withHeadroom(quads, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
-                DetailDistance.MEDIUM.pixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
+        assertEquals(withHeadroom(quadCount, MeshOcclusion.EVERY_LEVEL), ArenaSizing.wanted(MEASURED_FAR_CELLS,
+                DetailDistance.MEDIUM.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, MeshOcclusion.EVERY_LEVEL));
     }
 
     @Test
     void aLevelWithoutCornerOcclusionReservesNoStream() {
-        long[] quads = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         for (MeshOcclusion occlusion : new MeshOcclusion[] {MeshOcclusion.FINEST_LEVEL, MeshOcclusion.NONE}) {
-            assertEquals(withHeadroom(quads, occlusion), ArenaSizing.wanted(MEASURED_FAR_CELLS,
-                    DetailDistance.LOW.pixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, occlusion));
+            assertEquals(withHeadroom(quadCount, occlusion), ArenaSizing.wanted(MEASURED_FAR_CELLS,
+                    DetailDistance.LOW.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, occlusion));
         }
 
-        long every = withHeadroom(quads, MeshOcclusion.EVERY_LEVEL);
-        long finest = withHeadroom(quads, MeshOcclusion.FINEST_LEVEL);
-        assertTrue(every > finest && finest > withHeadroom(quads, MeshOcclusion.NONE));
+        long every = withHeadroom(quadCount, MeshOcclusion.EVERY_LEVEL);
+        long finest = withHeadroom(quadCount, MeshOcclusion.FINEST_LEVEL);
+        assertTrue(every > finest && finest > withHeadroom(quadCount, MeshOcclusion.NONE));
     }
 
     @Test
     void shadedWaterReservesASecondStreamOnTheLevelsThatHaveOne() {
-        long[] quads = {733L * 3 * 7400, 733L * 2 * 10900, 733L * 11400, 201L * 7200, 50L * 5700};
+        long[] quadCount = {1302L * 7 * 3300, 1302L * 4 * 4700, 936L * 2 * 5800, 269L * 6300, 50L * 4700};
 
         for (MeshOcclusion occlusion : new MeshOcclusion[] {MeshOcclusion.EVERY_LEVEL.withWater(true),
                 MeshOcclusion.FINEST_LEVEL.withWater(true), MeshOcclusion.NONE.withWater(true)}) {
-            assertEquals(withHeadroom(quads, occlusion), ArenaSizing.wanted(MEASURED_FAR_CELLS,
-                    DetailDistance.LOW.pixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, occlusion));
+            assertEquals(withHeadroom(quadCount, occlusion), ArenaSizing.wanted(MEASURED_FAR_CELLS,
+                    DetailDistance.LOW.getSubdivisionPixels(), MEASURED_FOCAL_PIXELS, DetailLevel.MIN, occlusion));
         }
 
-        assertTrue(withHeadroom(quads, MeshOcclusion.FINEST_LEVEL.withWater(true))
-                > withHeadroom(quads, MeshOcclusion.FINEST_LEVEL));
-        assertEquals(withHeadroom(quads, MeshOcclusion.NONE), withHeadroom(quads, MeshOcclusion.NONE.withWater(true)));
+        assertTrue(withHeadroom(quadCount, MeshOcclusion.FINEST_LEVEL.withWater(true))
+                > withHeadroom(quadCount, MeshOcclusion.FINEST_LEVEL));
+        assertEquals(withHeadroom(quadCount, MeshOcclusion.NONE), withHeadroom(quadCount, MeshOcclusion.NONE.withWater(true)));
     }
 
     private static long withHeadroom(long[] quadsPerLevel, MeshOcclusion occlusion) {
-        long slots = 0L;
+        long slotCount = 0L;
         for (int level = DetailLevel.MIN; level < quadsPerLevel.length; level++) {
-            long quads = quadsPerLevel[level];
-            long words = Math.ceilDiv(quads, OcclusionWord.PER_SLOT);
-            slots += quads + (occlusion.at(level) ? words : 0) + (occlusion.water(level) ? words : 0);
+            long quadCount = quadsPerLevel[level];
+            long wordCount = Math.ceilDiv(quadCount, OcclusionWord.PER_SLOT);
+            slotCount += quadCount + (occlusion.isShadedAt(level) ? wordCount : 0) + (occlusion.isWaterShadedAt(level) ? wordCount : 0);
         }
 
-        return Math.ceilDiv(slots * Long.BYTES * WHOLE_PERCENT * WHOLE_PERCENT, HIGH_WATER_PERCENT * FILL_PERCENT);
+        return Math.ceilDiv(slotCount * Long.BYTES * WHOLE_PERCENT * WHOLE_PERCENT, HIGH_WATER_PERCENT * FILL_PERCENT);
     }
 
     @Test
@@ -199,7 +199,7 @@ class ArenaSizingTest {
         long fitted = ArenaSizing.fitted(unaligned, ROOMY_DEVICE);
 
         assertEquals(0L, fitted % ArenaSizing.SEGMENT_BYTES);
-        assertEquals(fitted / ArenaSizing.SEGMENT_BYTES, ArenaSizing.segments(fitted));
+        assertEquals(fitted / ArenaSizing.SEGMENT_BYTES, ArenaSizing.segmentCount(fitted));
     }
 
     @Test

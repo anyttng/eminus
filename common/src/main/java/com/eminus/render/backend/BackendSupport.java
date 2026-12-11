@@ -19,11 +19,11 @@ public record BackendSupport(
         return new BackendSupport(limitation, null, depth);
     }
 
-    public boolean accepted() {
+    public boolean isAccepted() {
         return limitation == null;
     }
 
-    public String reason() {
-        return limitation == null ? ACCEPTED : limitation.reason();
+    public String getReason() {
+        return limitation == null ? ACCEPTED : limitation.getReason();
     }
 }

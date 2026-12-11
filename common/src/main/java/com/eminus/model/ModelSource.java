@@ -1,7 +1,7 @@
 package com.eminus.model;
 
 public interface ModelSource {
-    int modelCount();
+    int getModelCount();
 
-    BakedModel model(int modelId);
+    BakedModel getModel(int modelId);
 }

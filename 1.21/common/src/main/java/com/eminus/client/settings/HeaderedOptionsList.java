@@ -20,8 +20,8 @@ final class HeaderedOptionsList extends OptionsList {
     private final Screen screen;
     private final List<SmallSlider> sliders = new ArrayList<>();
 
-    HeaderedOptionsList(Minecraft minecraft, int width, OptionsSubScreen screen) {
-        super(minecraft, width, screen);
+    HeaderedOptionsList(Minecraft minecraft, int widthPixels, OptionsSubScreen screen) {
+        super(minecraft, widthPixels, screen);
         this.screen = screen;
     }
 

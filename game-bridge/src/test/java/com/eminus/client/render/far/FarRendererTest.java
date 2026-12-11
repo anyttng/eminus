@@ -19,51 +19,51 @@ class FarRendererTest {
     void aFarDistanceChangeResizesAndKeepsTheRenderer() {
         Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 32, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true);
 
-        assertFalse(FarRenderer.recreates(BUILT, updated));
-        assertTrue(FarRenderer.resizes(BUILT, updated));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, updated));
+        assertTrue(FarRenderer.shouldResize(BUILT, updated));
     }
 
     @Test
     void aDetailDistanceChangeResizesAndKeepsTheRenderer() {
         Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.HIGH, true, true, ShaderPackLod.DEFAULT, true);
 
-        assertFalse(FarRenderer.recreates(BUILT, updated));
-        assertTrue(FarRenderer.resizes(BUILT, updated));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, updated));
+        assertTrue(FarRenderer.shouldResize(BUILT, updated));
     }
 
     @Test
     void aLodQualityChangeResizesNothing() {
-        assertFalse(FarRenderer.resizes(BUILT, BUILT.withLodChoice(LodChoice.HIGH)));
+        assertFalse(FarRenderer.shouldResize(BUILT, BUILT.withLodChoice(LodChoice.HIGH)));
     }
 
     @Test
     void aLodQualityChangeRecreatesTheRenderer() {
-        assertTrue(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.HIGH)));
+        assertTrue(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.HIGH)));
     }
 
     @Test
     void aChangeOfOneLodDetailRecreatesTheRenderer() {
-        assertTrue(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withGrassAndFlowers(GrassAndFlowers.OFF))));
-        assertTrue(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withLeaves(LeafMode.OPAQUE))));
-        assertTrue(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withCornerOcclusion(CornerOcclusion.OFF))));
+        assertTrue(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withGrassAndFlowers(GrassAndFlowers.OFF))));
+        assertTrue(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withLeaves(LeafMode.OPAQUE))));
+        assertTrue(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withCornerOcclusion(CornerOcclusion.OFF))));
     }
 
     @Test
     void aTextureResolutionChangeKeepsTheRenderer() {
-        assertFalse(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withFullTextures(false))));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withFullTextures(false))));
     }
 
     @Test
     void aSwitchBetweenHighAndMediumKeepsTheRenderer() {
         Settings high = BUILT.withLodChoice(LodChoice.HIGH);
 
-        assertFalse(FarRenderer.recreates(high, high.withLodChoice(LodChoice.MEDIUM)));
-        assertFalse(FarRenderer.recreates(high.withLodChoice(LodChoice.MEDIUM), high));
+        assertFalse(FarRenderer.shouldRecreate(high, high.withLodChoice(LodChoice.MEDIUM)));
+        assertFalse(FarRenderer.shouldRecreate(high.withLodChoice(LodChoice.MEDIUM), high));
     }
 
     @Test
     void aTextureResolutionChangeBesideAnotherDetailRecreatesTheRenderer() {
-        assertTrue(FarRenderer.recreates(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withFullTextures(false).withLeaves(LeafMode.OPAQUE))));
+        assertTrue(FarRenderer.shouldRecreate(BUILT, BUILT.withLodChoice(LodChoice.CUSTOM).withCustomLod(BUILT.lodQuality().withFullTextures(false).withLeaves(LeafMode.OPAQUE))));
     }
 
     @Test
@@ -71,21 +71,21 @@ class FarRendererTest {
         Settings high = BUILT.withLodChoice(LodChoice.HIGH);
         Settings custom = high.withCustomLod(LodChoice.HIGH.presetQuality().orElseThrow()).withLodChoice(LodChoice.CUSTOM);
 
-        assertFalse(FarRenderer.recreates(high, custom));
+        assertFalse(FarRenderer.shouldRecreate(high, custom));
     }
 
     @Test
     void aCustomSetEditedUnderAPresetKeepsTheRenderer() {
-        assertFalse(FarRenderer.recreates(BUILT, BUILT.withCustomLod(BUILT.customLod().withGrassAndFlowers(GrassAndFlowers.OFF))));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, BUILT.withCustomLod(BUILT.customLod().withGrassAndFlowers(GrassAndFlowers.OFF))));
     }
 
     @Test
     void aFogOrFadeChangeKeepsTheRenderer() {
-        assertFalse(FarRenderer.recreates(BUILT, new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, false, ShaderPackLod.DEFAULT, true)));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, false, ShaderPackLod.DEFAULT, true)));
     }
 
     @Test
     void anIngestionOrWorkerChangeKeepsTheRenderer() {
-        assertFalse(FarRenderer.recreates(BUILT, new Settings(false, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 8, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true)));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(false, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 8, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true)));
     }
 }

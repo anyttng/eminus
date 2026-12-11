@@ -1,14 +1,16 @@
 package com.eminus.client.render.far;
 
 import java.util.List;
+import java.util.Objects;
 
 import com.eminus.cell.CellFrame;
 import com.eminus.client.frame.GameFrame;
+import com.eminus.client.handoff.NearSectionTable;
 import com.eminus.client.model.ModelAtlas;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.buffer.Buffer;
+import com.eminus.gpu.buffer.TexelView;
 import com.eminus.gpu.pass.Pass;
-import com.eminus.handoff.NearSections;
 import com.eminus.mesh.MeshSummary;
 import com.eminus.render.arena.MeshSlots;
 import com.eminus.render.far.CameraOrigin;
@@ -21,6 +23,7 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 public final class FarShadow implements AutoCloseable {
     private static final int FIRST_COMMAND = 0;
@@ -34,34 +37,36 @@ public final class FarShadow implements AutoCloseable {
     private final Matrix4f projection = new Matrix4f();
     private final ShadowCasterVolume casters = new ShadowCasterVolume();
     private final Vector3f lightTravel = new Vector3f();
-    private final boolean pieces;
+    private final boolean hasPieces;
 
     private IndirectCommands indirect;
+    private @Nullable TexelView nearTexels;
 
     private FarShadow(Gpu gpu, FarFrame frame, IndirectCommands indirect) {
         this.gpu = gpu;
         this.frame = frame;
         this.indirect = indirect;
-        this.pieces = gpu.capabilities().drawParameters();
+        this.hasPieces = gpu.getCapabilities().hasDrawParameters();
     }
 
     static FarShadow create(Gpu gpu) {
         return new FarShadow(gpu, FarFrame.create(gpu), IndirectCommands.create(gpu, FarRenderer.START_COMMANDS));
     }
 
-    boolean write(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,
-            MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSections near,
+    boolean tryWrite(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,
+            MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSectionTable near,
             Matrix4fc cameraViewProjection, Matrix4fc shadowView, Matrix4fc shadowProjection) {
         project(cameraViewProjection, shadowView, shadowProjection);
-        commands.writeShadow(meshes, translucent, borderFaces, slots, cells, frustum, casters, pieces,
+        commands.writeShadow(meshes, translucent, borderFaces, slots, cells, frustum, casters, hasPieces,
                 game.eyeX(), game.eyeY(), game.eyeZ());
-        if (commands.count() == 0) {
+        if (commands.getCount() == 0) {
             return false;
         }
 
         writeIndirect();
-        frame.write(viewProjection, view, cells.minBlockY(), atlas, near, game.shade(), game.smoothLighting(),
-                game.rgss(), game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()),
+        nearTexels = near.getTexels();
+        frame.write(viewProjection, view, cells.getMinBlockY(), atlas, near.getSections(), game.shade(), game.hasSmoothLighting(),
+                game.hasRgss(), game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()),
                 FarFrame.NO_TARGET, FarFrame.NO_TARGET, AlphaCuts.OWN);
         return true;
     }
@@ -75,42 +80,46 @@ public final class FarShadow implements AutoCloseable {
     }
 
     private void writeIndirect() {
-        if (indirect.capacity() < commands.capacity()) {
+        if (indirect.getCapacity() < commands.getCapacity()) {
             indirect.close();
-            indirect = IndirectCommands.create(gpu, commands.capacity());
+            indirect = IndirectCommands.create(gpu, commands.getCapacity());
         }
 
         indirect.write(commands);
     }
 
-    public Matrix4fc view() {
+    public Matrix4fc getView() {
         return view;
     }
 
-    public Matrix4fc projection() {
+    public Matrix4fc getProjection() {
         return projection;
     }
 
-    Buffer frameBuffer() {
-        return frame.buffer();
+    Buffer getFrameBuffer() {
+        return frame.getBuffer();
     }
 
-    public int opaqueCount() {
-        return commands.opaqueCount();
+    TexelView getNearTexels() {
+        return Objects.requireNonNull(nearTexels, "a shadow is bound only after it was written");
     }
 
-    public int translucentCount() {
-        return commands.translucentCount();
+    public int getOpaqueCount() {
+        return commands.getOpaqueCount();
+    }
+
+    public int getTranslucentCount() {
+        return commands.getTranslucentCount();
     }
 
     public void draw(Pass pass) {
-        pass.quadIndices(commands.largestIndices());
-        pass.drawIndexedIndirect(indirect.buffer(), FIRST_COMMAND, commands.opaqueCount());
+        pass.quadIndices(commands.getLargestIndexCount());
+        pass.drawIndexedIndirect(indirect.getBuffer(), FIRST_COMMAND, commands.getOpaqueCount());
     }
 
     public void drawTranslucent(Pass pass) {
-        pass.quadIndices(commands.largestIndices());
-        pass.drawIndexedIndirect(indirect.buffer(), commands.opaqueCount(), commands.translucentCount());
+        pass.quadIndices(commands.getLargestIndexCount());
+        pass.drawIndexedIndirect(indirect.getBuffer(), commands.getOpaqueCount(), commands.getTranslucentCount());
     }
 
     @Override

@@ -2,12 +2,12 @@ package com.eminus.compat.iris;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.function.ToIntFunction;
 
 import com.eminus.Eminus;
 import com.eminus.client.render.far.AlphaCuts;
 import com.eminus.client.render.far.FarRenderer;
 import com.eminus.client.session.ClientSession;
+import com.eminus.model.PackBlocks;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsService;
 import com.eminus.settings.ShaderPackLod;
@@ -15,81 +15,73 @@ import com.eminus.settings.ShaderPackLod;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 
-import net.minecraft.world.level.block.state.BlockState;
-
-import it.unimi.dsi.fastutil.ints.IntSet;
-
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 public final class IrisShaderPack {
-    private static final boolean IRIS_PRESENT = IrisMixinPlugin.irisPresent();
+    private static final boolean IS_IRIS_PRESENT = IrisMixinPlugin.isIrisPresent();
     public static final String SHADOW_OFF_PROPERTY = "eminus.shadow.off";
     public static final String SHADOW_TRANSLUCENT_OFF_PROPERTY = "eminus.shadow.translucent.off";
 
     private static final String SHADOW_CALLBACK = "registerShadowRenderCallback";
 
-    private static boolean listening;
+    private static boolean isListening;
     private static @Nullable ShaderPackLod packReadWith;
-    private static @Nullable Boolean animationsBuiltWith;
+    private static @Nullable Boolean isBuiltWithAnimations;
 
-    public static boolean installed() {
-        return IRIS_PRESENT;
+    public static boolean isInstalled() {
+        return IS_IRIS_PRESENT;
     }
 
-    public static boolean distantHorizonsChosen() {
-        packReadWith = SettingsService.isSet() ? SettingsService.get().settings().shaderPackLod()
+    public static boolean isDistantHorizonsChosen() {
+        packReadWith = SettingsService.isSet() ? SettingsService.get().getSettings().shaderPackLod()
                 : Settings.DEFAULT_SHADER_PACK_LOD;
         return packReadWith == ShaderPackLod.DISTANT_HORIZONS;
     }
 
-    static boolean lodAnimationsChosen() {
-        animationsBuiltWith = lodAnimations();
-        return animationsBuiltWith;
+    static boolean areLodAnimationsChosen() {
+        isBuiltWithAnimations = areLodAnimationsOn();
+        return isBuiltWithAnimations;
     }
 
-    private static boolean lodAnimations() {
-        return SettingsService.isSet() ? SettingsService.get().settings().lodAnimations()
-                : Settings.DEFAULT_LOD_ANIMATIONS;
+    private static boolean areLodAnimationsOn() {
+        return SettingsService.isSet() ? SettingsService.get().getSettings().areLodAnimationsOn()
+                : Settings.ARE_LOD_ANIMATIONS_ON_BY_DEFAULT;
     }
 
     public static void settingsChanged(Settings updated) {
-        if (!IRIS_PRESENT) {
+        if (!IS_IRIS_PRESENT) {
             return;
         }
 
         if ((packReadWith != null && updated.shaderPackLod() != packReadWith)
-                || (animationsBuiltWith != null && updated.lodAnimations() != animationsBuiltWith)) {
+                || (isBuiltWithAnimations != null && updated.areLodAnimationsOn() != isBuiltWithAnimations)) {
             Api.reloadPack();
         }
     }
 
-    public static boolean inUse() {
-        return IRIS_PRESENT && Api.inUse();
+    public static boolean isInUse() {
+        return IS_IRIS_PRESENT && Api.isInUse();
     }
 
-    public static boolean renderingShadowPass() {
-        return IRIS_PRESENT && Api.renderingShadowPass();
+    public static boolean isRenderingShadowPass() {
+        return IS_IRIS_PRESENT && Api.isRenderingShadowPass();
     }
 
-    public static @Nullable ToIntFunction<BlockState> packIds(@Nullable ToIntFunction<BlockState> rendered) {
-        return IRIS_PRESENT ? PackLayer.packIds(rendered) : null;
-    }
-
-    public static IntSet movedIds() {
-        return IRIS_PRESENT && lodAnimations() ? PackLayer.movedIds() : IntSet.of();
+    public static PackBlocks nextPackBlocks(PackBlocks rendered) {
+        return IS_IRIS_PRESENT ? PackLayer.nextPackBlocks(rendered, areLodAnimationsOn()) : PackBlocks.NONE;
     }
 
     public static AlphaCuts overFrameCuts() {
-        return IRIS_PRESENT ? PackLayer.overFrameCuts() : AlphaCuts.OWN;
+        return IS_IRIS_PRESENT ? PackLayer.overFrameCuts() : AlphaCuts.OWN;
     }
 
-    public static boolean packPathReady(FarRenderer renderer) {
-        return IRIS_PRESENT && PackLayer.readyFor(renderer);
+    public static boolean tryPreparePackPath(FarRenderer renderer) {
+        return IS_IRIS_PRESENT && PackLayer.tryPrepareFor(renderer);
     }
 
-    public static boolean throughDhPrograms() {
-        return IRIS_PRESENT && PackLayer.throughDhPrograms();
+    public static boolean isDrawingThroughDhPrograms() {
+        return IS_IRIS_PRESENT && PackLayer.isDrawingThroughDhPrograms();
     }
 
     public static void drawInPack(FarRenderer renderer, Object pipeline, PackSlot slot) {
@@ -101,8 +93,8 @@ public final class IrisShaderPack {
     }
 
     public static void listenToShadowPass() {
-        if (IRIS_PRESENT && !listening) {
-            listening = true;
+        if (IS_IRIS_PRESENT && !isListening) {
+            isListening = true;
             Api.listenToShadowPass();
         }
     }
@@ -115,23 +107,23 @@ public final class IrisShaderPack {
         PackLayer.drawShadowTranslucent(renderer);
     }
 
-    public static int shadowReach(int irisChunks) {
-        return PackLayer.shadowReach(irisChunks);
+    public static int shadowReachChunks(int irisChunks) {
+        return PackLayer.shadowReachChunks(irisChunks);
     }
 
     public static void rendererStopped() {
-        if (IRIS_PRESENT) {
+        if (IS_IRIS_PRESENT) {
             PackLayer.rendererStopped();
         }
     }
 
     // Holds the only reference to Iris's classes, so this class loads without Iris installed.
     private static final class Api {
-        static boolean inUse() {
+        static boolean isInUse() {
             return IrisApi.getInstance().isShaderPackInUse();
         }
 
-        static boolean renderingShadowPass() {
+        static boolean isRenderingShadowPass() {
             return IrisApi.getInstance().isRenderingShadowPass();
         }
 

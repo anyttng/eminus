@@ -14,12 +14,12 @@ import org.jspecify.annotations.Nullable;
 public final class FacePasses {
     @FunctionalInterface
     public interface Sink {
-        void accept(Direction face, int plane, FacePlane quads, boolean border);
+        void accept(Direction face, int plane, FacePlane quads, boolean isBorder);
     }
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int FIRST_PLANE = 0;
-    private static final int LAST_PLANE = SIDE - 1;
+    private static final int LAST_PLANE = SIDE_VOXELS - 1;
     private static final int NO_METADATA = 0;
 
     private final MeshScratch scratch;
@@ -50,14 +50,14 @@ public final class FacePasses {
     private int sourceModel;
     private int drawn;
     private int metadata;
-    private boolean liquid;
+    private boolean isLiquid;
     @SuppressWarnings("NullAway.Init")
     private FacePlane negativeFaces;
     @SuppressWarnings("NullAway.Init")
     private FacePlane positiveFaces;
-    private boolean shaped;
+    private boolean isShapeComputed;
     private int shape;
-    private boolean missing;
+    private boolean isModelMissing;
 
     public FacePasses(MeshScratch scratch, StateOpacity opacity, MeshModels models, int level, CornerRule cornerRule,
             boolean water, QuadLight light, Runnable whenBaked, Sink sink) {
@@ -68,67 +68,67 @@ public final class FacePasses {
         this.whenBaked = whenBaked;
         this.sink = sink;
         this.light = light;
-        corners = level == FluidCorners.LEVEL ? new FluidCorners(scratch.voxels(), models) : null;
-        occlusion = new FaceOcclusion(scratch.voxels(), models, level, cornerRule, water);
+        corners = level == FluidCorners.LEVEL ? new FluidCorners(scratch.getVoxels(), models) : null;
+        occlusion = new FaceOcclusion(scratch.getVoxels(), models, level, cornerRule, water);
         voxelBlocks = DetailLevel.blocksPerVoxel(level);
     }
 
-    public boolean run() {
-        missing = false;
+    public boolean tryRun() {
+        isModelMissing = false;
         for (Direction.Axis along : Direction.Axis.values()) {
             axis = along;
             low.towards = Direction.get(Direction.AxisDirection.NEGATIVE, along);
             high.towards = Direction.get(Direction.AxisDirection.POSITIVE, along);
-            scratch.masks().build(scratch.voxels(), opacity, models, voxelBlocks, along);
+            scratch.getMasks().build(scratch.getVoxels(), opacity, models, voxelBlocks, along);
 
-            for (plane = 0; plane < SIDE; plane++) {
+            for (plane = 0; plane < SIDE_VOXELS; plane++) {
                 clearPlanes();
                 fill();
 
-                if (!missing) {
+                if (!isModelMissing) {
                     flush();
                 }
             }
         }
 
-        return !missing;
+        return !isModelMissing;
     }
 
     private void clearPlanes() {
-        scratch.negativePlane().clear();
-        scratch.positivePlane().clear();
-        scratch.negativeFluidPlane().clear();
-        scratch.positiveFluidPlane().clear();
-        scratch.negativeBorderPlane().clear();
-        scratch.positiveBorderPlane().clear();
-        scratch.negativeInwardPlane().clear();
-        scratch.positiveInwardPlane().clear();
+        scratch.getNegativePlane().clear();
+        scratch.getPositivePlane().clear();
+        scratch.getNegativeFluidPlane().clear();
+        scratch.getPositiveFluidPlane().clear();
+        scratch.getNegativeBorderPlane().clear();
+        scratch.getPositiveBorderPlane().clear();
+        scratch.getNegativeInwardPlane().clear();
+        scratch.getPositiveInwardPlane().clear();
     }
 
     private void flush() {
-        send(low.towards, scratch.negativePlane(), false);
-        send(high.towards, scratch.positivePlane(), false);
-        send(low.towards, scratch.negativeFluidPlane(), false);
-        send(high.towards, scratch.positiveFluidPlane(), false);
-        send(low.towards, scratch.negativeBorderPlane(), true);
-        send(high.towards, scratch.positiveBorderPlane(), true);
-        send(low.towards, scratch.negativeInwardPlane(), false);
-        send(high.towards, scratch.positiveInwardPlane(), false);
+        send(low.towards, scratch.getNegativePlane(), false);
+        send(high.towards, scratch.getPositivePlane(), false);
+        send(low.towards, scratch.getNegativeFluidPlane(), false);
+        send(high.towards, scratch.getPositiveFluidPlane(), false);
+        send(low.towards, scratch.getNegativeBorderPlane(), true);
+        send(high.towards, scratch.getPositiveBorderPlane(), true);
+        send(low.towards, scratch.getNegativeInwardPlane(), false);
+        send(high.towards, scratch.getPositiveInwardPlane(), false);
     }
 
-    private void send(Direction face, FacePlane quads, boolean border) {
+    private void send(Direction face, FacePlane quads, boolean isBorder) {
         if (!quads.isEmpty()) {
-            sink.accept(face, plane, quads, border);
+            sink.accept(face, plane, quads, isBorder);
         }
     }
 
     private void fill() {
-        RowMasks masks = scratch.masks();
+        RowMasks masks = scratch.getMasks();
 
-        for (int atV = 0; atV < SIDE; atV++) {
-            for (int atU = 0; atU < SIDE; atU++) {
-                int row = atV * SIDE + atU;
-                if (!masks.occupied(row, plane)) {
+        for (int atV = 0; atV < SIDE_VOXELS; atV++) {
+            for (int atU = 0; atU < SIDE_VOXELS; atU++) {
+                int row = atV * SIDE_VOXELS + atU;
+                if (!masks.isOccupied(row, plane)) {
                     continue;
                 }
 
@@ -136,34 +136,34 @@ public final class FacePasses {
                 int modelId = drawnModels.at(stateId, x, y, z);
                 if (modelId == MeshModels.MISSING) {
                     askSides(row);
-                    missing = true;
+                    isModelMissing = true;
                     continue;
                 }
 
-                boolean block = blockFaces(row, modelId);
-                boolean fluid = fluidFaces();
-                missing |= !block || !fluid;
+                boolean isBlockPlaced = tryPlaceBlockFaces(row, modelId);
+                boolean isFluidPlaced = tryPlaceFluidFaces();
+                isModelMissing |= !isBlockPlaced || !isFluidPlaced;
             }
         }
     }
 
     private void askSides(int row) {
-        if (!scratch.masks().opaque(row, plane)) {
+        if (!scratch.getMasks().isOpaque(row, plane)) {
             drawnModels.facing(low.facing, low.x, low.y, low.z);
             drawnModels.facing(high.facing, high.x, high.y, high.z);
         }
     }
 
     private void enter(int atU, int atV) {
-        CellVoxels voxels = scratch.voxels();
+        CellVoxels voxels = scratch.getVoxels();
         u = atU;
         v = atV;
         x = PlaneAxes.x(axis, atU, atV, plane);
         y = PlaneAxes.y(axis, atU, atV, plane);
         z = PlaneAxes.z(axis, atU, atV, plane);
-        whole = voxels.entry(x, y, z);
+        whole = voxels.getEntry(x, y, z);
         stateId = VoxelEntry.state(whole);
-        layer = models.layerBlocks(stateId);
+        layer = models.getLayerBlocks(stateId);
         owner = LayerParts.block(whole, layer, voxelBlocks);
 
         Direction step = high.towards;
@@ -171,9 +171,9 @@ public final class FacePasses {
         high.at(voxels, x + step.getStepX(), y + step.getStepY(), z + step.getStepZ());
     }
 
-    private boolean blockFaces(int row, int modelId) {
-        if (!Quad.fitsModelId(modelId)) {
-            scratch.buffer().dropUnaddressable();
+    private boolean tryPlaceBlockFaces(int row, int modelId) {
+        if (!Quad.canFitModelId(modelId)) {
+            scratch.getBuffer().dropUnaddressable();
             return true;
         }
 
@@ -183,32 +183,32 @@ public final class FacePasses {
             return false;
         }
 
-        if (!Quad.fitsModelId(drawnId)) {
-            scratch.buffer().dropUnaddressable();
+        if (!Quad.canFitModelId(drawnId)) {
+            scratch.getBuffer().dropUnaddressable();
             return true;
         }
 
-        source(modelId, drawnId, false, scratch.negativePlane(), scratch.positivePlane());
+        source(modelId, drawnId, false, scratch.getNegativePlane(), scratch.getPositivePlane());
 
-        RowMasks masks = scratch.masks();
-        if (masks.opaque(row, plane)) {
-            low.face = masks.facesNegative(row, plane);
-            high.face = masks.facesPositive(row, plane);
+        RowMasks masks = scratch.getMasks();
+        if (masks.isOpaque(row, plane)) {
+            low.isFace = masks.isFacingNegative(row, plane);
+            high.isFace = masks.isFacingPositive(row, plane);
             low.drawn = MeshModels.AIR;
             high.drawn = MeshModels.AIR;
-            opaqueBorder(low);
-            opaqueBorder(high);
+            low.isBorder = isBorder(low);
+            high.isBorder = isBorder(high);
             place(false);
             return true;
         }
 
         low.model = drawnModels.facing(low.facing, low.x, low.y, low.z);
         high.model = drawnModels.facing(high.facing, high.x, high.y, high.z);
-        return sides();
+        return tryPlaceSides();
     }
 
-    private boolean fluidFaces() {
-        int fluidModel = scratch.voxelModels().fluid(models, stateId, whenBaked);
+    private boolean tryPlaceFluidFaces() {
+        int fluidModel = scratch.getVoxelModels().fluid(models, stateId, whenBaked);
         if (fluidModel == MeshModels.MISSING) {
             return false;
         }
@@ -217,8 +217,8 @@ public final class FacePasses {
             return true;
         }
 
-        if (!Quad.fitsModelId(fluidModel)) {
-            scratch.buffer().dropUnaddressable();
+        if (!Quad.canFitModelId(fluidModel)) {
+            scratch.getBuffer().dropUnaddressable();
             return true;
         }
 
@@ -234,28 +234,28 @@ public final class FacePasses {
             return false;
         }
 
-        if (!Quad.fitsModelId(drawnId)) {
-            scratch.buffer().dropUnaddressable();
+        if (!Quad.canFitModelId(drawnId)) {
+            scratch.getBuffer().dropUnaddressable();
             return true;
         }
 
-        source(fluidModel, drawnId, true, scratch.negativeFluidPlane(), scratch.positiveFluidPlane());
-        return sides();
+        source(fluidModel, drawnId, true, scratch.getNegativeFluidPlane(), scratch.getPositiveFluidPlane());
+        return tryPlaceSides();
     }
 
-    private void source(int modelId, int drawnId, boolean fluid, FacePlane negative, FacePlane positive) {
+    private void source(int modelId, int drawnId, boolean isFluid, FacePlane negative, FacePlane positive) {
         sourceModel = modelId;
         drawn = drawnId;
-        metadata = models.metadata(drawnId);
-        liquid = fluid || ModelMetadata.has(metadata, ModelMetadata.FLUID);
+        metadata = models.getMetadata(drawnId);
+        isLiquid = isFluid || ModelMetadata.has(metadata, ModelMetadata.FLUID);
         negativeFaces = negative;
         positiveFaces = positive;
-        shaped = false;
-        low.part(liquid, models, voxelBlocks);
-        high.part(liquid, models, voxelBlocks);
+        isShapeComputed = false;
+        low.part(isLiquid, models, voxelBlocks);
+        high.part(isLiquid, models, voxelBlocks);
     }
 
-    private boolean sides() {
+    private boolean tryPlaceSides() {
         if (low.model == MeshModels.MISSING || high.model == MeshModels.MISSING) {
             return false;
         }
@@ -269,58 +269,57 @@ public final class FacePasses {
         decide(low);
         decide(high);
         place(true);
-        return !liquid || placeInward();
+        return !isLiquid || tryPlaceInward();
     }
 
     private void decide(FaceSide side) {
-        boolean covered = covered(owner, side.facing, side.towards);
-        boolean kept = !(covered && facingHoldsSameTranslucent(side))
-                && !(covered && skippedByGame(side))
-                && !(covered && facingDrawsSameFluid(side.drawn))
-                && !(liquid && slopesInto(side.facing));
-        side.face = kept && visible(metadata, occludingFaces(side.facing, side.drawn), side.towards, covered)
-                && !shielded(side.facing, side.towards);
-        side.border = kept && !side.face && plane == side.edge && bordered(metadata, side.towards);
+        boolean isCovered = isCovered(owner, side.facing, side.towards);
+        boolean isKept = !(isCovered && isFacingSameTranslucent(side))
+                && !(isCovered && isSkippedByGame(side))
+                && !(isCovered && isFacingSameFluid(side.drawn))
+                && !(isLiquid && isSlopingInto(side.facing));
+        side.isFace = isKept && isVisible(metadata, occludingFaces(side.facing, side.drawn), side.towards, isCovered)
+                && !isShielded(side.facing, side.towards);
+        side.isBorder = isBorder(side);
     }
 
-    private void opaqueBorder(FaceSide side) {
-        side.border = !side.face && plane == side.edge && bordered(metadata, side.towards)
-                && !(liquid && sharesFluid(side.facing));
+    private boolean isBorder(FaceSide side) {
+        return !side.isFace && plane == side.edgePlane && isBordered(metadata, side.towards);
     }
 
-    private void place(boolean sidedBlock) {
-        placeFace(low, negativeFaces, sidedBlock);
-        placeFace(high, positiveFaces, sidedBlock);
-        placeBorder(low, scratch.negativeBorderPlane());
-        placeBorder(high, scratch.positiveBorderPlane());
+    private void place(boolean isSidedBlock) {
+        placeFace(low, negativeFaces, isSidedBlock);
+        placeFace(high, positiveFaces, isSidedBlock);
+        placeBorder(low, scratch.getNegativeBorderPlane());
+        placeBorder(high, scratch.getPositiveBorderPlane());
     }
 
-    private void placeFace(FaceSide side, FacePlane quads, boolean sidedBlock) {
-        if (!side.face) {
+    private void placeFace(FaceSide side, FacePlane quads, boolean isSidedBlock) {
+        if (!side.isFace) {
             return;
         }
 
-        if (liquid) {
-            if (shown(side, occludingFaces(side.facing, side.drawn))) {
+        if (isLiquid) {
+            if (isShown(side, occludingFaces(side.facing, side.drawn))) {
                 quads.set(u, v, fluidData(fluidLight(side), sided(drawn, side), shape()), fluidOccluded(side));
             }
 
             return;
         }
 
-        boolean cubic = FaceCubic.of(models, stateId, metadata, models.inset(drawn, side.towards.get3DDataValue()));
-        long lit = cubic ? side.facing : owner;
-        quads.set(u, v, data(lit, metadata, sidedBlock ? sided(drawn, side) : drawn), occluded(side));
+        boolean isCubic = FaceCubic.isCubic(models, stateId, metadata, models.getInsetVoxels(drawn, side.towards.get3DDataValue()));
+        long lit = isCubic ? side.facing : owner;
+        quads.set(u, v, data(lit, metadata, isSidedBlock ? sided(drawn, side) : drawn), occluded(side));
     }
 
     private void placeBorder(FaceSide side, FacePlane quads) {
-        if (!side.border) {
+        if (!side.isBorder) {
             return;
         }
 
         long lit = borderLit(side);
-        if (liquid) {
-            if (shown(side, FaceMask.NONE)) {
+        if (isLiquid) {
+            if (isShown(side, FaceMask.NONE)) {
                 quads.set(u, v, fluidData(light.of(lit, metadata), sided(drawn, side), shape()),
                         fluidOccluded(side));
             }
@@ -333,27 +332,27 @@ public final class FacePasses {
 
     private int occluded(FaceSide side) {
         return occlusion.face(side.towards, x, y, z, stateId, metadata,
-                models.inset(drawn, side.towards.get3DDataValue()));
+                models.getInsetVoxels(drawn, side.towards.get3DDataValue()));
     }
 
     private int fluidOccluded(FaceSide side) {
         return occlusion.fluid(side.towards, x, y, z, stateId);
     }
 
-    private boolean shown(FaceSide side, int facingOccluding) {
-        return side.towards != Direction.UP || !(FluidCorners.full(shape()) && (facingOccluding & FaceMask.DOWN) != 0);
+    private boolean isShown(FaceSide side, int facingOccluding) {
+        return side.towards != Direction.UP || !(FluidCorners.isFull(shape()) && (facingOccluding & FaceMask.DOWN) != 0);
     }
 
     private int occludingFaces(long facing, int facingDrawn) {
-        return opacity.opacity(VoxelEntry.state(facing)) >= StateTable.FULL_OPACITY
+        return opacity.getOpacity(VoxelEntry.state(facing)) >= StateTable.FULL_OPACITY
                 ? FaceMask.ALL
                 : ModelMetadata.occluding(metadataOf(facingDrawn));
     }
 
-    private boolean placeInward() {
-        boolean lowCut = low.face && cut(low);
-        boolean highCut = high.face && cut(high);
-        if ((!lowCut && !highCut) || !ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT)) {
+    private boolean tryPlaceInward() {
+        boolean isLowCut = low.isFace && isCut(low);
+        boolean isHighCut = high.isFace && isCut(high);
+        if ((!isLowCut && !isHighCut) || !ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT)) {
             return true;
         }
 
@@ -367,23 +366,23 @@ public final class FacePasses {
         }
 
         int inward = models.inwardModelId(seabed, drawn);
-        long quad = fluidData(light.of(drawnModels.seabedLight(), models.metadata(inward)), inward, shape());
-        if (lowCut) {
-            scratch.positiveInwardPlane().set(u, v, quad, OcclusionWord.NONE);
+        long quad = fluidData(light.of(drawnModels.getSeabedLight(), models.getMetadata(inward)), inward, shape());
+        if (isLowCut) {
+            scratch.getPositiveInwardPlane().set(u, v, quad, OcclusionWord.NONE);
         }
 
-        if (highCut) {
-            scratch.negativeInwardPlane().set(u, v, quad, OcclusionWord.NONE);
+        if (isHighCut) {
+            scratch.getNegativeInwardPlane().set(u, v, quad, OcclusionWord.NONE);
         }
 
         return true;
     }
 
     private long borderLit(FaceSide side) {
-        CellVoxels voxels = scratch.voxels();
-        for (int up = side.y + 1; up < SIDE; up++) {
-            long entry = voxels.entry(side.x, up, side.z);
-            if (open(entry)) {
+        CellVoxels voxels = scratch.getVoxels();
+        for (int up = side.y + 1; up < SIDE_VOXELS; up++) {
+            long entry = voxels.getEntry(side.x, up, side.z);
+            if (isOpen(entry)) {
                 return entry;
             }
         }
@@ -391,69 +390,69 @@ public final class FacePasses {
         return VoxelEntry.AIR;
     }
 
-    private static boolean open(long entry) {
+    private static boolean isOpen(long entry) {
         return VoxelEntry.isAir(entry) || VoxelEntry.gaps(entry) != VoxelEntry.NO_GAPS;
     }
 
-    private static boolean bordered(int metadata, Direction face) {
+    private static boolean isBordered(int metadata, Direction face) {
         return (ModelMetadata.present(metadata) & FaceMask.bit(face)) != 0
                 && !ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT);
     }
 
     private int shape() {
-        if (!shaped) {
+        if (!isShapeComputed) {
             FluidCorners sloping = corners;
             shape = sloping != null && drawn == sourceModel ? sloping.of(stateId, x, y, z) : FluidCorners.FLAT;
-            shaped = true;
+            isShapeComputed = true;
         }
 
         return shape;
     }
 
     private int sided(int modelId, FaceSide side) {
-        return (ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT) && cut(side)) || overlaid(side)
-                ? models.oneSidedModelId(modelId)
+        return (ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT) && isCut(side)) || isOverlaid(side)
+                ? models.getOneSidedModelId(modelId)
                 : modelId;
     }
 
-    private boolean overlaid(FaceSide side) {
-        return liquid && axis != Direction.Axis.Y && !VoxelEntry.isAir(side.facing)
-                && models.overlaysFluid(stateId, VoxelEntry.state(side.facing));
+    private boolean isOverlaid(FaceSide side) {
+        return isLiquid && axis != Direction.Axis.Y && !VoxelEntry.isAir(side.facing)
+                && models.isOverlayingFluid(stateId, VoxelEntry.state(side.facing));
     }
 
-    private boolean cut(FaceSide side) {
-        return axis != Direction.Axis.Y && !scratch.voxels().covered(side.x, side.z);
+    private boolean isCut(FaceSide side) {
+        return axis != Direction.Axis.Y && !scratch.getVoxels().isCovered(side.x, side.z);
     }
 
-    private boolean slopesInto(long facing) {
-        return corners != null && sharesFluid(facing);
+    private boolean isSlopingInto(long facing) {
+        return corners != null && isSharingFluid(facing);
     }
 
-    private boolean sharesFluid(long facing) {
-        return !VoxelEntry.isAir(facing) && models.sameFluid(stateId, VoxelEntry.state(facing));
+    private boolean isSharingFluid(long facing) {
+        return !VoxelEntry.isAir(facing) && models.isSameFluid(stateId, VoxelEntry.state(facing));
     }
 
     private int metadataOf(int modelId) {
-        return modelId == MeshModels.AIR ? NO_METADATA : models.metadata(modelId);
+        return modelId == MeshModels.AIR ? NO_METADATA : models.getMetadata(modelId);
     }
 
-    private boolean facingHoldsSameTranslucent(FaceSide side) {
+    private boolean isFacingSameTranslucent(FaceSide side) {
         if (!ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT)) {
             return false;
         }
 
-        int fluid = models.submergedModelId(sourceModel);
-        return fluid == models.submergedModelId(side.model)
-                || fluid == models.submergedModelId(drawnModels.facingFluid(side.facing, side.x, side.y, side.z));
+        int fluid = models.getSubmergedModelId(sourceModel);
+        return fluid == models.getSubmergedModelId(side.model)
+                || fluid == models.getSubmergedModelId(drawnModels.facingFluid(side.facing, side.x, side.y, side.z));
     }
 
-    private boolean skippedByGame(FaceSide side) {
-        return !liquid && ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT) && !VoxelEntry.isAir(side.facing)
-                && models.skipsFace(stateId, VoxelEntry.state(side.facing), side.towards);
+    private boolean isSkippedByGame(FaceSide side) {
+        return !isLiquid && ModelMetadata.has(metadata, ModelMetadata.TRANSLUCENT) && !VoxelEntry.isAir(side.facing)
+                && models.shouldSkipFace(stateId, VoxelEntry.state(side.facing), side.towards);
     }
 
-    private boolean facingDrawsSameFluid(int facingDrawn) {
-        return drawn == facingDrawn && models.submergedModelId(sourceModel) != sourceModel;
+    private boolean isFacingSameFluid(int facingDrawn) {
+        return drawn == facingDrawn && models.getSubmergedModelId(sourceModel) != sourceModel;
     }
 
     private long data(long facing, int quadMetadata, int modelId) {
@@ -467,40 +466,40 @@ public final class FacePasses {
     }
 
     private int fluidLight(FaceSide side) {
-        if (cut(side)) {
+        if (isCut(side)) {
             return light.of(side.facing, metadata);
         }
 
-        long other = side.towards == Direction.DOWN ? side.facing : scratch.voxels().entry(x, y + 1, z);
+        long other = side.towards == Direction.DOWN ? side.facing : scratch.getVoxels().getEntry(x, y + 1, z);
         return light.ofFluid(owner, other, metadata);
     }
 
-    private static boolean covered(long owner, long facing, Direction face) {
+    private static boolean isCovered(long owner, long facing, Direction face) {
         return switch (face) {
-            case UP -> VoxelEntry.highGap(owner) == 0 && VoxelEntry.lowGap(facing) == 0;
-            case DOWN -> VoxelEntry.lowGap(owner) == 0 && VoxelEntry.highGap(facing) == 0;
-            default -> VoxelEntry.lowGap(facing) <= VoxelEntry.lowGap(owner)
-                    && VoxelEntry.highGap(facing) <= VoxelEntry.highGap(owner);
+            case UP -> VoxelEntry.highGapBlocks(owner) == 0 && VoxelEntry.lowGapBlocks(facing) == 0;
+            case DOWN -> VoxelEntry.lowGapBlocks(owner) == 0 && VoxelEntry.highGapBlocks(facing) == 0;
+            default -> VoxelEntry.lowGapBlocks(facing) <= VoxelEntry.lowGapBlocks(owner)
+                    && VoxelEntry.highGapBlocks(facing) <= VoxelEntry.highGapBlocks(owner);
         };
     }
 
-    private boolean shielded(long facing, Direction face) {
+    private boolean isShielded(long facing, Direction face) {
         return face.getAxis() != Direction.Axis.Y
                 && (ModelMetadata.occludable(metadata) & FaceMask.bit(face)) != 0
-                && opacity.coversGround(facing, voxelBlocks)
-                && VoxelEntry.lowGap(facing) <= VoxelEntry.lowGap(owner)
-                && (VoxelEntry.highGap(facing) < VoxelEntry.highGap(owner)
+                && opacity.isCoveringGround(facing, voxelBlocks)
+                && VoxelEntry.lowGapBlocks(facing) <= VoxelEntry.lowGapBlocks(owner)
+                && (VoxelEntry.highGapBlocks(facing) < VoxelEntry.highGapBlocks(owner)
                         || (VoxelEntry.state(facing) == VoxelEntry.state(owner)
-                                && VoxelEntry.highGap(facing) == VoxelEntry.highGap(owner)));
+                                && VoxelEntry.highGapBlocks(facing) == VoxelEntry.highGapBlocks(owner)));
     }
 
-    private static boolean visible(int metadata, int facingOccluding, Direction face, boolean covered) {
+    private static boolean isVisible(int metadata, int facingOccluding, Direction face, boolean isCovered) {
         int bit = FaceMask.bit(face);
         if ((ModelMetadata.present(metadata) & bit) == 0) {
             return false;
         }
 
-        if ((ModelMetadata.occludable(metadata) & bit) == 0 || !covered) {
+        if ((ModelMetadata.occludable(metadata) & bit) == 0 || !isCovered) {
             return true;
         }
 

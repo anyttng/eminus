@@ -48,7 +48,7 @@ class DimensionRuntimeTest {
     private static final long SEED = 8675309L;
     private static final int MIN_BLOCK_Y = -64;
     private static final int LOWEST_STORED_LEVEL = 0;
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final long NO_GRACE_MILLIS = 0L;
     private static final int RAISED_STORED_LEVEL = 1;
     private static final int COARSER_LEVEL = 1;
@@ -59,7 +59,7 @@ class DimensionRuntimeTest {
     private static final int CHUNK_Z = -2;
     private static final long KEY = CellKey.pack(0, 7, 0, 9);
     private static final long ENTRY = VoxelEntry.pack(11, 3, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0));
-    private static final int MIN_SECTION_Y = MIN_BLOCK_Y / SectionPyramid.SECTION_SIDE;
+    private static final int MIN_SECTION_Y = MIN_BLOCK_Y / SectionPyramid.SECTION_SIDE_BLOCKS;
     private static final long BIOME_ZOOM_SEED = 0x5EED_1234_ABCDL;
     private static final int STORED_LEVELS = DetailLevel.MAX - LOWEST_STORED_LEVEL + 1;
     private static final String INGEST_SERVICE = "ingest";
@@ -72,7 +72,7 @@ class DimensionRuntimeTest {
     Path folder;
 
     private final AtomicLong clock = new AtomicLong();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final WorkerPool parked = WorkerPool.start(0);
 
     private DimensionRuntime runtime;
@@ -92,10 +92,10 @@ class DimensionRuntimeTest {
     void closingTheRuntimeWritesACellReleasedButNotYetSaved() {
         openRuntime(LOWEST_STORED_LEVEL);
         harness.run(() -> {
-            CellHandle handle = runtime.cells().open(KEY);
-            handle.withCell(cell -> cell.set(1, 2, 3, ENTRY));
+            CellHandle handle = runtime.getCells().open(KEY);
+            handle.withCell(cell -> cell.trySet(1, 2, 3, ENTRY));
             handle.markDirty();
-            runtime.cells().release(handle);
+            runtime.getCells().release(handle);
         });
 
         runtime.close();
@@ -107,8 +107,8 @@ class DimensionRuntimeTest {
     void closingTheRuntimeWritesACellThatIsStillHeld() {
         openRuntime(LOWEST_STORED_LEVEL);
         harness.run(() -> {
-            CellHandle handle = runtime.cells().open(KEY);
-            handle.withCell(cell -> cell.set(1, 2, 3, ENTRY));
+            CellHandle handle = runtime.getCells().open(KEY);
+            handle.withCell(cell -> cell.trySet(1, 2, 3, ENTRY));
             handle.markDirty();
         });
 
@@ -124,13 +124,13 @@ class DimensionRuntimeTest {
         }
 
         openRuntime(RAISED_STORED_LEVEL);
-        runtime.coverage().cover(CHUNK_X, CHUNK_Z);
-        runtime.coverage().persist(CHUNK_X, CHUNK_Z);
+        runtime.getCoverage().tryCover(CHUNK_X, CHUNK_Z);
+        runtime.getCoverage().persist(CHUNK_X, CHUNK_Z);
         runtime.close();
 
         Map<Long, Integer> columns = new HashMap<>();
         try (CellStore reopened = SqliteCellStore.open(folder, LOWEST_STORED_LEVEL, NO_GRACE_MILLIS, clock::get)) {
-            reopened.readColumns((chunk, lowestLevel, current) -> columns.put(chunk, lowestLevel));
+            reopened.readColumns((chunk, lowestLevel, isCurrent) -> columns.put(chunk, lowestLevel));
         }
 
         assertEquals(Map.of(ColumnCoverage.pack(CHUNK_X, CHUNK_Z), LOWEST_STORED_LEVEL), columns);
@@ -163,7 +163,7 @@ class DimensionRuntimeTest {
     void closingTheRuntimeWaitsForASectionJobInsideItsMerge() throws InterruptedException {
         openRuntime(LOWEST_STORED_LEVEL, harness.register(INGEST_SERVICE, SectionPyramid::new));
         HeldMerge merge = holdTheFirstChange();
-        IngestColumns.submit(runtime.ingest(), column());
+        IngestColumns.submit(runtime.getIngest(), column());
         WorkerHarness.await(merge.entered());
 
         assertEquals(STORED_LEVELS, changesSeenByTheClose(merge),
@@ -176,7 +176,7 @@ class DimensionRuntimeTest {
         openRuntime(LOWEST_STORED_LEVEL);
         HeldMerge merge = holdTheFirstChange();
         SavedColumn column = column();
-        harness.service().enqueue(scratch -> runtime.ingest().ingestColumn(column, new SectionPyramid()));
+        harness.getService().enqueue(scratch -> runtime.getIngest().tryIngestColumn(column, new SectionPyramid()));
         WorkerHarness.await(merge.entered());
 
         assertEquals(STORED_LEVELS, changesSeenByTheClose(merge),
@@ -208,12 +208,12 @@ class DimensionRuntimeTest {
     @Test
     void closingTheRuntimeWithACellTheStoreRefusedLeavesItsColumnsOutdated() throws SQLException {
         openRuntime(LOWEST_STORED_LEVEL);
-        runtime.coverage().cover(CHUNK_X, CHUNK_Z);
-        runtime.coverage().persist(CHUNK_X, CHUNK_Z);
+        runtime.getCoverage().tryCover(CHUNK_X, CHUNK_Z);
+        runtime.getCoverage().persist(CHUNK_X, CHUNK_Z);
         execute(REFUSE_CELL_WRITES);
         harness.run(() -> {
-            CellHandle handle = runtime.cells().open(KEY);
-            handle.withCell(cell -> cell.set(1, 2, 3, ENTRY));
+            CellHandle handle = runtime.getCells().open(KEY);
+            handle.withCell(cell -> cell.trySet(1, 2, 3, ENTRY));
             handle.markDirty();
         });
 
@@ -237,7 +237,7 @@ class DimensionRuntimeTest {
     }
 
     private void ingestTheColumn(WorkService<SectionPyramid> ingest) {
-        IngestColumns.submit(runtime.ingest(), column());
+        IngestColumns.submit(runtime.getIngest(), column());
         CountDownLatch merged = new CountDownLatch(1);
         ingest.enqueue(pyramid -> merged.countDown());
         WorkerHarness.await(merged);
@@ -274,7 +274,7 @@ class DimensionRuntimeTest {
             merge.changes().incrementAndGet();
             merge.entered().countDown();
             WorkerHarness.await(merge.letGo());
-            runtime.cells().release(handle);
+            runtime.getCells().release(handle);
         });
         return merge;
     }
@@ -305,9 +305,9 @@ class DimensionRuntimeTest {
     }
 
     private long sectionCell(int level) {
-        return runtime.frame().keyAt(level, CHUNK_X * SectionPyramid.SECTION_SIDE,
-                (MIN_SECTION_Y + IngestColumns.BOTTOM) * SectionPyramid.SECTION_SIDE,
-                CHUNK_Z * SectionPyramid.SECTION_SIDE);
+        return runtime.getFrame().keyAt(level, CHUNK_X * SectionPyramid.SECTION_SIDE_BLOCKS,
+                (MIN_SECTION_Y + IngestColumns.BOTTOM) * SectionPyramid.SECTION_SIDE_BLOCKS,
+                CHUNK_Z * SectionPyramid.SECTION_SIDE_BLOCKS);
     }
 
     private static SavedColumn column() {

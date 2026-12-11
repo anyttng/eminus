@@ -6,11 +6,11 @@ import com.eminus.cell.VoxelEntry;
 final class DrawnModels {
     static final int NO_SEABED = -5;
 
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int FIRST_LAYER = 0;
-    private static final int LAST_LAYER = SIDE - 1;
+    private static final int LAST_LAYER = SIDE_VOXELS - 1;
     private static final int LAYER_BELOW = -1;
-    private static final int LAYER_ABOVE = SIDE;
+    private static final int LAYER_ABOVE = SIDE_VOXELS;
 
     private final MeshScratch scratch;
     private final MeshModels models;
@@ -25,7 +25,7 @@ final class DrawnModels {
     }
 
     int at(int state, int atX, int atY, int atZ) {
-        return scratch.voxelModels().at(models, state, atX, atY, atZ, whenBaked);
+        return scratch.getVoxelModels().at(models, state, atX, atY, atZ, whenBaked);
     }
 
     int facing(long entry, int atX, int atY, int atZ) {
@@ -38,35 +38,35 @@ final class DrawnModels {
         }
 
         int state = VoxelEntry.state(entry);
-        int fluidModel = scratch.voxelModels().fluid(models, state, whenBaked);
+        int fluidModel = scratch.getVoxelModels().fluid(models, state, whenBaked);
         return fluidModel == MeshModels.NO_FLUID ? at(state, atX, atY, atZ) : fluidModel;
     }
 
     int drawn(int surfaceModel, int atX, int atY, int atZ) {
-        int submergedModel = models.submergedModelId(surfaceModel);
+        int submergedModel = models.getSubmergedModelId(surfaceModel);
         if (submergedModel == surfaceModel) {
             return surfaceModel;
         }
 
-        if (!held(atX, atY + 1, atZ)) {
+        if (!isHeld(atX, atY + 1, atZ)) {
             return surfaceModel;
         }
 
-        long above = scratch.voxels().entry(atX, atY + 1, atZ);
+        long above = scratch.getVoxels().getEntry(atX, atY + 1, atZ);
         int aboveModel = facingFluid(above, atX, atY + 1, atZ);
         if (aboveModel == MeshModels.MISSING) {
             return MeshModels.MISSING;
         }
 
-        return models.submergedModelId(aboveModel) == submergedModel ? submergedModel : surfaceModel;
+        return models.getSubmergedModelId(aboveModel) == submergedModel ? submergedModel : surfaceModel;
     }
 
     int seabed(int atX, int atY, int atZ) {
-        CellVoxels voxels = scratch.voxels();
-        long above = voxels.entry(atX, atY, atZ);
+        CellVoxels voxels = scratch.getVoxels();
+        long above = voxels.getEntry(atX, atY, atZ);
         for (int down = atY - 1; down >= FIRST_LAYER; down--) {
-            long entry = voxels.entry(atX, down, atZ);
-            if (solid(entry)) {
+            long entry = voxels.getEntry(atX, down, atZ);
+            if (isSolid(entry)) {
                 seabedLight = above;
                 return at(VoxelEntry.state(entry), atX, down, atZ);
             }
@@ -74,15 +74,15 @@ final class DrawnModels {
             above = entry;
         }
 
-        if (!voxels.belowLoaded()) {
+        if (!voxels.isBelowLoaded()) {
             return NO_SEABED;
         }
 
         for (int down = LAST_LAYER; down >= FIRST_LAYER; down--) {
-            long entry = voxels.below(atX, down, atZ);
-            if (solid(entry)) {
+            long entry = voxels.getBelow(atX, down, atZ);
+            if (isSolid(entry)) {
                 seabedLight = above;
-                return at(VoxelEntry.state(entry), atX, down - SIDE, atZ);
+                return at(VoxelEntry.state(entry), atX, down - SIDE_VOXELS, atZ);
             }
 
             above = entry;
@@ -91,23 +91,23 @@ final class DrawnModels {
         return NO_SEABED;
     }
 
-    long seabedLight() {
+    long getSeabedLight() {
         return seabedLight;
     }
 
-    private boolean solid(long entry) {
-        return !VoxelEntry.isAir(entry) && models.solid(VoxelEntry.state(entry));
+    private boolean isSolid(long entry) {
+        return !VoxelEntry.isAir(entry) && models.isSolid(VoxelEntry.state(entry));
     }
 
-    private static boolean held(int atX, int atY, int atZ) {
-        return outside(atX) + outside(atY) + outside(atZ) <= 1 && reaches(atX) && reaches(atY) && reaches(atZ);
+    private static boolean isHeld(int atX, int atY, int atZ) {
+        return outside(atX) + outside(atY) + outside(atZ) <= 1 && isWithinReach(atX) && isWithinReach(atY) && isWithinReach(atZ);
     }
 
     private static int outside(int at) {
-        return at < 0 || at >= SIDE ? 1 : 0;
+        return at < 0 || at >= SIDE_VOXELS ? 1 : 0;
     }
 
-    private static boolean reaches(int at) {
+    private static boolean isWithinReach(int at) {
         return at >= LAYER_BELOW && at <= LAYER_ABOVE;
     }
 }

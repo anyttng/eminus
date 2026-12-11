@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 public interface BlockTints {
-    List<TintSource> sources(BlockState state);
+    List<TintSource> getSources(BlockState state);
 
     @Nullable TintSource source(BlockState state, int layer);
 }

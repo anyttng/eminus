@@ -47,11 +47,11 @@ final class DhMaterials {
             return AIR;
         }
 
-        boolean lit = state.getLightEmission() > DARK;
+        boolean isLit = state.getLightEmission() > DARK;
         if (state.getBlock() instanceof LiquidBlock) {
-            return lit ? LAVA : WATER;
+            return isLit ? LAVA : WATER;
         }
-        if (lit) {
+        if (isLit) {
             return ILLUMINATED;
         }
         if (state.getBlock() instanceof LeavesBlock) {

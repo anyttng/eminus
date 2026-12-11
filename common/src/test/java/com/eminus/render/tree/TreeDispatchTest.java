@@ -1,6 +1,7 @@
 package com.eminus.render.tree;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
@@ -33,13 +34,24 @@ class TreeDispatchTest {
 
     @Test
     void aRebuildOfAChildAlreadyDrawnLeavesTheBudgetWhole() {
-        child.meshed(TestMeshes.summary(child.key(), OccupancyMask.EMPTY));
+        child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
 
         dispatch.build(child, PRIORITY, false);
         assertEquals(RequestBudget.MAX_PER_WALK, dispatch.budget(FREE));
 
         dispatch.settle(child);
         assertEquals(RequestBudget.MAX_PER_WALK, dispatch.budget(FREE));
+    }
+
+    @Test
+    void aFirstBuildWaitsSinceItsPlaceWentEmptyAndARebuildSinceItIsAsked() {
+        dispatch.build(child, PRIORITY, false);
+        assertEquals(child.getEmptySinceNanos(), builds.take().waitingSinceNanos());
+
+        child.meshed(TestMeshes.summary(child.getKey(), OccupancyMask.EMPTY));
+        long beforeRebuildNanos = System.nanoTime();
+        dispatch.build(child, PRIORITY, false);
+        assertTrue(builds.take().waitingSinceNanos() >= beforeRebuildNanos);
     }
 
     @Test

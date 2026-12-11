@@ -21,8 +21,8 @@ class Std140Test {
     void theFarFrameOffsetsAreTheShaders() {
         assertEquals(List.of(0, 64, 128, 132, 136, 140, 144, 148, 160, 172, 176, 180, 184, 188, 192, 208, 224, 236,
                 240, 244, 248, 252, 256, 260, 264, 268),
-                FarFrame.BLOCK.members().stream().map(Std140.Member::offset).toList());
-        assertEquals(272, FarFrame.BLOCK.size());
+                FarFrame.BLOCK.getMembers().stream().map(Std140.Member::getOffsetBytes).toList());
+        assertEquals(272, FarFrame.BLOCK.sealSizeBytes());
     }
 
     @Test
@@ -35,7 +35,7 @@ class Std140Test {
         Std140.Member color = block.add(Std140.Type.VEC4, "Color");
         Std140.Member offset = block.add(Std140.Type.VEC3, "Offset");
 
-        ByteBuffer written = block.into(direct(block.size()))
+        ByteBuffer written = block.into(direct(block.sealSizeBytes()))
                 .putVec3(offset, -0.75F, -0.5F, -0.25F)
                 .putVec4(color, VECTOR)
                 .putFloat(scale, 0.5F)
@@ -61,7 +61,7 @@ class Std140Test {
         block.add(Std140.Type.FLOAT, "Value");
         Std140.Member foreign = Std140.block("Other").add(Std140.Type.FLOAT, "Value");
 
-        assertThrows(IllegalArgumentException.class, () -> block.into(direct(block.size())).putFloat(foreign, 1.0F));
+        assertThrows(IllegalArgumentException.class, () -> block.into(direct(block.sealSizeBytes())).putFloat(foreign, 1.0F));
     }
 
     @Test
@@ -70,19 +70,19 @@ class Std140Test {
         Std140.Member first = block.add(Std140.Type.FLOAT, "First");
         block.add(Std140.Type.FLOAT, "Second");
 
-        assertThrows(IllegalStateException.class, () -> block.into(direct(block.size())).putFloat(first, 1.0F).get());
+        assertThrows(IllegalStateException.class, () -> block.into(direct(block.sealSizeBytes())).putFloat(first, 1.0F).get());
     }
 
     @Test
     void aMemberAddedAfterSizingIsRefused() {
         Std140.Block block = Std140.block("Sized");
         block.add(Std140.Type.FLOAT, "First");
-        block.size();
+        block.sealSizeBytes();
 
         assertThrows(IllegalStateException.class, () -> block.add(Std140.Type.FLOAT, "Late"));
     }
 
-    private static ByteBuffer direct(int size) {
-        return ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder());
+    private static ByteBuffer direct(int sizeBytes) {
+        return ByteBuffer.allocateDirect(sizeBytes).order(ByteOrder.nativeOrder());
     }
 }

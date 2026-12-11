@@ -31,8 +31,8 @@ final class VariantPick {
     }
 
     static int lookup(int[] table, int selection) {
-        int entries = table.length / ENTRY_WORDS;
-        for (int entry = 0; entry < entries; entry++) {
+        int entryCount = table.length / ENTRY_WORDS;
+        for (int entry = 0; entry < entryCount; entry++) {
             if (selection < table[entry * ENTRY_WORDS]) {
                 return table[entry * ENTRY_WORDS + 1];
             }

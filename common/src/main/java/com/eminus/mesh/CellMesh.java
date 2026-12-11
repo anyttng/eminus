@@ -4,7 +4,7 @@ import com.eminus.cell.OccupancyMask;
 
 @SuppressWarnings("ArrayRecordComponent")
 public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, int[] groupStart, int[] groupCount,
-        int[] groupSolid, long[] colors, boolean missingColumns, long grandchildren, boolean readsBelow) {
+        int[] groupSolid, long[] colors, boolean hasMissingColumns, long grandchildren, boolean isReadingBelow) {
     public CellMesh(long key, int occupancy, long[] quads, int[] groupStart, int[] groupCount, long[] colors) {
         this(key, occupancy, quads, new long[0], groupStart, groupCount, new int[QuadGroups.COUNT], colors);
     }
@@ -24,31 +24,31 @@ public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, 
                 new long[0]);
     }
 
-    public int quadCount() {
+    public int getQuadCount() {
         return quads.length;
     }
 
     public MeshSummary summary() {
-        return new MeshSummary(key, occupancy, quads.length, groupCount[QuadGroups.TRANSLUCENT], missingColumns,
-                grandchildren, readsBelow);
+        return new MeshSummary(key, occupancy, quads.length, groupCount[QuadGroups.TRANSLUCENT], hasMissingColumns,
+                grandchildren, isReadingBelow);
     }
 
     public CellMesh lackingColumns() {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors, true,
-                grandchildren, readsBelow);
+                grandchildren, isReadingBelow);
     }
 
     public CellMesh withGrandchildren(long mask) {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors,
-                missingColumns, mask, readsBelow);
+                hasMissingColumns, mask, isReadingBelow);
     }
 
-    public CellMesh readingBelow(boolean read) {
+    public CellMesh readingBelow(boolean isReadingBelow) {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors,
-                missingColumns, grandchildren, read);
+                hasMissingColumns, grandchildren, isReadingBelow);
     }
 
-    public int slotCount() {
+    public int getSlotCount() {
         return quads.length + occlusion.length + colors.length;
     }
 
@@ -56,31 +56,31 @@ public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, 
         return quads.length == 0;
     }
 
-    public int groupStart(int group) {
+    public int getGroupStart(int group) {
         return groupStart[group];
     }
 
-    public int groupCount(int group) {
+    public int getGroupCount(int group) {
         return groupCount[group];
     }
 
-    public int groupSolid(int group) {
+    public int getGroupSolid(int group) {
         return groupSolid[group];
     }
 
-    public long quad(int index) {
+    public long getQuad(int index) {
         return quads[index];
     }
 
-    public int occlusion(int index) {
+    public int getOcclusion(int index) {
         return OcclusionWord.unpack(occlusion, quads.length, index);
     }
 
-    public int color(long quad) {
+    public int getColor(long quad) {
         return MeshBuffer.colorOf(colors[Quad.colorIndex(quad)]);
     }
 
-    public int placement(long quad) {
+    public int getPlacement(long quad) {
         return MeshBuffer.placementOf(colors[Quad.colorIndex(quad)]);
     }
 }

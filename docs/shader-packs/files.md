@@ -38,12 +38,14 @@ With neither key set, the translucent program blends as the game's translucent t
 
 ## Macros
 
-Defined in every program of the pack while Eminus is installed:
+Eminus defines two macros in every program of the pack on OpenGL, and on Vulkan from Minecraft 26.3.
 
 | Macro | Value |
 | --- | --- |
 | `EMINUS` | defined, empty |
 | `EMINUS_CONTRACT_VERSION` | `9` |
+
+Keep every use of an `eminus` name in your other programs under `#if defined EMINUS`, so your pack builds wherever they are not defined.
 
 `EMINUS_CONTRACT_VERSION` rises with an Eminus release that changes the contract. Code written against these pages tests it, and a player on an older Eminus gets your pack without that code:
 

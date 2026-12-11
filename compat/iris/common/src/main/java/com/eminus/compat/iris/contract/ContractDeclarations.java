@@ -10,7 +10,7 @@ import com.eminus.compat.iris.PackContract;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
 
-public record ContractDeclarations(IntSet moved, boolean packCuts) {
+public record ContractDeclarations(IntSet moved, boolean isPackCutting) {
     public static final ContractDeclarations NONE = new ContractDeclarations(IntSet.of(), false);
 
     private static final Pattern CONTINUED_OVER_BLANK = Pattern.compile("\\\\\\n\\s*\\n");
@@ -25,6 +25,6 @@ public record ContractDeclarations(IntSet moved, boolean packCuts) {
         }
 
         return new ContractDeclarations(MovedBlocks.parse(properties.getProperty(PackContract.MOVED_KEY)),
-                DeclaredCutout.packCuts(properties.getProperty(PackContract.CUTOUT_KEY)));
+                DeclaredCutout.isPackCutting(properties.getProperty(PackContract.CUTOUT_KEY)));
     }
 }

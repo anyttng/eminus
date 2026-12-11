@@ -23,21 +23,21 @@ final class TranslucentOrder {
         int face = Quad.face(quad);
         Direction direction = Direction.from3DDataValue(face);
         Direction.Axis axis = direction.getAxis();
-        boolean positive = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        boolean isPositive = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         int modelId = Quad.modelId(quad);
-        int metadata = models.metadata(modelId);
-        boolean fluid = ModelMetadata.has(metadata, ModelMetadata.FLUID);
-        float inset = models.inset(modelId, face);
+        int metadata = models.getMetadata(modelId);
+        boolean isFluid = ModelMetadata.has(metadata, ModelMetadata.FLUID);
+        float insetVoxels = models.getInsetVoxels(modelId, face);
 
-        float depth = FacePlacement.depth(direction, inset, QuadPlacement.lowGap(level, placement),
-                QuadPlacement.highGap(level, placement), DetailLevel.blocksPerVoxel(level),
+        float depthVoxels = FacePlacement.depthVoxels(direction, insetVoxels, QuadPlacement.lowGapBlocks(level, placement),
+                QuadPlacement.highGapBlocks(level, placement), DetailLevel.blocksPerVoxel(level),
                 ModelMetadata.has(metadata, ModelMetadata.INWARD));
-        int offset = QuadPlacement.offset(level, fluid, placement);
-        depth += (float) axis.choose(QuadOffset.x(offset), QuadOffset.y(offset), QuadOffset.z(offset));
+        int offset = QuadPlacement.offset(level, isFluid, placement);
+        depthVoxels += (float) axis.choose(QuadOffset.x(offset), QuadOffset.y(offset), QuadOffset.z(offset));
 
         int voxel = axis.choose(Quad.x(quad), Quad.y(quad), Quad.z(quad)) + MARGIN_VOXELS;
-        int plane = voxel * STEPS_PER_VOXEL + Math.round(depth * STEPS_PER_VOXEL);
-        return face << FACE_SHIFT | (positive ? plane : FARTHEST_PLANE - plane);
+        int plane = voxel * STEPS_PER_VOXEL + Math.round(depthVoxels * STEPS_PER_VOXEL);
+        return face << FACE_SHIFT | (isPositive ? plane : FARTHEST_PLANE - plane);
     }
 
     private TranslucentOrder() {

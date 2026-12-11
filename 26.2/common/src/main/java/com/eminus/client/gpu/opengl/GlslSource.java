@@ -25,7 +25,7 @@ public final class GlslSource {
     private GlslSource() {
     }
 
-    public static String compose(String source, List<PipelineSpec.Define> defines,
+    public static String compose(String source, List<PipelineSpec.Define> defines, boolean isVertexIndexAliased,
             Function<Location, Optional<String>> includes) {
         ImportedVersion imported = new ImportedVersion();
         List<String> lines = new ArrayList<>();
@@ -34,14 +34,16 @@ public final class GlslSource {
         }
 
         StringBuilder composed = new StringBuilder();
-        boolean versionSeen = false;
+        boolean isVersionSeen = false;
         for (String line : lines) {
-            if (versionSeen || !line.stripLeading().startsWith(VERSION)) {
+            if (isVersionSeen || !line.stripLeading().startsWith(VERSION)) {
                 composed.append(line).append(LINE);
             } else {
-                versionSeen = true;
+                isVersionSeen = true;
                 composed.append(raised(line, imported.highest)).append(LINE);
-                composed.append(VERTEX_INDEX_ALIAS).append(LINE);
+                if (isVertexIndexAliased) {
+                    composed.append(VERTEX_INDEX_ALIAS).append(LINE);
+                }
                 for (PipelineSpec.Define define : defines) {
                     composed.append(defineLine(define)).append(LINE);
                 }

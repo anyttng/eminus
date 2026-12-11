@@ -82,11 +82,11 @@ public final class VoxelEntry {
         return (int) ((entry >>> GAPS_SHIFT) & GAPS_MASK);
     }
 
-    public static int lowGap(long entry) {
+    public static int lowGapBlocks(long entry) {
         return lowGapOf(gaps(entry));
     }
 
-    public static int highGap(long entry) {
+    public static int highGapBlocks(long entry) {
         return highGapOf(gaps(entry));
     }
 
@@ -98,8 +98,8 @@ public final class VoxelEntry {
         return (gaps >>> HIGH_GAP_SHIFT) & NIBBLE_MASK;
     }
 
-    public static long withGaps(long entry, int lowGap, int highGap) {
-        long gaps = ((long) (highGap & NIBBLE_MASK) << HIGH_GAP_SHIFT) | ((lowGap & NIBBLE_MASK) << LOW_GAP_SHIFT);
+    public static long withGaps(long entry, int lowGapBlocks, int highGapBlocks) {
+        long gaps = ((long) (highGapBlocks & NIBBLE_MASK) << HIGH_GAP_SHIFT) | ((lowGapBlocks & NIBBLE_MASK) << LOW_GAP_SHIFT);
         return (entry & ~(GAPS_MASK << GAPS_SHIFT)) | (gaps << GAPS_SHIFT);
     }
 

@@ -17,10 +17,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class OcclusionTestTest {
     private static final int BLOCK = 16;
-    private static final int PIXEL_WIDTH = 160;
-    private static final int PIXEL_HEIGHT = 96;
-    private static final int TEXEL_WIDTH = PIXEL_WIDTH / BLOCK;
-    private static final int TEXEL_HEIGHT = PIXEL_HEIGHT / BLOCK;
+    private static final int WIDTH_PIXELS = 160;
+    private static final int HEIGHT_PIXELS = 96;
+    private static final int WIDTH_TEXELS = WIDTH_PIXELS / BLOCK;
+    private static final int HEIGHT_TEXELS = HEIGHT_PIXELS / BLOCK;
     private static final float FOV = (float) Math.toRadians(70.0);
     private static final float NEAR = 0.5F;
     private static final float FAR = 1000.0F;
@@ -35,15 +35,15 @@ class OcclusionTestTest {
     private static final int GUARD_PIXELS = 1;
 
     private record Scene(DepthConvention depth, Matrix4f viewProjection) {
-        static Scene of(boolean reversed) {
-            DepthConvention depth = DepthConvention.of(true, reversed);
-            float aspect = (float) PIXEL_WIDTH / PIXEL_HEIGHT;
-            return new Scene(depth, reversed ? new Matrix4f().perspective(FOV, aspect, FAR, NEAR, true)
+        static Scene of(boolean isReversed) {
+            DepthConvention depth = DepthConvention.of(true, isReversed);
+            float aspect = (float) WIDTH_PIXELS / HEIGHT_PIXELS;
+            return new Scene(depth, isReversed ? new Matrix4f().perspective(FOV, aspect, FAR, NEAR, true)
                     : new Matrix4f().perspective(FOV, aspect, NEAR, FAR, true));
         }
 
-        float depthAt(float distance) {
-            Vector4f point = viewProjection.transform(new Vector4f(0.0F, 0.0F, -distance, 1.0F));
+        float depthAt(float distanceBlocks) {
+            Vector4f point = viewProjection.transform(new Vector4f(0.0F, 0.0F, -distanceBlocks, 1.0F));
             return point.z / point.w;
         }
 
@@ -57,21 +57,21 @@ class OcclusionTestTest {
                 bytes.putFloat(texel);
             }
             OcclusionTest test = new OcclusionTest(depth, BLOCK);
-            test.load(bytes.flip(), TEXEL_WIDTH, TEXEL_HEIGHT, PIXEL_WIDTH, PIXEL_HEIGHT, guardPixels, viewProjection,
+            test.load(bytes.flip(), WIDTH_TEXELS, HEIGHT_TEXELS, WIDTH_PIXELS, HEIGHT_PIXELS, guardPixels, viewProjection,
                     EYE_X, EYE_Y, EYE_Z, 0L);
             return test;
         }
 
-        float[] wall(float distance) {
-            float[] texels = new float[TEXEL_WIDTH * TEXEL_HEIGHT];
-            Arrays.fill(texels, depthAt(distance));
+        float[] wall(float distanceBlocks) {
+            float[] texels = new float[WIDTH_TEXELS * HEIGHT_TEXELS];
+            Arrays.fill(texels, depthAt(distanceBlocks));
             return texels;
         }
 
         float[] wallOpenAtColumn(int column) {
             float[] texels = wall(WALL);
-            for (int row = 0; row < TEXEL_HEIGHT; row++) {
-                texels[row * TEXEL_WIDTH + column] = (float) depth.farthest();
+            for (int row = 0; row < HEIGHT_TEXELS; row++) {
+                texels[row * WIDTH_TEXELS + column] = (float) depth.farthest();
             }
             return texels;
         }
@@ -84,7 +84,7 @@ class OcclusionTestTest {
         }
 
         private static float ndcX(float pixel) {
-            return pixel / PIXEL_WIDTH * 2.0F - 1.0F;
+            return pixel / WIDTH_PIXELS * 2.0F - 1.0F;
         }
     }
 
@@ -103,85 +103,85 @@ class OcclusionTestTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aWallInFrontHidesTheBox(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aWallInFrontHidesTheBox(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
 
-        assertTrue(scene.test(scene.wall(WALL)).hidden(BEHIND));
+        assertTrue(scene.test(scene.wall(WALL)).isHidden(BEHIND));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void oneTexelOfSkyUnderTheBoxShowsIt(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void oneTexelOfSkyUnderTheBoxShowsIt(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         float[] texels = scene.wall(WALL);
-        texels[(TEXEL_HEIGHT / 2) * TEXEL_WIDTH + TEXEL_WIDTH / 2] = (float) scene.depth().farthest();
+        texels[(HEIGHT_TEXELS / 2) * WIDTH_TEXELS + WIDTH_TEXELS / 2] = (float) scene.depth().farthest();
 
-        assertFalse(scene.test(texels).hidden(BEHIND));
+        assertFalse(scene.test(texels).isHidden(BEHIND));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aBoxInFrontOfTheWallIsVisible(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aBoxInFrontOfTheWallIsVisible(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
 
-        assertFalse(scene.test(scene.wall(WALL)).hidden(box(-1.0, -1.0, -10.0, 1.0, 1.0, -8.0)));
+        assertFalse(scene.test(scene.wall(WALL)).isHidden(box(-1.0, -1.0, -10.0, 1.0, 1.0, -8.0)));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aBoxReachingBehindTheCameraIsVisible(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aBoxReachingBehindTheCameraIsVisible(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
 
-        assertFalse(scene.test(scene.wall(NEAR)).hidden(box(-1.0, -1.0, -60.0, 1.0, 1.0, 5.0)));
+        assertFalse(scene.test(scene.wall(NEAR)).isHidden(box(-1.0, -1.0, -60.0, 1.0, 1.0, 5.0)));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aBoxTouchingTheWallDepthIsVisible(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aBoxTouchingTheWallDepthIsVisible(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         float[] texels = scene.wall(50.0F);
 
-        assertFalse(scene.test(texels).hidden(BEHIND));
+        assertFalse(scene.test(texels).isHidden(BEHIND));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aWallOneUlpBeforeTheBoxFaceLeavesItVisible(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aWallOneUlpBeforeTheBoxFaceLeavesItVisible(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         float face = scene.depthAt(50.0F);
         float[] texels = scene.wall(50.0F);
-        Arrays.fill(texels, reversed ? Math.nextUp(face) : Math.nextDown(face));
+        Arrays.fill(texels, isReversed ? Math.nextUp(face) : Math.nextDown(face));
 
-        assertFalse(scene.test(texels).hidden(BEHIND));
+        assertFalse(scene.test(texels).isHidden(BEHIND));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void theGuardKeepsABoxHalfAPixelFromAnOpenTexel(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void theGuardKeepsABoxHalfAPixelFromAnOpenTexel(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         float[] texels = scene.wallOpenAtColumn(OPEN_COLUMN);
         float[] box = scene.boxInsideColumn(OPEN_COLUMN + 1, HALF_PIXEL);
 
-        assertTrue(scene.test(texels).hidden(box));
-        assertFalse(scene.test(texels, GUARD_PIXELS).hidden(box));
+        assertTrue(scene.test(texels).isHidden(box));
+        assertFalse(scene.test(texels, GUARD_PIXELS).isHidden(box));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aTestHoldsOnlyNearTheEyeItWasTakenFrom(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aTestHoldsOnlyNearTheEyeItWasTakenFrom(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         OcclusionTest test = scene.test(scene.wall(WALL));
 
-        assertTrue(test.takenNear(EYE_X + 1.0, EYE_Y, EYE_Z, 2.0));
-        assertFalse(test.takenNear(EYE_X, EYE_Y + 3.0, EYE_Z, 2.0));
+        assertTrue(test.isTakenNear(EYE_X + 1.0, EYE_Y, EYE_Z, 2.0));
+        assertFalse(test.isTakenNear(EYE_X, EYE_Y + 3.0, EYE_Z, 2.0));
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aBoxReachingPastTheScreenEdgeIsVisibleBehindAFullWall(boolean reversed) {
-        Scene scene = Scene.of(reversed);
+    void aBoxReachingPastTheScreenEdgeIsVisibleBehindAFullWall(boolean isReversed) {
+        Scene scene = Scene.of(isReversed);
         float[] edge = box(-200.0, -2.0, -60.0, -20.0, 2.0, -50.0);
 
-        assertFalse(scene.test(scene.wall(WALL)).hidden(edge));
+        assertFalse(scene.test(scene.wall(WALL)).isHidden(edge));
     }
 }

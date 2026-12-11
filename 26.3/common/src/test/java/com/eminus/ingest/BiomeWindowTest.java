@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 class BiomeWindowTest {
     private static final long SEED = 0x5EED_1234_ABCDL;
-    private static final int BIOMES = 5;
+    private static final int BIOME_COUNT = 5;
     private static final int[][] SECTIONS = {{0, 0, 0}, {-1, 4, -1}, {3, -2, -7}};
 
     private static final List<Holder<Biome>> HOLDERS = new ArrayList<>();
@@ -29,7 +29,7 @@ class BiomeWindowTest {
     @BeforeAll
     static void bootstrapVanilla() {
         VanillaBootstrap.ensure();
-        for (int biome = 0; biome < BIOMES; biome++) {
+        for (int biome = 0; biome < BIOME_COUNT; biome++) {
             HOLDERS.add(Holder.direct(null));
         }
     }
@@ -37,16 +37,16 @@ class BiomeWindowTest {
     @Test
     void everyBlockOfTheSectionGetsTheBiomeTheGameGivesIt() {
         BiomeResolver world = (quartX, quartY, quartZ) ->
-                HOLDERS.get(Math.floorMod(quartX * 3 + quartY * 5 + quartZ * 7, BIOMES));
+                HOLDERS.get(Math.floorMod(quartX * 3 + quartY * 5 + quartZ * 7, BIOME_COUNT));
         BiomeManager game = new BiomeManager(world, SEED);
 
         for (int[] section : SECTIONS) {
             BiomeWindow window = BiomeWindow.capture(world, section[0], section[1], section[2], SEED);
-            assertFalse(window.uniform());
+            assertFalse(window.isUniform());
 
-            for (int y = 0; y < SectionPyramid.SECTION_SIDE; y++) {
-                for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-                    for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+            for (int y = 0; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
+                for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+                    for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                         assertSame(game.getBiome(SectionPos.sectionToBlockCoord(section[0]) + x,
                                 SectionPos.sectionToBlockCoord(section[1]) + y,
                                 SectionPos.sectionToBlockCoord(section[2]) + z), window.at(x, y, z));
@@ -59,15 +59,15 @@ class BiomeWindowTest {
     @Test
     void aBlockWhoseChosenSampleLiesInAMissingChunkHasNoBiome() {
         BiomeResolver world = (quartX, quartY, quartZ) -> quartX < QuartPos.fromSection(1)
-                ? HOLDERS.get(Math.floorMod(quartZ, BIOMES))
+                ? HOLDERS.get(Math.floorMod(quartZ, BIOME_COUNT))
                 : null;
         BiomeManager game = new BiomeManager(world, SEED);
         BiomeWindow window = BiomeWindow.capture(world, 0, 0, 0, SEED);
         int missing = 0;
 
-        for (int y = 0; y < SectionPyramid.SECTION_SIDE; y++) {
-            for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-                for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int y = 0; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
+            for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+                for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                     Holder<Biome> expected = game.getBiome(x, y, z);
                     assertSame(expected, window.at(x, y, z));
                     if (expected == null) {
@@ -78,7 +78,7 @@ class BiomeWindowTest {
         }
 
         assertTrue(missing > 0);
-        assertTrue(missing < SectionPyramid.SECTION_SIDE * SectionPyramid.SECTION_SIDE * SectionPyramid.SECTION_SIDE);
+        assertTrue(missing < SectionPyramid.SECTION_SIDE_BLOCKS * SectionPyramid.SECTION_SIDE_BLOCKS * SectionPyramid.SECTION_SIDE_BLOCKS);
     }
 
     @Test
@@ -86,8 +86,8 @@ class BiomeWindowTest {
         Holder<Biome> only = HOLDERS.getFirst();
         BiomeWindow window = BiomeWindow.capture((quartX, quartY, quartZ) -> only, 2, 1, -3, SEED);
 
-        assertTrue(window.uniform());
+        assertTrue(window.isUniform());
         assertSame(only, window.at(0, 0, 0));
-        assertSame(only, window.at(SectionPyramid.SECTION_SIDE - 1, 7, 9));
+        assertSame(only, window.at(SectionPyramid.SECTION_SIDE_BLOCKS - 1, 7, 9));
     }
 }

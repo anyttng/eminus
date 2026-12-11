@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
+import com.eminus.gpu.Format;
 import com.eminus.gpu.Location;
+import com.eminus.gpu.texture.TextureUsage;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.GpuOutOfMemoryException;
@@ -24,10 +27,10 @@ import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL14C;
 import org.lwjgl.opengl.GL30C;
 
-final class GameHandles {
-    static final int GAME_TRACKED_TEXTURE_UNITS = 12;
+public final class GameHandles {
+    static final int GAME_TRACKED_TEXTURE_UNIT_COUNT = 12;
 
-    private static final boolean LIGHTMAP_HALF_TEXEL = true;
+    private static final boolean IS_LIGHTMAP_HALF_TEXEL = true;
     private static final String MAIN_COLOR = "the main target always has a color texture";
     private static final String MAIN_DEPTH = "the main target always has a depth texture";
 
@@ -38,26 +41,26 @@ final class GameHandles {
     }
 
     static Handle mainColor() {
-        return handle(Objects.requireNonNull(target().getColorTextureView(), MAIN_COLOR));
+        return handle(Objects.requireNonNull(getTarget().getColorTextureView(), MAIN_COLOR));
     }
 
     static Handle mainDepth() {
-        return handle(Objects.requireNonNull(target().getDepthTextureView(), MAIN_DEPTH));
+        return handle(Objects.requireNonNull(getTarget().getDepthTextureView(), MAIN_DEPTH));
     }
 
     static Handle lightmap() {
         return handle(Minecraft.getInstance().gameRenderer.lightmap());
     }
 
-    static boolean depthReversed() {
+    static boolean isDepthReversed() {
         return DepthStencilState.DEFAULT.depthTest() == CompareOp.GREATER_THAN_OR_EQUAL;
     }
 
-    static boolean lightmapHalfTexel() {
-        return LIGHTMAP_HALF_TEXEL;
+    static boolean isLightmapHalfTexel() {
+        return IS_LIGHTMAP_HALF_TEXEL;
     }
 
-    static Optional<String> resource(Location file) throws IOException {
+    public static Optional<String> resource(Location file) throws IOException {
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager()
                 .getResource(Identifier.fromNamespaceAndPath(file.namespace(), file.path()));
         if (resource.isEmpty()) {
@@ -72,12 +75,17 @@ final class GameHandles {
         return new GpuOutOfMemoryException(message);
     }
 
-    private static RenderTarget target() {
+    private static RenderTarget getTarget() {
         return Minecraft.getInstance().gameRenderer.mainRenderTarget();
     }
 
     private static Handle handle(GpuTextureView view) {
         return new Handle(view, ((FrameBufferAttachment) view).glId());
+    }
+
+    static Optional<OpenGlTexture.DeviceTexture> createDeviceTexture(String label, Set<TextureUsage> usage, Format format,
+            int widthTexels, int heightTexels, int mipCount) {
+        return Optional.empty();
     }
 
     static int genTexture() {
@@ -109,18 +117,18 @@ final class GameHandles {
         GlStateManager._glDeleteFramebuffers(framebuffer);
     }
 
-    static void viewport(int x, int y, int width, int height) {
-        GlStateManager._viewport(x, y, width, height);
+    static void viewport(int x, int y, int widthPixels, int heightPixels) {
+        GlStateManager._viewport(x, y, widthPixels, heightPixels);
     }
 
-    static void scissor(int x, int y, int width, int height) {
+    static void scissor(int x, int y, int widthPixels, int heightPixels) {
         GlStateManager._enableScissorTest();
-        GlStateManager._scissorBox(x, y, width, height);
+        GlStateManager._scissorBox(x, y, widthPixels, heightPixels);
     }
 
-    static void scissor(boolean enabled, int x, int y, int width, int height) {
-        GlStateManager._scissorBox(x, y, width, height);
-        if (enabled) {
+    static void scissor(boolean isEnabled, int x, int y, int widthPixels, int heightPixels) {
+        GlStateManager._scissorBox(x, y, widthPixels, heightPixels);
+        if (isEnabled) {
             GlStateManager._enableScissorTest();
         } else {
             GlStateManager._disableScissorTest();
@@ -131,10 +139,10 @@ final class GameHandles {
         GlStateManager._colorMask(index, mask);
     }
 
-    static void depthTest(int function, boolean writes) {
+    static void depthTest(int function, boolean isWriting) {
         GlStateManager._enableDepthTest();
         GlStateManager._depthFunc(function);
-        GlStateManager._depthMask(writes);
+        GlStateManager._depthMask(isWriting);
     }
 
     static void noDepthTest() {
@@ -142,8 +150,8 @@ final class GameHandles {
         GlStateManager._depthMask(false);
     }
 
-    static void depthMask(boolean writes) {
-        GlStateManager._depthMask(writes);
+    static void depthMask(boolean isWriting) {
+        GlStateManager._depthMask(isWriting);
     }
 
     static void blend(int index, int sourceRgb, int destinationRgb, int sourceAlpha, int destinationAlpha) {

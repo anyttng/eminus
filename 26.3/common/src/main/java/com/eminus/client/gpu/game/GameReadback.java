@@ -39,7 +39,7 @@ final class GameReadback extends ReadbackRing<GameReadback.Slot> {
 
     static GameReadback create(GpuDevice device, String label, int maxBytes) {
         List<Slot> slots = new ArrayList<>();
-        for (int slot = 0; slot < Readback.SLOTS; slot++) {
+        for (int slot = 0; slot < Readback.SLOT_COUNT; slot++) {
             String name = label + "-" + slot;
             slots.add(new Slot(device.createBuffer(() -> name, GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
                     maxBytes)));
@@ -48,15 +48,15 @@ final class GameReadback extends ReadbackRing<GameReadback.Slot> {
     }
 
     @Override
-    protected void copy(Slot slot, Texture source, int mip, int x, int y, int width, int height) {
+    protected void copy(Slot slot, Texture source, int mip, int x, int y, int widthTexels, int heightTexels) {
         CommandEncoder encoder = device.createCommandEncoder();
-        encoder.copyTextureToBuffer(((GameTexture) source).texture(), slot.buffer, START, GameReadback::copied, mip, x, y, width,
-                height);
+        encoder.copyTextureToBuffer(((GameTexture) source).getTexture(), slot.buffer, START, GameReadback::copied, mip, x, y, widthTexels,
+                heightTexels);
         slot.fence = encoder.createFence();
     }
 
     @Override
-    protected boolean signalled(Slot slot) {
+    protected boolean isSignalled(Slot slot) {
         GpuFence fence = slot.fence;
         return fence != null && fence.awaitCompletion(NO_WAIT);
     }

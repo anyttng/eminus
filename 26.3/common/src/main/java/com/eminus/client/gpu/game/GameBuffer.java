@@ -6,7 +6,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 
 record GameBuffer(GpuBuffer buffer) implements Buffer {
     @Override
-    public long size() {
+    public long getSizeBytes() {
         return buffer.size();
     }
 

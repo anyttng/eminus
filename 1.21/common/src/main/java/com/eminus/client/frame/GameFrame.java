@@ -7,13 +7,13 @@ public record GameFrame(
         double eyeY,
         double eyeZ,
         Matrix4fc viewRotation,
-        float fov,
-        boolean cameraInAir,
+        float fovDegrees,
+        boolean isCameraInAir,
         GameFog fog,
-        int renderDistance,
+        int renderDistanceChunks,
         FaceShade shade,
-        boolean smoothLighting,
-        boolean rgss,
+        boolean hasSmoothLighting,
+        boolean hasRgss,
         int anisotropy,
         TerrainFilter terrainFilter) {
 }

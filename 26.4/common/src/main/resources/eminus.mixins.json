@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.eminus.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AtmosphericFogEnvironmentMixin",
+    "BeaconBlockEntityMixin",
+    "ChunkMapMixin",
+    "ClientChunkCacheMixin",
+    "ClientLevelMixin",
+    "ClientPacketListenerMixin",
+    "FrontendGpuDeviceAccessor",
+    "GameRendererMixin",
+    "GlDeviceAccessor",
+    "LevelRendererMixin",
+    "MinecraftMixin",
+    "PipelineCacheAccessor",
+    "RenderSystemAccessor",
+    "SpriteContentsAccessor",
+    "StairBlockAccessor",
+    "WeightedVariantsAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

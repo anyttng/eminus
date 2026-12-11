@@ -1,7 +1,7 @@
 package com.eminus.gpu.buffer;
 
 public interface Buffer extends AutoCloseable {
-    long size();
+    long getSizeBytes();
 
     @Override
     void close();

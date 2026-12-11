@@ -8,8 +8,7 @@ import net.minecraft.client.renderer.state.OptionsRenderState;
 import org.junit.jupiter.api.Test;
 
 class GameFramesTest {
-    private static final boolean CLEAR_ATMOSPHERIC_FOG = true;
-    private static final boolean KEEP_ATMOSPHERIC_FOG = false;
+    private static final boolean SHOULD_CLEAR_ATMOSPHERIC_FOG = true;
     private static final float ENVIRONMENTAL_START = 10.0F;
     private static final float ENVIRONMENTAL_END = 1024.0F;
     private static final float RENDER_DISTANCE_START = 128.0F;
@@ -24,7 +23,7 @@ class GameFramesTest {
         FogData fog = fogData();
         OptionsRenderState options = options();
 
-        GameFrames.override(fog, options, KEEP_ATMOSPHERIC_FOG);
+        GameFrames.override(fog, options, !SHOULD_CLEAR_ATMOSPHERIC_FOG);
 
         assertEquals(GameFrames.NO_FOG, fog.renderDistanceStart);
         assertEquals(GameFrames.NO_FOG, fog.renderDistanceEnd);
@@ -36,7 +35,7 @@ class GameFramesTest {
         FogData fog = fogData();
         OptionsRenderState options = options();
 
-        GameFrames.override(fog, options, KEEP_ATMOSPHERIC_FOG);
+        GameFrames.override(fog, options, !SHOULD_CLEAR_ATMOSPHERIC_FOG);
 
         assertEquals(ENVIRONMENTAL_START, fog.environmentalStart);
         assertEquals(ENVIRONMENTAL_END, fog.environmentalEnd);
@@ -50,7 +49,7 @@ class GameFramesTest {
         FogData fog = fogData();
         OptionsRenderState options = options();
 
-        GameFrames.override(fog, options, CLEAR_ATMOSPHERIC_FOG);
+        GameFrames.override(fog, options, SHOULD_CLEAR_ATMOSPHERIC_FOG);
 
         assertEquals(GameFrames.NO_FOG, fog.environmentalStart);
         assertEquals(GameFrames.NO_FOG, fog.environmentalEnd);

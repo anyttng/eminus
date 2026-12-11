@@ -15,11 +15,11 @@ public enum SettingImpact {
         this.style = style;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 
-    public ChatFormatting style() {
+    public ChatFormatting getStyle() {
         return style;
     }
 }

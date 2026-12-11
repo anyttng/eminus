@@ -17,17 +17,17 @@ public final class VoxelModels {
 
     private CellFrame frame;
     private long key;
-    private boolean coarse;
-    private int awaited;
+    private boolean isCoarse;
+    private int awaitedCount;
 
     @Initializer
     public void begin(CellFrame frame, long key) {
         this.frame = frame;
         this.key = key;
-        coarse = CellKey.level(key) > DetailLevel.MIN;
+        isCoarse = CellKey.level(key) > DetailLevel.MIN;
         missingStates.clear();
         missingPositions.clear();
-        awaited = 0;
+        awaitedCount = 0;
     }
 
     public int at(MeshModels models, int stateId, int x, int y, int z, Runnable whenBaked) {
@@ -44,7 +44,7 @@ public final class VoxelModels {
             modelId = positional(models, stateId, x, y, z, whenBaked);
         }
 
-        return coarse ? models.opaqueModelId(modelId) : modelId;
+        return isCoarse ? models.getCoarseModelId(modelId) : modelId;
     }
 
     public int fluid(MeshModels models, int stateId, Runnable whenBaked) {
@@ -56,8 +56,8 @@ public final class VoxelModels {
         return fluidModel == MeshModels.MISSING ? missed(stateId) : fluidModel;
     }
 
-    public int awaited() {
-        return awaited;
+    public int getAwaitedCount() {
+        return awaitedCount;
     }
 
     private int positional(MeshModels models, int stateId, int x, int y, int z, Runnable whenBaked) {
@@ -71,7 +71,7 @@ public final class VoxelModels {
                 CellFrame.blockZOf(key, z), whenBaked);
         if (modelId == MeshModels.MISSING) {
             missingPositions.add(position);
-            awaited++;
+            awaitedCount++;
         }
 
         return modelId;
@@ -79,7 +79,7 @@ public final class VoxelModels {
 
     private int missed(int stateId) {
         missingStates.add(stateId);
-        awaited++;
+        awaitedCount++;
         return MeshModels.MISSING;
     }
 }

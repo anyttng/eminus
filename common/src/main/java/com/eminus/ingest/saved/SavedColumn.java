@@ -17,8 +17,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jspecify.annotations.Nullable;
 
 public final class SavedColumn implements IngestColumn {
-    public static final int NEIGHBOR_REACH = 1;
-    public static final int NEIGHBOR_SIDE = 2 * NEIGHBOR_REACH + 1;
+    public static final int NEIGHBOR_REACH_SECTIONS = 1;
+    public static final int NEIGHBOR_SIDE_SECTIONS = 2 * NEIGHBOR_REACH_SECTIONS + 1;
 
     private static final String SUBMITTED = "submits answers false for a section the save lacks";
 
@@ -43,7 +43,7 @@ public final class SavedColumn implements IngestColumn {
     }
 
     public static int neighborIndex(int dx, int dz) {
-        return (dz + NEIGHBOR_REACH) * NEIGHBOR_SIDE + dx + NEIGHBOR_REACH;
+        return (dz + NEIGHBOR_REACH_SECTIONS) * NEIGHBOR_SIDE_SECTIONS + dx + NEIGHBOR_REACH_SECTIONS;
     }
 
     public static Verdict judge(@Nullable SavedChunk[] around) {
@@ -52,11 +52,11 @@ public final class SavedColumn implements IngestColumn {
             return Verdict.NOT_SAVED;
         }
 
-        if (!center.full()) {
+        if (!center.isFull()) {
             return Verdict.NOT_FULL;
         }
 
-        if (!center.lit()) {
+        if (!center.isLit()) {
             return Verdict.UNLIT;
         }
 
@@ -70,39 +70,39 @@ public final class SavedColumn implements IngestColumn {
     }
 
     @Override
-    public int chunkX() {
-        return center.chunkX();
+    public int getChunkX() {
+        return center.getChunkX();
     }
 
     @Override
-    public int chunkZ() {
-        return center.chunkZ();
+    public int getChunkZ() {
+        return center.getChunkZ();
     }
 
     @Override
-    public int sectionCount() {
-        return center.sectionCount();
+    public int getSectionCount() {
+        return center.getSectionCount();
     }
 
     @Override
-    public int sectionY(int index) {
-        return center.minSectionY() + index;
+    public int getSectionY(int index) {
+        return center.getMinSectionY() + index;
     }
 
     @Override
-    public boolean submits(int index) {
-        LevelChunkSection section = center.section(index);
+    public boolean shouldSubmit(int index) {
+        LevelChunkSection section = center.getSection(index);
         if (section == null) {
             return false;
         }
 
-        return !section.hasOnlyAir() || SectionConverter.lightDiffersFromBlank(sky(index), blockLight(index));
+        return !section.hasOnlyAir() || SectionConverter.isLightDifferentFromBlank(sky(index), getBlockLight(index));
     }
 
     @Override
-    public boolean holdsBlocks() {
-        for (int index = 0; index < sectionCount(); index++) {
-            if (center.holdsBlocks(sectionY(index))) {
+    public boolean hasBlocks() {
+        for (int index = 0; index < getSectionCount(); index++) {
+            if (center.hasBlocks(getSectionY(index))) {
                 return true;
             }
         }
@@ -111,43 +111,43 @@ public final class SavedColumn implements IngestColumn {
     }
 
     @Override
-    public LevelChunkSection section(int index) {
-        return Objects.requireNonNull(center.section(index), SUBMITTED);
+    public LevelChunkSection getSection(int index) {
+        return Objects.requireNonNull(center.getSection(index), SUBMITTED);
     }
 
     @Override
     @SuppressWarnings("NullAway")
-    public BiomeWindow biomeWindow(int index) {
-        return BiomeWindow.capture(this::noiseBiome, chunkX(), sectionY(index), chunkZ(), biomeZoomSeed);
+    public BiomeWindow captureBiomeWindow(int index) {
+        return center.getBiomes().captureWindow(index, this::noiseBiome, biomeZoomSeed);
     }
 
     @Override
-    public DataLayer skyLight(int index) {
+    public DataLayer getSkyLight(int index) {
         return Objects.requireNonNullElseGet(sky(index), () -> ColumnLight.openSky(hasSky));
     }
 
     @Override
-    public @Nullable DataLayer blockLight(int index) {
-        return center.layer(LightLayer.BLOCK, sectionY(index));
+    public @Nullable DataLayer getBlockLight(int index) {
+        return center.layer(LightLayer.BLOCK, getSectionY(index));
     }
 
     private @Nullable DataLayer sky(int index) {
-        return ColumnLight.sky(this::engineLayer, hasSky, sectionY(index), center.maxLightSection());
+        return ColumnLight.sky(this::engineLayer, hasSky, getSectionY(index), center.maxLightSection());
     }
 
     private @Nullable DataLayer engineLayer(LightLayer layer, int sectionY) {
         DataLayer stored = center.layer(layer, sectionY);
-        if (stored != null || layer != LightLayer.SKY || !hasSky || !engineHeldLayer(sectionY)) {
+        if (stored != null || layer != LightLayer.SKY || !hasSky || !hasEngineHeldLayer(sectionY)) {
             return stored;
         }
 
         return new DataLayer();
     }
 
-    private boolean engineHeldLayer(int sectionY) {
+    private boolean hasEngineHeldLayer(int sectionY) {
         for (SavedChunk chunk : around) {
-            for (int dy = -NEIGHBOR_REACH; dy <= NEIGHBOR_REACH; dy++) {
-                if (chunk != null && chunk.holdsBlocks(sectionY + dy)) {
+            for (int dy = -NEIGHBOR_REACH_SECTIONS; dy <= NEIGHBOR_REACH_SECTIONS; dy++) {
+                if (chunk != null && chunk.hasBlocks(sectionY + dy)) {
                     return true;
                 }
             }
@@ -157,8 +157,8 @@ public final class SavedColumn implements IngestColumn {
     }
 
     private @Nullable Holder<Biome> noiseBiome(int quartX, int quartY, int quartZ) {
-        SavedChunk neighbor = around[neighborIndex(QuartPos.toSection(quartX) - chunkX(),
-                QuartPos.toSection(quartZ) - chunkZ())];
-        return neighbor == null ? null : neighbor.noiseBiome(quartX, quartY, quartZ);
+        SavedChunk neighbor = around[neighborIndex(QuartPos.toSection(quartX) - getChunkX(),
+                QuartPos.toSection(quartZ) - getChunkZ())];
+        return neighbor == null ? null : neighbor.getBiomes().noiseBiome(quartX, quartY, quartZ);
     }
 }

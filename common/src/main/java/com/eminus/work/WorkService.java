@@ -19,7 +19,7 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
     private final Queue<Job<C>> queue = new ConcurrentLinkedQueue<>();
     private final AtomicInteger inFlight = new AtomicInteger();
 
-    private volatile boolean accepting = true;
+    private volatile boolean isAccepting = true;
 
     WorkService(WorkerPool pool, String name, int weight, int maxInFlight, Supplier<C> scratchFactory) {
         this.pool = pool;
@@ -30,12 +30,12 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
         this.scratchFactory = scratchFactory;
     }
 
-    public String name() {
+    public String getName() {
         return name;
     }
 
     @Override
-    public int weight() {
+    public int getWeight() {
         return raisedWeight;
     }
 
@@ -48,7 +48,7 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
     }
 
     @Override
-    public boolean ready() {
+    public boolean isReady() {
         return !queue.isEmpty() && inFlight.get() < maxInFlight;
     }
 
@@ -57,7 +57,7 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
     }
 
     public void enqueue(Job<C> job) {
-        if (!accepting) {
+        if (!isAccepting) {
             Eminus.LOGGER.warn("Service {} is stopped; a job was dropped.", name);
             return;
         }
@@ -67,7 +67,7 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
     }
 
     public void stop(ShutdownMode mode) {
-        accepting = false;
+        isAccepting = false;
 
         switch (mode) {
             case INLINE -> pool.runRemainderInline(this);
@@ -110,7 +110,7 @@ public final class WorkService<C> implements ServiceSelector.Selectable {
         return scratchFactory.get();
     }
 
-    boolean finished() {
+    boolean isFinished() {
         return queue.isEmpty() && inFlight.get() == 0;
     }
 }

@@ -33,7 +33,7 @@ public final class BackendCheck {
     public static final Std140.Block BLOCK = Std140.block("Probe");
 
     private static final Std140.Member DEPTH = BLOCK.add(Std140.Type.FLOAT, "ProbeDepth");
-    private static final int UNIFORM_SIZE = BLOCK.size();
+    private static final int UNIFORM_SIZE_BYTES = BLOCK.sealSizeBytes();
 
     private static final Location PROBE_PIPELINE = new Location(Eminus.MODID, "depth_probe");
     private static final Location PROBE_SHADER = new Location(Eminus.MODID, "core/depth_probe");
@@ -45,9 +45,9 @@ public final class BackendCheck {
     private static final Vector4fc CLEAR_COLOR = new Vector4f();
     private static final Set<TextureUsage> TARGET_USAGE = EnumSet.of(TextureUsage.ATTACHMENT);
     private static final Set<BufferUsage> UNIFORM_USAGE = EnumSet.of(BufferUsage.UNIFORM);
-    private static final int PROBE_SIDE = 1;
-    private static final int PROBE_MIPS = 1;
-    private static final int PROBE_VERTICES = 3;
+    private static final int PROBE_SIDE_PIXELS = 1;
+    private static final int PROBE_MIP_COUNT = 1;
+    private static final int PROBE_VERTEX_COUNT = 3;
     private static final float PROBE_DEPTH = 0.5F;
 
     private BackendCheck() {
@@ -55,8 +55,8 @@ public final class BackendCheck {
 
     public static BackendSupport run(Gpu gpu, long arenaBytes) {
         gpu.assertRenderThread();
-        Capabilities capabilities = gpu.capabilities();
-        DepthConvention depth = DepthConvention.of(capabilities.depthZeroToOne(), capabilities.depthReversed());
+        Capabilities capabilities = gpu.getCapabilities();
+        DepthConvention depth = DepthConvention.of(capabilities.isDepthZeroToOne(), capabilities.isDepthReversed());
 
         if (arenaBytes <= 0) {
             return refuse(BackendLimitation.ARENA_MINIMUM, depth);
@@ -66,16 +66,16 @@ public final class BackendCheck {
             return refuse(BackendLimitation.ARENA_MEMORY, depth);
         }
 
-        if (!capabilities.drawIndirect() || !capabilities.multiDrawIndirect()) {
+        if (!capabilities.canDrawIndirect() || !capabilities.canMultiDrawIndirect()) {
             return refuse(BackendLimitation.DRAW_INDIRECT, depth);
         }
 
         Pipeline probe = gpu.pipeline(probePipeline(depth));
-        if (!probe.compiles()) {
+        if (!probe.isCompiled()) {
             return refuse(BackendLimitation.FRAGMENT_DEPTH, depth);
         }
 
-        if (!draws(gpu, probe, DEPTH_FORMAT, depth)) {
+        if (!tryDraw(gpu, probe, DEPTH_FORMAT, depth)) {
             return refuse(BackendLimitation.DEPTH_TARGET, depth);
         }
 
@@ -85,20 +85,20 @@ public final class BackendCheck {
     }
 
     private static BackendSupport refuse(BackendLimitation limitation, DepthConvention depth) {
-        Eminus.LOGGER.warn("Renderer disabled: {}", limitation.reason());
+        Eminus.LOGGER.warn("Renderer disabled: {}", limitation.getReason());
         return BackendSupport.refused(limitation, depth);
     }
 
-    private static boolean draws(Gpu gpu, Pipeline probe, Format format, DepthConvention convention) {
+    private static boolean tryDraw(Gpu gpu, Pipeline probe, Format format, DepthConvention convention) {
         try (Buffer uniform = probeUniform(gpu);
-                Texture color = gpu.texture(COLOR_LABEL, TARGET_USAGE, COLOR_FORMAT, PROBE_SIDE, PROBE_SIDE,
-                        PROBE_MIPS);
-                Texture depth = gpu.texture(DEPTH_LABEL, TARGET_USAGE, format, PROBE_SIDE, PROBE_SIDE, PROBE_MIPS);
+                Texture color = gpu.texture(COLOR_LABEL, TARGET_USAGE, COLOR_FORMAT, PROBE_SIDE_PIXELS, PROBE_SIDE_PIXELS,
+                        PROBE_MIP_COUNT);
+                Texture depth = gpu.texture(DEPTH_LABEL, TARGET_USAGE, format, PROBE_SIDE_PIXELS, PROBE_SIDE_PIXELS, PROBE_MIP_COUNT);
                 Pass pass = gpu.pass(PassSpec.of(PASS_LABEL, color, CLEAR_COLOR)
                         .withDepth(depth, OptionalDouble.of(convention.farthest())))) {
             pass.pipeline(probe);
-            pass.bind(BLOCK.name(), uniform);
-            pass.draw(PROBE_VERTICES);
+            pass.bind(BLOCK.getName(), uniform);
+            pass.draw(PROBE_VERTEX_COUNT);
             return true;
         } catch (RuntimeException refused) {
             Eminus.LOGGER.info("Depth format {} refused: {}", format, refused.getMessage());
@@ -109,13 +109,13 @@ public final class BackendCheck {
     private static Buffer probeUniform(Gpu gpu) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             return gpu.buffer(UNIFORM_LABEL, UNIFORM_USAGE,
-                    BLOCK.into(stack.malloc(UNIFORM_SIZE)).putFloat(DEPTH, PROBE_DEPTH).get());
+                    BLOCK.into(stack.malloc(UNIFORM_SIZE_BYTES)).putFloat(DEPTH, PROBE_DEPTH).get());
         }
     }
 
     private static PipelineSpec probePipeline(DepthConvention depth) {
         return PipelineSpec.builder(PROBE_PIPELINE, CompositePass.FULL_SCREEN_SHADER, PROBE_SHADER)
-                .withBinding(Binding.uniform(BLOCK.name()))
+                .withBinding(Binding.uniform(BLOCK.getName()))
                 .withColorTarget(COLOR_FORMAT, null, true)
                 .withDepthTest(depth.compare(), true)
                 .build();

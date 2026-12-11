@@ -8,7 +8,7 @@ final class ReleasedCells {
     private final Long2ObjectLinkedOpenHashMap<CellHandle> parked = new Long2ObjectLinkedOpenHashMap<>();
 
     void park(CellHandle handle) {
-        parked.putAndMoveToLast(handle.key(), handle);
+        parked.putAndMoveToLast(handle.getKey(), handle);
         if (parked.size() > MAX_PARKED) {
             parked.removeFirst();
         }
@@ -18,7 +18,7 @@ final class ReleasedCells {
         return parked.remove(key);
     }
 
-    int size() {
+    int getSize() {
         return parked.size();
     }
 }

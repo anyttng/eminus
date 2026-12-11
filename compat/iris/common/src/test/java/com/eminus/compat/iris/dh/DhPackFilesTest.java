@@ -25,14 +25,14 @@ class DhPackFilesTest {
     void dhProgramsInADimensionFolderTakeThePath() throws IOException {
         write(OVERWORLD, TERRAIN_VERTEX, TERRAIN_FRAGMENT);
 
-        assertTrue(DhPackFiles.takesDhPath(root, true, false));
+        assertTrue(DhPackFiles.shouldTakeDhPath(root, true, false));
     }
 
     @Test
     void dhProgramsAtTheRootTakeThePath() throws IOException {
         write("", TERRAIN_VERTEX, TERRAIN_FRAGMENT);
 
-        assertTrue(DhPackFiles.takesDhPath(root, true, false));
+        assertTrue(DhPackFiles.shouldTakeDhPath(root, true, false));
     }
 
     @Test
@@ -40,35 +40,35 @@ class DhPackFilesTest {
         write(OVERWORLD, TERRAIN_VERTEX, TERRAIN_FRAGMENT);
         write(NETHER, PackContract.OPAQUE_FILE);
 
-        assertFalse(DhPackFiles.takesDhPath(root, true, false));
+        assertFalse(DhPackFiles.shouldTakeDhPath(root, true, false));
     }
 
     @Test
     void distantHorizonsLoadedLeavesThePathToIris() throws IOException {
         write(OVERWORLD, TERRAIN_VERTEX, TERRAIN_FRAGMENT);
 
-        assertFalse(DhPackFiles.takesDhPath(root, true, true));
+        assertFalse(DhPackFiles.shouldTakeDhPath(root, true, true));
     }
 
     @Test
     void theDefaultSettingKeepsDhProgramsOff() throws IOException {
         write(OVERWORLD, TERRAIN_VERTEX, TERRAIN_FRAGMENT);
 
-        assertFalse(DhPackFiles.takesDhPath(root, false, false));
+        assertFalse(DhPackFiles.shouldTakeDhPath(root, false, false));
     }
 
     @Test
     void halfATerrainProgramTakesNoPath() throws IOException {
         write(OVERWORLD, TERRAIN_FRAGMENT);
 
-        assertFalse(DhPackFiles.takesDhPath(root, true, false));
+        assertFalse(DhPackFiles.shouldTakeDhPath(root, true, false));
     }
 
     @Test
     void aPackWithoutDhProgramsTakesNoPath() throws IOException {
         write(OVERWORLD, "gbuffers_terrain.fsh", "gbuffers_terrain.vsh");
 
-        assertFalse(DhPackFiles.takesDhPath(root, true, false));
+        assertFalse(DhPackFiles.shouldTakeDhPath(root, true, false));
     }
 
     private void write(String folder, String... files) throws IOException {

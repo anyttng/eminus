@@ -25,30 +25,30 @@ public final class SaveService implements CellSaver {
     public void submit(CellHandle handle) {
         queue.add(handle);
         pending.incrementAndGet();
-        service.enqueue(scratch -> saveOne());
+        service.enqueue(scratch -> trySaveOne());
         drainOverCap();
     }
 
     private void drainOverCap() {
         while (pending.get() > SOFT_CAP) {
-            if (!saveOne()) {
+            if (!trySaveOne()) {
                 return;
             }
         }
     }
 
     public void flush() {
-        boolean more = true;
-        while (more) {
-            more = saveOne();
+        boolean hasMore = true;
+        while (hasMore) {
+            hasMore = trySaveOne();
         }
     }
 
-    public int pending() {
+    public int getPendingCount() {
         return pending.get();
     }
 
-    private boolean saveOne() {
+    private boolean trySaveOne() {
         CellHandle handle = queue.poll();
         if (handle == null) {
             return false;

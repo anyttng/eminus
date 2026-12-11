@@ -49,7 +49,7 @@ public final class FarFrame implements AutoCloseable {
             BLOCK.add(Std140.Type.INT, "EminusTranslucentAlphaCompare");
     private static final Std140.Member TRANSLUCENT_ALPHA_REFERENCE =
             BLOCK.add(Std140.Type.FLOAT, "EminusTranslucentAlphaReference");
-    private static final int SIZE = BLOCK.size();
+    private static final int SIZE_BYTES = BLOCK.sealSizeBytes();
     private static final float NDC_SPAN = 2.0F;
 
     private static final String LABEL = "eminus-far-frame";
@@ -68,28 +68,28 @@ public final class FarFrame implements AutoCloseable {
 
     public static FarFrame create(Gpu gpu) {
         gpu.assertRenderThread();
-        return new FarFrame(gpu, gpu.buffer(LABEL, USAGE, SIZE));
+        return new FarFrame(gpu, gpu.buffer(LABEL, USAGE, SIZE_BYTES));
     }
 
-    public Buffer buffer() {
+    public Buffer getBuffer() {
         return buffer;
     }
 
     public void write(Matrix4fc viewProjection, Matrix4fc view, int minBlockY, ModelAtlas atlas, NearSections near,
-            FaceShade shade, boolean smoothLighting, boolean rgss, int anisotropy, CameraOrigin camera,
-            int targetWidth, int targetHeight, AlphaCuts cuts) {
+            FaceShade shade, boolean hasSmoothLighting, boolean hasRgss, int anisotropy, CameraOrigin camera,
+            int targetWidthPixels, int targetHeightPixels, AlphaCuts cuts) {
         gpu.assertRenderThread();
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer written = BLOCK.into(stack.malloc(SIZE))
+            ByteBuffer written = BLOCK.into(stack.malloc(SIZE_BYTES))
                     .putMat4(PROJ_VIEW, viewProjection)
                     .putMat4(VIEW, view)
                     .putInt(MIN_BLOCK_Y, minBlockY)
-                    .putInt(ATLAS_CELLS, atlas.cellsPerSide())
-                    .putInt(ATLAS_CELL_SIDE, atlas.cellSide())
+                    .putInt(ATLAS_CELLS, atlas.getCellsPerSide())
+                    .putInt(ATLAS_CELL_SIDE, atlas.getCellSideTexels())
                     .putInt(ATLAS_MEAN_LEVEL, atlas.meanLevel())
-                    .putInt(NEAR_SIDE, near.side())
-                    .putInt(NEAR_HEIGHT, near.height())
+                    .putInt(NEAR_SIDE, near.getSideSections())
+                    .putInt(NEAR_HEIGHT, near.getHeightSections())
                     .putIVec3(NEAR_ORIGIN, near.originBlockX(), near.originBlockY(), near.originBlockZ())
                     .putFloat(SHADE_DOWN, shade.down())
                     .putFloat(SHADE_UP, shade.up())
@@ -99,22 +99,22 @@ public final class FarFrame implements AutoCloseable {
                     .putFloat(SHADE_EAST, shade.east())
                     .putIVec3(CAMERA_BLOCK_POS, camera.blockX(), camera.blockY(), camera.blockZ())
                     .putVec3(CAMERA_OFFSET, camera.offsetX(), camera.offsetY(), camera.offsetZ())
-                    .putInt(SMOOTH_LIGHTING, smoothLighting ? ON : OFF)
-                    .putInt(RGSS, rgss ? ON : OFF)
+                    .putInt(SMOOTH_LIGHTING, hasSmoothLighting ? ON : OFF)
+                    .putInt(RGSS, hasRgss ? ON : OFF)
                     .putInt(ANISOTROPY, anisotropy)
-                    .putFloat(PIXEL_X, pixel(targetWidth))
-                    .putFloat(PIXEL_Y, pixel(targetHeight))
-                    .putInt(OPAQUE_ALPHA_COMPARE, cuts.opaque().code())
+                    .putFloat(PIXEL_X, pixel(targetWidthPixels))
+                    .putFloat(PIXEL_Y, pixel(targetHeightPixels))
+                    .putInt(OPAQUE_ALPHA_COMPARE, cuts.opaque().getCode())
                     .putFloat(OPAQUE_ALPHA_REFERENCE, cuts.opaque().reference())
-                    .putInt(TRANSLUCENT_ALPHA_COMPARE, cuts.translucent().code())
+                    .putInt(TRANSLUCENT_ALPHA_COMPARE, cuts.translucent().getCode())
                     .putFloat(TRANSLUCENT_ALPHA_REFERENCE, cuts.translucent().reference())
                     .get();
             gpu.write(buffer, START_OF_BUFFER, written);
         }
     }
 
-    private static float pixel(int pixels) {
-        return pixels == NO_TARGET ? 0.0F : NDC_SPAN / pixels;
+    private static float pixel(int pixelCount) {
+        return pixelCount == NO_TARGET ? 0.0F : NDC_SPAN / pixelCount;
     }
 
     @Override

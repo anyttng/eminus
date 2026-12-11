@@ -21,8 +21,8 @@ class FluidOcclusionTest {
     private static final int WATER = 2;
     private static final int LAVA = 3;
     private static final int LAVA_KIND = 1;
-    private static final float SOURCE_HEIGHT = 8.0F / 9.0F;
-    private static final float SLOPED_HEIGHT = 0.5F;
+    private static final float SOURCE_HEIGHT_VOXELS = 8.0F / 9.0F;
+    private static final float SLOPED_HEIGHT_VOXELS = 0.5F;
     private static final BlockPos CENTER = new BlockPos(8, 8, 8);
 
     private final FakeModels models = new FakeModels();
@@ -35,7 +35,7 @@ class FluidOcclusionTest {
 
     @Test
     void aWaterTopByTheShoreTakesTheLayerAboveAndItsOwn() {
-        models.water(WATER, SOURCE_HEIGHT);
+        models.water(WATER, SOURCE_HEIGHT_VOXELS);
         int word = shore(WATER).fluid(Direction.UP, CENTER.getX(), CENTER.getY(), CENTER.getZ(), WATER);
 
         assertEquals(OcclusionWord.LOW_U, OcclusionWord.outer(word));
@@ -44,7 +44,7 @@ class FluidOcclusionTest {
 
     @Test
     void aSlopedWaterTopTakesTheSameWords() {
-        models.water(WATER, SLOPED_HEIGHT);
+        models.water(WATER, SLOPED_HEIGHT_VOXELS);
         int word = shore(WATER).fluid(Direction.UP, CENTER.getX(), CENTER.getY(), CENTER.getZ(), WATER);
 
         assertEquals(OcclusionWord.of(OcclusionWord.LOW_U, OcclusionWord.HIGH_U), word);
@@ -52,7 +52,7 @@ class FluidOcclusionTest {
 
     @Test
     void aWaterSideTakesTheLayerInFrontAlone() {
-        models.water(WATER, SOURCE_HEIGHT);
+        models.water(WATER, SOURCE_HEIGHT_VOXELS);
         place(CENTER.north().east(), STONE);
         int word = shore(WATER).fluid(Direction.NORTH, CENTER.getX(), CENTER.getY(), CENTER.getZ(), WATER);
 
@@ -61,7 +61,7 @@ class FluidOcclusionTest {
 
     @Test
     void waterTakesNoWordWithoutSodium() {
-        models.water(WATER, SOURCE_HEIGHT);
+        models.water(WATER, SOURCE_HEIGHT_VOXELS);
         int word = shore(WATER, CornerRule.OWN_SIDE, false)
                 .fluid(Direction.UP, CENTER.getX(), CENTER.getY(), CENTER.getZ(), WATER);
 
@@ -70,7 +70,7 @@ class FluidOcclusionTest {
 
     @Test
     void waterTakesNoWordOnALevelWithoutCornerOcclusion() {
-        models.water(WATER, SOURCE_HEIGHT);
+        models.water(WATER, SOURCE_HEIGHT_VOXELS);
         int word = shore(WATER, CornerRule.NONE, true)
                 .fluid(Direction.UP, CENTER.getX(), CENTER.getY(), CENTER.getZ(), WATER);
 
@@ -79,7 +79,7 @@ class FluidOcclusionTest {
 
     @Test
     void lavaTakesNoWord() {
-        models.holds(LAVA, LAVA_KIND, SOURCE_HEIGHT);
+        models.holds(LAVA, LAVA_KIND, SOURCE_HEIGHT_VOXELS);
         int word = shore(LAVA).fluid(Direction.UP, CENTER.getX(), CENTER.getY(), CENTER.getZ(), LAVA);
 
         assertEquals(OcclusionWord.NONE, word);
@@ -89,7 +89,7 @@ class FluidOcclusionTest {
         return shore(fluid, CornerRule.OWN_SIDE, true);
     }
 
-    private FaceOcclusion shore(int fluid, CornerRule rule, boolean water) {
+    private FaceOcclusion shore(int fluid, CornerRule rule, boolean isWater) {
         models.shadeAs(STONE, StateShade.of(Blocks.STONE.defaultBlockState()));
         models.shadeAs(WATER, StateShade.of(Blocks.WATER.defaultBlockState()));
         models.shadeAs(LAVA, StateShade.of(Blocks.LAVA.defaultBlockState()));
@@ -110,11 +110,11 @@ class FluidOcclusionTest {
             }
         }
 
-        return new FaceOcclusion(voxels, models, DetailLevel.MIN, rule, water);
+        return new FaceOcclusion(voxels, models, DetailLevel.MIN, rule, isWater);
     }
 
     private void place(BlockPos pos, int stateId) {
-        cell.set(pos.getX(), pos.getY(), pos.getZ(),
+        cell.trySet(pos.getX(), pos.getY(), pos.getZ(),
                 VoxelEntry.pack(stateId, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
     }
 }

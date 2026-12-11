@@ -5,13 +5,13 @@ import java.nio.file.Path;
 public interface Platform {
     boolean isClient();
 
-    String modVersion();
+    String getModVersion();
 
     String loaderName();
 
     String loaderVersion();
 
-    Path configDir();
+    Path getConfigDir();
 
-    boolean enhancedBlockLighting();
+    boolean hasEnhancedBlockLighting();
 }

@@ -23,9 +23,9 @@ public final class GroundCoverPieces {
 
         for (ModelQuad quad : quads) {
             Vector3fc normal = FaceRasterizer.normal(quad);
-            if (FaceRasterizer.horizontal(normal)) {
-                planes.computeIfAbsent(step(quad.corner(0).y()), height -> new ArrayList<>()).add(quad);
-            } else if (FaceRasterizer.blade(normal)) {
+            if (FaceRasterizer.isHorizontal(normal)) {
+                planes.computeIfAbsent(step(quad.getCorner(0).y()), heightStep -> new ArrayList<>()).add(quad);
+            } else if (FaceRasterizer.isBlade(normal)) {
                 stems.computeIfAbsent(axis(quad), at -> new ArrayList<>()).add(quad);
             } else {
                 return List.of(quads);
@@ -40,12 +40,12 @@ public final class GroundCoverPieces {
     private static Axis axis(ModelQuad quad) {
         float x = 0.0F;
         float z = 0.0F;
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
-            x += quad.corner(corner).x();
-            z += quad.corner(corner).z();
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
+            x += quad.getCorner(corner).x();
+            z += quad.getCorner(corner).z();
         }
 
-        return new Axis(step(x / ModelQuad.CORNERS), step(z / ModelQuad.CORNERS));
+        return new Axis(step(x / ModelQuad.CORNER_COUNT), step(z / ModelQuad.CORNER_COUNT));
     }
 
     private static int step(float coordinate) {
