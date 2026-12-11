@@ -47,7 +47,6 @@ public final class PackProgram {
     private static final String SCREEN_PROBE_SUFFIX = "_screen_probe";
     private static final String HOOKED = "a screen probe runs the pack's vertex hook";
     private static final boolean IS_DEPTH_ONLY = true;
-    private static final boolean CAN_PROBE_DRAW_ON_GAME = true;
 
     private final PackForm form;
 
@@ -93,7 +92,7 @@ public final class PackProgram {
 
     static @Nullable PackProgram build(FarDraw draw, IrisRenderingPipeline irisPipeline, ProgramSet programSet,
             ShaderProperties properties, PackPath.Source source, Kind kind, FarDraw.@Nullable TranslucentStep step,
-            PackFramebuffers framebuffers, boolean canDrawOnGame) {
+            PackFramebuffers framebuffers) {
         Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + suffix(step));
         PipelineSpec spec = spec(draw, programSet, source, kind, step, location);
         boolean hasShadowPieces = kind.isShadow() && draw.hasShadowPieces();
@@ -101,7 +100,7 @@ public final class PackProgram {
             Eminus.LOGGER.warn("The device lacks {}: LOD keeps its joined faces whole in the shadow pass, and a"
                     + " shadow distortion opens gaps between them", PackLink.DRAW_PARAMETERS);
         }
-        return bound(draw, framebuffers, canDrawOnGame, draw.getTarget().getDepth(),
+        return bound(draw, framebuffers, draw.getTarget().getDepth(),
                 new LinkRequest(irisPipeline, spec, source, kind, hasShadowPieces, !IS_DEPTH_ONLY,
                         ours -> terrainStages(irisPipeline, programSet, properties, source, ours),
                         own -> blend(programSet, source, kind, own)));
@@ -112,7 +111,7 @@ public final class PackProgram {
             PackFramebuffers framebuffers) {
         Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + SCREEN_PROBE_SUFFIX);
         PipelineSpec spec = draw.packScreenProbePipeline(location, IrisShaderPack.areLodAnimationsChosen());
-        return bound(draw, framebuffers, CAN_PROBE_DRAW_ON_GAME, draw.getTarget().screenProbe(),
+        return bound(draw, framebuffers, draw.getTarget().screenProbe(),
                 new LinkRequest(irisPipeline, spec, source, Kind.OPAQUE, false, IS_DEPTH_ONLY,
                 ours -> screenProbeStages(programSet, properties, source, ours),
                 own -> blend(programSet, source, Kind.OPAQUE, own)));
@@ -156,8 +155,8 @@ public final class PackProgram {
         return CORE_VERSION.matcher(vertex).replaceFirst(CORE_PROFILE);
     }
 
-    private static @Nullable PackProgram bound(FarDraw draw, PackFramebuffers framebuffers, boolean canDrawOnGame,
-            Texture depth, LinkRequest request) {
+    private static @Nullable PackProgram bound(FarDraw draw, PackFramebuffers framebuffers, Texture depth,
+            LinkRequest request) {
         Gpu gpu = draw.getGpu();
         Optional<Foreign> foreign = gpu.getForeign();
         if (foreign.isPresent()) {
@@ -167,8 +166,7 @@ public final class PackProgram {
 
         GameObjects objects = gpu.getGameObjects()
                 .orElseThrow(() -> new IllegalStateException(PackTextures.NO_GPU_PATH));
-        GamePackForm form = GamePackForm.link(gpu, objects, request, canDrawOnGame,
-                own -> framebuffers.of(request.kind(), own),
+        GamePackForm form = GamePackForm.link(gpu, objects, request, own -> framebuffers.of(request.kind(), own),
                 request.kind().isShadow() ? RenderFramebuffer::getDepthView
                         : framebuffer -> (GpuTextureView) objects.view(depth));
         return form == null ? null : new PackProgram(form);
@@ -181,10 +179,6 @@ public final class PackProgram {
 
     ProgramSource getSource() {
         return form.getSource();
-    }
-
-    boolean canDraw() {
-        return form.canDraw();
     }
 
     void release() {

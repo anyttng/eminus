@@ -37,7 +37,6 @@ import org.jspecify.annotations.Nullable;
 final class PackLayer {
     private static final int NO_REACH_CHUNKS = 0;
     private static final float HAND_DEPTH = 0.5F + HandRenderer.DEPTH * 0.5F;
-    private static final PackSlot INSIDE_GAME_PASS = PackSlot.BEFORE_NEAR_TRANSLUCENT;
 
     private static @Nullable PackLayer current;
 
@@ -149,7 +148,7 @@ final class PackLayer {
         PackLayer layer = of(pipeline);
         layer.shadowDrawn = null;
         RenderFramebuffer framebuffer = layer.framebuffers.get(PackProgram.Kind.SHADOW);
-        if (!layer.tryBuild(renderer) || layer.shadow == null || !layer.shadow.canDraw() || framebuffer == null
+        if (!layer.tryBuild(renderer) || layer.shadow == null || framebuffer == null
                 || Boolean.getBoolean(IrisShaderPack.SHADOW_OFF_PROPERTY)) {
             return;
         }
@@ -176,7 +175,7 @@ final class PackLayer {
         layer.shadowDrawn = null;
         RenderFramebuffer framebuffer = layer.framebuffers.get(PackProgram.Kind.SHADOW_TRANSLUCENT);
         if (drawn == null || drawn.getTranslucentCount() == 0 || layer.shadowTranslucent == null
-                || !layer.shadowTranslucent.canDraw() || framebuffer == null || layer.builtFor != renderer
+                || framebuffer == null || layer.builtFor != renderer
                 || Boolean.getBoolean(IrisShaderPack.SHADOW_TRANSLUCENT_OFF_PROPERTY)) {
             return;
         }
@@ -191,7 +190,7 @@ final class PackLayer {
     }
 
     static int shadowReachChunks(int irisChunks) {
-        int ours = current == null || (!canDraw(current.shadow) && !IrisFarState.isDistantHorizons()) ? NO_REACH_CHUNKS
+        int ours = current == null || (current.shadow == null && !IrisFarState.isDistantHorizons()) ? NO_REACH_CHUNKS
                 : Math.ceilDiv(IrisFarState.getRenderDistanceBlocks(), FarDistance.BLOCKS_PER_CHUNK);
         return Math.max(irisChunks, ours);
     }
@@ -249,11 +248,7 @@ final class PackLayer {
         if (builtFor != renderer) {
             build(renderer, path);
         }
-        return canDraw(opaque) && translucent != null;
-    }
-
-    private static boolean canDraw(@Nullable PackProgram program) {
-        return program != null && program.canDraw();
+        return opaque != null && translucent != null;
     }
 
     private void build(FarRenderer renderer, PackPath chosen) {
@@ -371,11 +366,8 @@ final class PackLayer {
         }
 
         PackPath.Source source = path.getSource(kind);
-        boolean isDrawnAtTranslucentSlot = kind == PackProgram.Kind.TRANSLUCENT
-                || kind == PackProgram.Kind.BEAM_GLOW;
-        boolean canDrawOnGame = !isDrawnAtTranslucentSlot || path.getTranslucentSlot() != INSIDE_GAME_PASS;
         return source == null ? null : PackProgram.build(draw, pipeline, programSet, properties, source, kind, step,
-                framebuffers, canDrawOnGame);
+                framebuffers);
     }
 
     private void drawOpaque(FarRenderer renderer) {
@@ -404,7 +396,7 @@ final class PackLayer {
             renderer.buildOccluderOcclusion(drawScreenProbe(draw, textures, target, opaqueFramebuffer));
         }
         RenderFramebuffer beamFramebuffer = framebuffers.get(PackProgram.Kind.BEAM);
-        if (beam != null && beam.canDraw() && beamFramebuffer != null && draw.hasBeams()) {
+        if (beam != null && beamFramebuffer != null && draw.hasBeams()) {
             beam.drawBeams(draw, beamFramebuffer, target.getDepth());
         }
         textures.copyDepth(target.getColor(), target.getDepth(), target.opaqueDepth());
@@ -414,7 +406,7 @@ final class PackLayer {
 
     private @Nullable Texture drawScreenProbe(FarDraw draw, PackTextures textures, FarTarget target,
             RenderFramebuffer opaqueFramebuffer) {
-        if (screenProbe == null || !screenProbe.canDraw()) {
+        if (screenProbe == null) {
             return null;
         }
 
@@ -449,9 +441,7 @@ final class PackLayer {
         RenderFramebuffer translucentFramebuffer = framebuffers.get(PackProgram.Kind.TRANSLUCENT);
         if (draw == null || translucentFrontDepth == null || translucentSecondDepth == null
                 || translucentBehind == null || translucent == null || translucentDepth == null
-                || translucentFramebuffer == null || !translucentFrontDepth.canDraw()
-                || !translucentSecondDepth.canDraw() || !translucentBehind.canDraw() || !translucent.canDraw()
-                || !translucentDepth.canDraw()) {
+                || translucentFramebuffer == null) {
             return;
         }
 
@@ -461,7 +451,7 @@ final class PackLayer {
         Texture frontDepth = target.getFrontDepth();
         Texture secondDepth = target.getSecondDepth();
         RenderFramebuffer beamGlowFramebuffer = framebuffers.get(PackProgram.Kind.BEAM_GLOW);
-        if (beamGlow != null && beamGlow.canDraw() && beamGlowFramebuffer != null && draw.hasBeams()) {
+        if (beamGlow != null && beamGlowFramebuffer != null && draw.hasBeams()) {
             beamGlow.drawBeams(draw, beamGlowFramebuffer, depth);
         }
         draw.clearFrontDepth();

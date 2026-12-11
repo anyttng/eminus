@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 final class GamePackForm implements PackForm {
-    private static final String NOT_DRAWN = "this pack program does not draw on the game's GPU path yet";
     private static final String MATRICES_LABEL = "Eminus pack pass matrices";
     private static final Set<BufferUsage> MATRICES_USAGE = EnumSet.of(BufferUsage.UNIFORM, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
@@ -37,24 +36,22 @@ final class GamePackForm implements PackForm {
     private final Gpu gpu;
     private final GameObjects objects;
     private final GamePackLink linked;
-    private final boolean canDraw;
     private final Buffer matrices;
     private final Matrix4f inverse = new Matrix4f();
     private final Matrix4f normal = new Matrix4f();
 
-    private GamePackForm(Gpu gpu, GameObjects objects, GamePackLink linked, boolean canDraw) {
+    private GamePackForm(Gpu gpu, GameObjects objects, GamePackLink linked) {
         this.gpu = gpu;
         this.objects = objects;
         this.linked = linked;
-        this.canDraw = canDraw;
         this.matrices = gpu.buffer(MATRICES_LABEL, MATRICES_USAGE, PassMatrices.SIZE_BYTES);
     }
 
     static @Nullable GamePackForm link(Gpu gpu, GameObjects objects, PackProgram.LinkRequest request,
-            boolean canDraw, Function<ProgramSource, RenderFramebuffer> framebufferOf,
+            Function<ProgramSource, RenderFramebuffer> framebufferOf,
             Function<RenderFramebuffer, GpuTextureView> depthOf) {
         GamePackLink linked = GamePackLink.link(objects, request, framebufferOf, depthOf);
-        return linked == null ? null : new GamePackForm(gpu, objects, linked, canDraw);
+        return linked == null ? null : new GamePackForm(gpu, objects, linked);
     }
 
     @Override
@@ -63,17 +60,8 @@ final class GamePackForm implements PackForm {
     }
 
     @Override
-    public boolean canDraw() {
-        return canDraw;
-    }
-
-    @Override
     public void draw(Target target, Matrix4fc view, Matrix4fc projection, GpuTextureView lightmap,
             Consumer<Pass> commands) {
-        if (!canDraw) {
-            throw new UnsupportedOperationException(NOT_DRAWN);
-        }
-
         writeMatrices(view, projection);
         PackLink.useLightmap(lightmap);
         CommonUniforms.writeDrawUniforms(linked.uniforms());

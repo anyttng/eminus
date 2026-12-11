@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "com.eminus.compat.iris.IrisMixinPlugin",
   "client": [
-    "ClassicTransparencyMixin",
+    "BeginTranslucentsMixin",
     "CommonUniformsMixin",
     "DepthTransformerMixin",
     "DHCompatMixin",

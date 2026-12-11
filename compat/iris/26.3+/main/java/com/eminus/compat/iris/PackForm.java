@@ -17,8 +17,6 @@ interface PackForm {
 
     ProgramSource getSource();
 
-    boolean canDraw();
-
     void draw(Target target, Matrix4fc view, Matrix4fc projection, GpuTextureView lightmap, Consumer<Pass> commands);
 
     void release();

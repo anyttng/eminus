@@ -37,7 +37,6 @@ final class OpenGlPackForm implements PackForm {
     private static final int MAT4_FLOATS = 16;
     private static final int MAT3_FLOATS = 9;
     private static final boolean SHOULD_TRANSPOSE = false;
-    private static final boolean CAN_DRAW = true;
 
     private final Foreign foreign;
     private final Pipeline pipeline;
@@ -97,11 +96,6 @@ final class OpenGlPackForm implements PackForm {
     @Override
     public ProgramSource getSource() {
         return linked.source();
-    }
-
-    @Override
-    public boolean canDraw() {
-        return CAN_DRAW;
     }
 
     @Override
