@@ -42,15 +42,16 @@ public final class FarShadow implements AutoCloseable {
     private IndirectCommands indirect;
     private @Nullable TexelView nearTexels;
 
-    private FarShadow(Gpu gpu, FarFrame frame, IndirectCommands indirect) {
+    private FarShadow(Gpu gpu, FarFrame frame, IndirectCommands indirect, ShadowQuads quads) {
         this.gpu = gpu;
         this.frame = frame;
         this.indirect = indirect;
-        this.hasPieces = gpu.getCapabilities().hasDrawParameters();
+        this.hasPieces = quads.isPieces();
     }
 
-    static FarShadow create(Gpu gpu) {
-        return new FarShadow(gpu, FarFrame.create(gpu), IndirectCommands.create(gpu, FarRenderer.START_COMMANDS));
+    static FarShadow create(Gpu gpu, ShadowQuads quads) {
+        return new FarShadow(gpu, FarFrame.create(gpu), IndirectCommands.create(gpu, FarRenderer.START_COMMANDS),
+                quads);
     }
 
     boolean tryWrite(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,

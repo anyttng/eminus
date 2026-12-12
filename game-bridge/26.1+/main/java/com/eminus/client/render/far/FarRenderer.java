@@ -146,7 +146,7 @@ public final class FarRenderer implements AutoCloseable {
         this.ceilingWatch = ceilingWatch;
         draw = new FarDraw(gpu, depth, baking.variantDraw(), arena, models, frame, nearSections, target,
                 overlays.getBeams());
-        shadow = FarShadow.create(gpu);
+        shadow = FarShadow.create(gpu, draw.getShadowQuads());
         lodShadow = LodShadowMap.create(gpu, target.getDepth().getFormat(), baking.variantDraw());
         shadowNearSections = NearSectionTable.createShadow(gpu);
         occlusion = new OcclusionReads(gpu, depth);

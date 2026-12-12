@@ -42,6 +42,7 @@ public final class FarDraw {
     private final NearSectionTable nearSections;
     private final FarTarget target;
     private final BeamPass beams;
+    private final ShadowQuads shadowQuads;
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f previousProjection = new Matrix4f();
     private final Matrix4f view = new Matrix4f();
@@ -87,6 +88,7 @@ public final class FarDraw {
         this.nearSections = nearSections;
         this.target = target;
         this.beams = beams;
+        this.shadowQuads = ShadowQuads.of(gpu.getCapabilities());
     }
 
     @Initializer
@@ -185,21 +187,21 @@ public final class FarDraw {
             @Nullable AlphaCut cut, boolean hasPackCuts) {
         PipelineSpec.Builder builder = packShader(location, cut)
                 .withColorTarget(FarTarget.COLOR_FORMAT, null, true)
-                .withDepthTest(DepthConvention.of(depth.isZeroToOne(), false).compare(), true)
-                .withDefine("SHADOW_PASS");
+                .withDepthTest(DepthConvention.of(depth.isZeroToOne(), false).compare(), true);
         builder = withVertex(isTranslucent ? builder.withDefine("TRANSLUCENT_PASS") : coverage(builder, hasPackCuts),
                 vertex, isAnimated);
         if (vertex.isHook() && depth.isZeroToOne()) {
             builder.withDefine("SHADOW_ZERO_TO_ONE");
         }
-        if (hasShadowPieces()) {
-            builder.withDefine("SHADOW_PIECES");
-        }
-        return builder.build();
+        return shadowQuads.defineShadowPass(builder).build();
     }
 
     public boolean hasShadowPieces() {
-        return gpu.getCapabilities().hasDrawParameters();
+        return shadowQuads.isPieces();
+    }
+
+    ShadowQuads getShadowQuads() {
+        return shadowQuads;
     }
 
     private PipelineSpec.Builder packShader(Location location, @Nullable AlphaCut cut) {

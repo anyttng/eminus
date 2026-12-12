@@ -37,6 +37,7 @@ public final class LodShadowMap implements AutoCloseable {
     private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED);
     private static final int MIP_COUNT = 1;
     private static final double CLEARED_DEPTH = 1.0;
+    private static final ShadowQuads QUADS = ShadowQuads.WHOLE;
 
     private final Gpu gpu;
     private final Format depthFormat;
@@ -59,10 +60,11 @@ public final class LodShadowMap implements AutoCloseable {
     static LodShadowMap create(Gpu gpu, Format depthFormat, VariantDraw variantDraw) {
         gpu.assertRenderThread();
         return new LodShadowMap(gpu, depthFormat,
-                gpu.pipeline(FarQuads.alphaDepthPipeline(PIPELINE, gpu.getCapabilities(), variantDraw)
+                gpu.pipeline(QUADS.defineShadowPass(FarQuads.alphaDepthPipeline(PIPELINE, gpu.getCapabilities(),
+                                variantDraw))
                         .withDepthTest(DepthCompare.LESS_OR_EQUAL, true)
                         .build()),
-                FarShadow.create(gpu), NearSectionTable.createUnowned(gpu));
+                FarShadow.create(gpu, QUADS), NearSectionTable.createUnowned(gpu));
     }
 
     boolean tryWrite(List<MeshSummary> meshes, Long2IntFunction borderFaces, MeshSlots slots, CellFrame cells,
