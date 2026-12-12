@@ -56,6 +56,13 @@ class LodShadowLookupTest {
     }
 
     @Test
+    void aSourceReadsTheMapWhenItCallsTheLookupOrDeclaresAPublicName() {
+        assertTrue(LodShadowLookup.isNamedIn(CALLING));
+        assertTrue(LodShadowLookup.isNamedIn(DECLARING_PUBLIC_NAMES));
+        assertFalse(LodShadowLookup.isNamedIn("uniform sampler2D shadowtex0;\nvoid main() {\n}\n"));
+    }
+
+    @Test
     void theLookupCarriesNoPreprocessorDirective() {
         LodShadowLookup.SOURCE.lines().forEach(line -> assertFalse(line.strip().startsWith(DIRECTIVE), line));
     }

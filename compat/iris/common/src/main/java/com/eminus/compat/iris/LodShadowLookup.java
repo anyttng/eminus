@@ -30,6 +30,10 @@ public final class LodShadowLookup {
     private LodShadowLookup() {
     }
 
+    static boolean isNamedIn(String source) {
+        return source.contains(PackContract.LOD_SHADOW) || source.contains(PackContract.LOD_SHADOW_PREFIX);
+    }
+
     public static String splice(String source) {
         if (!source.contains(PackContract.LOD_SHADOW)) {
             return source;

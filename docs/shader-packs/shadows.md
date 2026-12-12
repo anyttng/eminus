@@ -58,7 +58,7 @@ The game log then carries one line naming the program and the reason. Ship the c
 
 ## The LOD shadow map
 
-In your `deferred` lighting, read the shadow of a pixel only the LOD drew from `eminus_lodShadow` in place of your own shadow map.
+In your `deferred` lighting, read the shadow of a pixel only the LOD drew from `eminus_lodShadow` in place of your own shadow map. Eminus draws the map only for a pack whose programs name `eminus_lodShadow` or a name beginning with `eminusLodShadow`.
 
 ```glsl
 float eminus_lodShadow(vec3 scenePos);

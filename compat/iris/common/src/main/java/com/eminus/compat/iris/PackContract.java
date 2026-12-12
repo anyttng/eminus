@@ -43,10 +43,11 @@ public final class PackContract {
     public static final String VIEW_NEAR_PROJECTION_INVERSE = "eminus_viewNearProjectionInverse";
     public static final String VIEW_FAR_PROJECTION_INVERSE = "eminus_viewFarProjectionInverse";
     public static final String VIEW_FAR_DISTANCE = "eminus_viewFarDistance";
-    public static final String LOD_SHADOW_SAMPLER = "eminusLodShadowTex";
-    public static final String LOD_SHADOW_MODEL_VIEW = "eminusLodShadowModelView";
-    public static final String LOD_SHADOW_PROJECTION = "eminusLodShadowProjection";
-    public static final String LOD_SHADOW_DISTANCE = "eminusLodShadowDistance";
+    public static final String LOD_SHADOW_PREFIX = "eminusLodShadow";
+    public static final String LOD_SHADOW_SAMPLER = LOD_SHADOW_PREFIX + "Tex";
+    public static final String LOD_SHADOW_MODEL_VIEW = LOD_SHADOW_PREFIX + "ModelView";
+    public static final String LOD_SHADOW_PROJECTION = LOD_SHADOW_PREFIX + "Projection";
+    public static final String LOD_SHADOW_DISTANCE = LOD_SHADOW_PREFIX + "Distance";
     public static final String LOD_SHADOW = "eminus_lodShadow";
     public static final String LOD_SHADOW_LOOKUP_SAMPLER = "eminus_lodShadowTex";
     public static final String LOD_SHADOW_LOOKUP_MODEL_VIEW = "eminus_lodShadowModelView";
