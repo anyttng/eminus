@@ -45,6 +45,8 @@ public class IrisSamplersMixin {
                 PackContract.MERGED_DEPTH_SAMPLER);
         samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getMergedOpaqueDepthTextureId, TEXTURE_SAMPLER,
                 PackContract.MERGED_OPAQUE_DEPTH_SAMPLER);
+        samplers.addDynamicSampler(TextureType.TEXTURE_2D, IrisFarState::getLodShadowTextureId, TEXTURE_SAMPLER,
+                PackContract.LOD_SHADOW_SAMPLER, PackContract.LOD_SHADOW_LOOKUP_SAMPLER);
     }
 
     @ModifyArg(method = { WORLD_DEPTH_SAMPLERS, COMPOSITE_SAMPLERS },

@@ -74,6 +74,8 @@ Add `eminus_shadow.glsl` beside `eminus_opaque.glsl` where your shadow program d
 
 `eminus_shadow_translucent.glsl` does the same for the LOD's translucent faces (water, stained glass, ice).
 
+Where your deferred lighting shades a pixel only the LOD drew, read its shadow from `eminus_lodShadow` ([The LOD shadow map](shader-packs/shadows.md#the-lod-shadow-map)).
+
 ### 4. Move the LOD's vertices with your vertex code
 
 If your `gbuffers_terrain` vertex program changes the position it projects (temporal anti-aliasing jitter, a render scale, a shadow distortion), add `eminus_vertex.glsl` with the same code, so the LOD reaches your later passes where they expect your terrain. [The vertex hook](shader-packs/vertex-hook.md) has the details. If it animates blocks, name the blocks it moves in `eminus.properties` ([Blocks your hook moves](shader-packs/vertex-hook.md#blocks-your-hook-moves)), or gaps open in the LOD where they sway.
@@ -89,7 +91,7 @@ The [example pack](example-pack/) is a complete minimal pack: textured, lit terr
 - [Files and names](shader-packs/files.md): every contract file and where it is looked up, the macros, and what a contract file can read and must not declare.
 - [The fragment function](shader-packs/fragment.md): every field of `fragment`, and when the opaque and translucent LOD is drawn.
 - [Depth](shader-packs/depth.md): the LOD's depth textures and projection, the position helper, the merged depth, and reconstruction by hand.
-- [Shadows](shader-packs/shadows.md): the shadow files, shadow planes, and your own shadow program run on the LOD.
+- [Shadows](shader-packs/shadows.md): the shadow files, shadow planes, your own shadow program run on the LOD, and the LOD shadow map.
 - [The vertex hook](shader-packs/vertex-hook.md): `eminus_vertexPosition`, `eminus_project`, and the blocks your hook moves.
 - [Beacon beams](shader-packs/beacon-beams.md): `eminus_emitBeam`, every field of `beam`, and when the beams are drawn.
 - [When a file does not build](shader-packs/troubleshooting.md): what a failure leaves running, and the log lines.

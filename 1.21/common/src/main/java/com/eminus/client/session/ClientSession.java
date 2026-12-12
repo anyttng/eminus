@@ -181,6 +181,12 @@ public final class ClientSession {
         }
     }
 
+    public static void drawLodShadowMapInShadowPass() {
+        if (renderer != null && isInShaderPack) {
+            IrisShaderPack.drawLodShadowMap(renderer);
+        }
+    }
+
     public static boolean isDrawingInOwnTarget() {
         return ownTargetRenderer() != null;
     }

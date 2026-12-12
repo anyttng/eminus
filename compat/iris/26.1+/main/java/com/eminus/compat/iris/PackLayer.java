@@ -201,6 +201,11 @@ final class PackLayer {
     }
 
     @SuppressWarnings("ReferenceEquality")
+    static boolean isCastingShadow(FarRenderer renderer) {
+        return current != null && current.builtFor == renderer && current.shadow != null;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
     static void destroyed(Object pipeline) {
         if (current != null && current.pipeline == pipeline) {
             current.release();

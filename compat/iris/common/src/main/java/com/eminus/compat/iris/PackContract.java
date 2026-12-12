@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PackContract {
-    public static final int VERSION = 9;
+    public static final int VERSION = 10;
     public static final String OPAQUE_FILE = "eminus_opaque.glsl";
     public static final String TRANSLUCENT_FILE = "eminus_translucent.glsl";
     public static final String SHADOW_FILE = "eminus_shadow.glsl";
@@ -43,6 +43,15 @@ public final class PackContract {
     public static final String VIEW_NEAR_PROJECTION_INVERSE = "eminus_viewNearProjectionInverse";
     public static final String VIEW_FAR_PROJECTION_INVERSE = "eminus_viewFarProjectionInverse";
     public static final String VIEW_FAR_DISTANCE = "eminus_viewFarDistance";
+    public static final String LOD_SHADOW_SAMPLER = "eminusLodShadowTex";
+    public static final String LOD_SHADOW_MODEL_VIEW = "eminusLodShadowModelView";
+    public static final String LOD_SHADOW_PROJECTION = "eminusLodShadowProjection";
+    public static final String LOD_SHADOW_DISTANCE = "eminusLodShadowDistance";
+    public static final String LOD_SHADOW = "eminus_lodShadow";
+    public static final String LOD_SHADOW_LOOKUP_SAMPLER = "eminus_lodShadowTex";
+    public static final String LOD_SHADOW_LOOKUP_MODEL_VIEW = "eminus_lodShadowModelView";
+    public static final String LOD_SHADOW_LOOKUP_PROJECTION = "eminus_lodShadowProjection";
+    public static final String LOD_SHADOW_LOOKUP_DISTANCE = "eminus_lodShadowDistance";
     public static final String NEAR_DEPTH = "depthtex0";
     public static final String NEAR_OPAQUE_DEPTH = "depthtex1";
     public static final List<String> SAMPLERS = List.of(DEPTH_SAMPLER, OPAQUE_DEPTH_SAMPLER, VIEW_NEAR_DEPTH,

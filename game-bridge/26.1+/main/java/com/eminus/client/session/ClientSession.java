@@ -182,6 +182,12 @@ public final class ClientSession {
         }
     }
 
+    public static void drawLodShadowMapInShadowPass() {
+        if (renderer != null && isInShaderPack) {
+            IrisShaderPack.drawLodShadowMap(renderer);
+        }
+    }
+
     // mc/26.3: LevelRendererMixin asks it before deferring the game's translucent terrain.
     public static boolean isDrawingInOwnTarget() {
         return ownTargetRenderer() != null;

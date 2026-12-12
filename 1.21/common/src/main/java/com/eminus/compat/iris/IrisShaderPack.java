@@ -20,6 +20,7 @@ public final class IrisShaderPack {
     private static final boolean IS_IRIS_PRESENT = IrisMixinPlugin.isIrisPresent();
     public static final String SHADOW_OFF_PROPERTY = "eminus.shadow.off";
     public static final String SHADOW_TRANSLUCENT_OFF_PROPERTY = "eminus.shadow.translucent.off";
+    public static final String LOD_SHADOW_OFF_PROPERTY = "eminus.shadow.lod.off";
 
     private static @Nullable ShaderPackLod packReadWith;
     private static @Nullable Boolean isBuiltWithAnimations;
@@ -93,6 +94,10 @@ public final class IrisShaderPack {
 
     public static void drawShadowTranslucent(FarRenderer renderer) {
         PackLayer.drawShadowTranslucent(renderer);
+    }
+
+    public static void drawLodShadowMap(FarRenderer renderer) {
+        PackLodShadow.draw(renderer);
     }
 
     public static int shadowReachChunks(int irisChunks) {

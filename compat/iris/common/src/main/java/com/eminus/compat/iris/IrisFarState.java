@@ -12,11 +12,16 @@ public final class IrisFarState {
     private static final Matrix4f MERGED_PROJECTION = new Matrix4f();
     private static final Matrix4f MERGED_PROJECTION_INVERSE = new Matrix4f();
     private static final Matrix4f MERGED_PREVIOUS_PROJECTION = new Matrix4f();
+    private static final Matrix4f LOD_SHADOW_MODEL_VIEW = new Matrix4f();
+    private static final Matrix4f LOD_SHADOW_PROJECTION = new Matrix4f();
+    private static final int NO_LOD_SHADOW = 0;
 
     private static int depthTextureId = NO_TEXTURE;
     private static int opaqueDepthTextureId = NO_TEXTURE;
     private static int mergedDepthTextureId = NO_TEXTURE;
     private static int mergedOpaqueDepthTextureId = NO_TEXTURE;
+    private static int lodShadowTextureId = NO_TEXTURE;
+    private static int lodShadowDistanceBlocks = NO_LOD_SHADOW;
     private static int renderDistanceBlocks;
     private static float nearPlaneBlocks;
     private static float farPlaneBlocks;
@@ -46,6 +51,18 @@ public final class IrisFarState {
         mergedProjection.invert(MERGED_PROJECTION_INVERSE);
     }
 
+    static void writeLodShadow(int textureId, Matrix4fc modelView, Matrix4fc packProjection, int distanceBlocks) {
+        lodShadowTextureId = textureId;
+        LOD_SHADOW_MODEL_VIEW.set(modelView);
+        LOD_SHADOW_PROJECTION.set(packProjection);
+        lodShadowDistanceBlocks = distanceBlocks;
+    }
+
+    public static void forgetLodShadow() {
+        lodShadowTextureId = NO_TEXTURE;
+        lodShadowDistanceBlocks = NO_LOD_SHADOW;
+    }
+
     static void clear() {
         depthTextureId = NO_TEXTURE;
         opaqueDepthTextureId = NO_TEXTURE;
@@ -53,6 +70,7 @@ public final class IrisFarState {
         mergedOpaqueDepthTextureId = NO_TEXTURE;
         renderDistanceBlocks = 0;
         isDistantHorizons = false;
+        forgetLodShadow();
     }
 
     public static int getDepthTextureId() {
@@ -81,6 +99,22 @@ public final class IrisFarState {
 
     public static Matrix4fc getMergedPreviousProjection() {
         return MERGED_PREVIOUS_PROJECTION;
+    }
+
+    public static int getLodShadowTextureId() {
+        return lodShadowTextureId;
+    }
+
+    public static Matrix4fc getLodShadowModelView() {
+        return LOD_SHADOW_MODEL_VIEW;
+    }
+
+    public static Matrix4fc getLodShadowProjection() {
+        return LOD_SHADOW_PROJECTION;
+    }
+
+    public static int getLodShadowDistanceBlocks() {
+        return lodShadowDistanceBlocks;
     }
 
     public static int getRenderDistanceBlocks() {

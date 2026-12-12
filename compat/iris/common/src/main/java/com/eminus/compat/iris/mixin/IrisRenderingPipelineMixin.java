@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.client.session.ClientSession;
+import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.IrisShaderPack;
 import com.eminus.compat.iris.PackSlot;
 
@@ -26,6 +27,11 @@ public class IrisRenderingPipelineMixin {
     @Inject(method = FINALIZE, at = @At("RETURN"))
     private void eminus$drawFarLayerOverPackFrame(CallbackInfo callback) {
         ClientSession.drawFarLayerOverShaderPack();
+    }
+
+    @Inject(method = FINALIZE, at = @At("RETURN"))
+    private void eminus$forgetLodShadowMap(CallbackInfo callback) {
+        IrisFarState.forgetLodShadow();
     }
 
     @Inject(method = "destroy", at = @At("HEAD"))

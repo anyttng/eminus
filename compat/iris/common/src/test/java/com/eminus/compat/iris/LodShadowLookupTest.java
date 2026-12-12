@@ -1,0 +1,70 @@
+package com.eminus.compat.iris;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+class LodShadowLookupTest {
+    private static final String DIRECTIVE = "#";
+    private static final String PACK_CODE = "uniform sampler2D shadowtex0;";
+    private static final String CALLING = """
+            #version 330 compatibility
+            #extension GL_ARB_shading_language_packing : enable
+
+            uniform sampler2D shadowtex0;
+
+            void main() {
+                float lit = eminus_lodShadow(vec3(0.0));
+            }
+            """;
+    private static final String DECLARING_PUBLIC_NAMES = """
+            #version 330 compatibility
+
+            uniform sampler2D eminusLodShadowTex;
+            uniform mat4 eminusLodShadowModelView;
+
+            void main() {
+            }
+            """;
+
+    @Test
+    void aSourceThatCallsTheLookupCarriesItAfterItsDirectivesAndBeforeItsOwnCode() {
+        String spliced = LodShadowLookup.splice(CALLING);
+        int lookup = spliced.indexOf(LodShadowLookup.SOURCE);
+
+        assertTrue(lookup > spliced.indexOf("#extension"), spliced);
+        assertTrue(lookup < spliced.indexOf(PACK_CODE), spliced);
+        assertEquals(spliced.indexOf(PackContract.LOD_SHADOW + "(vec3 scenePos"),
+                spliced.lastIndexOf(PackContract.LOD_SHADOW + "(vec3 scenePos"), spliced);
+    }
+
+    @Test
+    void aSourceThatDeclaresOnlyThePublicNamesIsReturnedUnchanged() {
+        assertSame(DECLARING_PUBLIC_NAMES, LodShadowLookup.splice(DECLARING_PUBLIC_NAMES));
+    }
+
+    @Test
+    void aSourceWithoutAVersionIsLeftForIrisToRefuse() {
+        String noVersion = "void main() { eminus_lodShadow(vec3(0.0)); }\n";
+
+        assertSame(noVersion, LodShadowLookup.splice(noVersion));
+    }
+
+    @Test
+    void theLookupCarriesNoPreprocessorDirective() {
+        LodShadowLookup.SOURCE.lines().forEach(line -> assertFalse(line.strip().startsWith(DIRECTIVE), line));
+    }
+
+    @Test
+    void theLookupReadsOnlyItsPrivateNames() {
+        for (String packName : List.of(PackContract.LOD_SHADOW_SAMPLER, PackContract.LOD_SHADOW_MODEL_VIEW,
+                PackContract.LOD_SHADOW_PROJECTION, PackContract.LOD_SHADOW_DISTANCE)) {
+            assertFalse(LodShadowLookup.SOURCE.contains(packName), packName);
+        }
+    }
+}

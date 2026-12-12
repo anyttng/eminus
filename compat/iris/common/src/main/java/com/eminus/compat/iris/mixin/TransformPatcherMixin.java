@@ -4,6 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
+import com.eminus.compat.iris.LodShadowLookup;
 import com.eminus.compat.iris.ViewPosition;
 
 import net.irisshaders.iris.pipeline.transform.TransformPatcher;
@@ -21,7 +22,7 @@ public class TransformPatcherMixin {
 
     @ModifyArg(method = { TRANSFORM, TRANSFORM_COMPUTE }, at = @At(value = "INVOKE", target = PUT_STAGE),
             index = STAGE_SOURCE)
-    private static Object eminus$spliceViewPosition(Object source) {
-        return source instanceof String stage ? ViewPosition.splice(stage) : source;
+    private static Object eminus$spliceContractHelpers(Object source) {
+        return source instanceof String stage ? LodShadowLookup.splice(ViewPosition.splice(stage)) : source;
     }
 }

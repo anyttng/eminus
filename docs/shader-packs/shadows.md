@@ -55,3 +55,26 @@ The game log then carries one line naming the program and the reason. Ship the c
 
 - **Shadow:** inside your shadow pass, after the near field's opaque terrain, into `shadowcolor0`, `shadowcolor1` and `shadowtex0` in the flip state your `shadow` program sees.
 - **Translucent shadow:** inside your shadow pass, after Iris copies the opaque shadow depth into `shadowtex1`, beside the near field's translucent terrain, into `shadowcolor0`, `shadowcolor1` and `shadowtex0`. Only while your pack draws translucent terrain into its shadow map, that is while `shadowTranslucent` in `shaders.properties` is not `false`.
+
+## The LOD shadow map
+
+In your `deferred` lighting, read the shadow of a pixel only the LOD drew from `eminus_lodShadow` in place of your own shadow map.
+
+```glsl
+float eminus_lodShadow(vec3 scenePos);
+```
+
+Pass the position relative to the camera, as `gbufferModelViewInverse` gives it, with the bias your own lookup adds already applied. It returns `1.0` where the point is lit and `0.0` where a LOD face shades it, read from one texel with no filtering and no bias of its own. It returns `1.0` outside the map and on a frame with no map. Call it in any program that runs after your shadow pass, `shadowcomp` included, and Eminus supplies it there. In your `shadow` programs it returns `1.0`.
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `eminusLodShadowTex` | `sampler2D` | The LOD's depth seen from the light, read as `shadowtex0` reads. Read it with `texelFetch`. |
+| `eminusLodShadowModelView` | `mat4` | Takes a position relative to the camera into the map's view. |
+| `eminusLodShadowProjection` | `mat4` | Takes that view into the map's clip space, as `shadowProjection` does for your map. |
+| `eminusLodShadowDistance` | `int` | Half the map's width in blocks, `0` on a frame with no map. |
+
+To filter the map your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first.
+
+The map covers the square your shadow map covers, at its resolution. A pack whose `shadowFov` makes its shadow projection perspective gets no map.
+
+Do not declare a name that begins with `eminus_lodShadow`.
