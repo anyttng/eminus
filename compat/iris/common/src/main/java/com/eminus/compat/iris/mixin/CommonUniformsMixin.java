@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.PackLodShadowView;
 
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;
@@ -41,16 +42,16 @@ public class CommonUniformsMixin {
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.MERGED_PREVIOUS_PROJECTION,
                         IrisFarState::getMergedPreviousProjection)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_MODEL_VIEW,
-                        IrisFarState::getLodShadowModelView)
+                        () -> PackLodShadowView.snappedView(directives))
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_PROJECTION,
-                        IrisFarState::getLodShadowProjection)
+                        () -> PackLodShadowView.packRangeProjection(directives))
                 .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_DISTANCE,
-                        IrisFarState::getLodShadowDistanceBlocks)
+                        () -> PackLodShadowView.distanceBlocks(directives))
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_MODEL_VIEW,
-                        IrisFarState::getLodShadowModelView)
+                        () -> PackLodShadowView.snappedView(directives))
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_PROJECTION,
-                        IrisFarState::getLodShadowProjection)
+                        () -> PackLodShadowView.packRangeProjection(directives))
                 .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_DISTANCE,
-                        IrisFarState::getLodShadowDistanceBlocks);
+                        () -> PackLodShadowView.distanceBlocks(directives));
     }
 }

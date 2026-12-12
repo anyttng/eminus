@@ -42,15 +42,18 @@ public final class LodShadowMap implements AutoCloseable {
     private final Format depthFormat;
     private final Pipeline pipeline;
     private final FarShadow casters;
+    private final NearSectionTable unownedNear;
     private final SnappedLightView light = new SnappedLightView();
 
     private @Nullable Texture depth;
 
-    private LodShadowMap(Gpu gpu, Format depthFormat, Pipeline pipeline, FarShadow casters) {
+    private LodShadowMap(Gpu gpu, Format depthFormat, Pipeline pipeline, FarShadow casters,
+            NearSectionTable unownedNear) {
         this.gpu = gpu;
         this.depthFormat = depthFormat;
         this.pipeline = pipeline;
         this.casters = casters;
+        this.unownedNear = unownedNear;
     }
 
     static LodShadowMap create(Gpu gpu, Format depthFormat, VariantDraw variantDraw) {
@@ -59,14 +62,14 @@ public final class LodShadowMap implements AutoCloseable {
                 gpu.pipeline(FarQuads.alphaDepthPipeline(PIPELINE, gpu.getCapabilities(), variantDraw)
                         .withDepthTest(DepthCompare.LESS_OR_EQUAL, true)
                         .build()),
-                FarShadow.create(gpu));
+                FarShadow.create(gpu), NearSectionTable.createUnowned(gpu));
     }
 
     boolean tryWrite(List<MeshSummary> meshes, Long2IntFunction borderFaces, MeshSlots slots, CellFrame cells,
-            GameFrame game, ModelPublisher models, NearSectionTable near, Matrix4fc cameraViewProjection,
-            Matrix4fc packView, Matrix4fc packProjection, int resolutionTexels) {
+            GameFrame game, ModelPublisher models, Matrix4fc cameraViewProjection, Matrix4fc packView,
+            Matrix4fc packProjection, int resolutionTexels) {
         return light.trySnap(packView, packProjection, resolutionTexels, game.eyeX(), game.eyeY(), game.eyeZ())
-                && casters.tryWrite(meshes, List.of(), borderFaces, slots, cells, game, models.getAtlas(), near,
+                && casters.tryWrite(meshes, List.of(), borderFaces, slots, cells, game, models.getAtlas(), unownedNear,
                         cameraViewProjection, light.getView(), packProjection);
     }
 
@@ -82,6 +85,16 @@ public final class LodShadowMap implements AutoCloseable {
                     casters.getNearTexels());
             casters.draw(pass);
         }
+        return true;
+    }
+
+    boolean tryClear() {
+        gpu.assertRenderThread();
+        if (depth == null) {
+            return false;
+        }
+
+        gpu.pass(PassSpec.depthOnly(LABEL, depth, OptionalDouble.of(CLEARED_DEPTH))).close();
         return true;
     }
 
@@ -119,6 +132,7 @@ public final class LodShadowMap implements AutoCloseable {
     @Override
     public void close() {
         casters.close();
+        unownedNear.close();
         if (depth != null) {
             depth.close();
         }

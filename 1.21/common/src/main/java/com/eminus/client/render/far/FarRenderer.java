@@ -331,14 +331,18 @@ public final class FarRenderer implements AutoCloseable {
     public @Nullable LodShadowMap drawLodShadow(Minecraft client, Matrix4fc shadowView, Matrix4fc shadowProjection,
             int resolutionTexels) {
         if (!tryStep(client) || !isTerrainDrawn || game == null) {
-            return null;
+            return clearLodShadow();
         }
 
         GameFrame current = game;
         return lodShadow.tryWrite(order.getMeshes(), renderList::borderFaces, arena, runtime.getFrame(), current, models,
-                nearSections, farViewProjection, shadowView, shadowProjection, resolutionTexels)
+                farViewProjection, shadowView, shadowProjection, resolutionTexels)
                 && lodShadow.tryDraw(arena, models, FarQuads.atlasSampler(current.terrainFilter()), resolutionTexels)
-                ? lodShadow : null;
+                ? lodShadow : clearLodShadow();
+    }
+
+    public @Nullable LodShadowMap clearLodShadow() {
+        return lodShadow.tryClear() ? lodShadow : null;
     }
 
     public void newFrame() {

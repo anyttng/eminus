@@ -34,10 +34,12 @@ public final class NearSectionTable implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.R32_UINT;
 
     private static final String LABEL = "eminus-near-sections";
+    private static final String UNOWNED_LABEL = "eminus-unowned-near-sections";
     private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
 
     private final Gpu gpu;
+    private final String label;
     private final NearSections sections = new NearSections();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final NearSections.SectionQuery query = this::isOwned;
@@ -50,14 +52,20 @@ public final class NearSectionTable implements AutoCloseable {
     private IntBuffer texels;
     private @Nullable LevelRenderer levelRenderer;
 
-    private NearSectionTable(Gpu gpu) {
+    private NearSectionTable(Gpu gpu, String label) {
         this.gpu = gpu;
+        this.label = label;
         allocate(Integer.BYTES);
     }
 
     public static NearSectionTable create(Gpu gpu) {
         gpu.assertRenderThread();
-        return new NearSectionTable(gpu);
+        return new NearSectionTable(gpu, LABEL);
+    }
+
+    public static NearSectionTable createUnowned(Gpu gpu) {
+        gpu.assertRenderThread();
+        return new NearSectionTable(gpu, UNOWNED_LABEL);
     }
 
     public NearSections getSections() {
@@ -124,7 +132,7 @@ public final class NearSectionTable implements AutoCloseable {
     }
 
     private void allocate(int bytes) {
-        buffer = gpu.buffer(LABEL, USAGE, bytes);
+        buffer = gpu.buffer(label, USAGE, bytes);
         view = gpu.texelView(buffer, TEXEL_FORMAT);
         scratch = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
         texels = scratch.asIntBuffer();

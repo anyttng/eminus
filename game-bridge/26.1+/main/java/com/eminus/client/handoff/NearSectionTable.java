@@ -35,10 +35,12 @@ public final class NearSectionTable implements AutoCloseable {
 
     private static final String LABEL = "eminus-near-sections";
     private static final String SHADOW_LABEL = "eminus-shadow-near-sections";
+    private static final String UNOWNED_LABEL = "eminus-unowned-near-sections";
     private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
 
     private final Gpu gpu;
+    private final String label;
     private final boolean isShadow;
     private final NearSections sections = new NearSections();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -57,20 +59,26 @@ public final class NearSectionTable implements AutoCloseable {
     private int cameraSectionZ;
     private int viewDistanceChunks;
 
-    private NearSectionTable(Gpu gpu, boolean isShadow) {
+    private NearSectionTable(Gpu gpu, String label, boolean isShadow) {
         this.gpu = gpu;
+        this.label = label;
         this.isShadow = isShadow;
         allocate(Integer.BYTES);
     }
 
     public static NearSectionTable create(Gpu gpu) {
         gpu.assertRenderThread();
-        return new NearSectionTable(gpu, false);
+        return new NearSectionTable(gpu, LABEL, false);
     }
 
     public static NearSectionTable createShadow(Gpu gpu) {
         gpu.assertRenderThread();
-        return new NearSectionTable(gpu, true);
+        return new NearSectionTable(gpu, SHADOW_LABEL, true);
+    }
+
+    public static NearSectionTable createUnowned(Gpu gpu) {
+        gpu.assertRenderThread();
+        return new NearSectionTable(gpu, UNOWNED_LABEL, false);
     }
 
     public NearSections getSections() {
@@ -146,7 +154,7 @@ public final class NearSectionTable implements AutoCloseable {
     }
 
     private void allocate(int bytes) {
-        buffer = gpu.buffer(isShadow ? SHADOW_LABEL : LABEL, USAGE, bytes);
+        buffer = gpu.buffer(label, USAGE, bytes);
         view = gpu.texelView(buffer, TEXEL_FORMAT);
         scratch = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
         texels = scratch.asIntBuffer();
