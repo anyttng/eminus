@@ -71,6 +71,7 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
         DrawUniforms uniforms = null;
         Compiled compiled = null;
         GpuBuffer zeroVertices = null;
+        GraphicsPipeline pipeline = null;
         try {
             PackLink.Stages assembled = request.stages().apply(Objects.requireNonNull(
                     objects.readSources(request.spec()), READ));
@@ -88,14 +89,18 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
             List<BlendMode> blends = request.isDepthOnly() ? List.of()
                     : compiled.outputs().remapBlends(drawBufferBlends(compiled.source(), request.spec(),
                             request.blendOf().apply(compiled.source())));
-            GraphicsPipeline pipeline = compiled.shader().createPipeline(GameFixedState.pipelineState(
+            pipeline = compiled.shader().createPipeline(GameFixedState.pipelineState(
                     new FramebufferDescription(colors, depthOf.apply(framebuffer).texture().getFormat()), blends,
                     attributes, fixedState, SHOULD_IRIS_FLIP_FOR_SHADOW, zeroVertices));
+            Iris.getRenderBackend().finishCompilation();
             return new GamePackLink(compiled.source(), uniforms, compiled.resources(), compiled.bindings(),
                     compiled.shader(), pipeline, zeroVertices, request.isDepthOnly());
         } catch (RuntimeException refused) {
             Eminus.LOGGER.error("Shader pack file {} did not bind to the pack: {}", request.source().file(),
                     refused.toString());
+            if (pipeline != null) {
+                pipeline.close();
+            }
             if (zeroVertices != null) {
                 zeroVertices.close();
             }
