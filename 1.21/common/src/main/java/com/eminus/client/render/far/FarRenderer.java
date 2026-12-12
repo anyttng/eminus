@@ -97,6 +97,7 @@ public final class FarRenderer implements AutoCloseable {
     private final TreeManager tree;
     private final FarDraw draw;
     private final FarShadow shadow;
+    private final LodShadowMap lodShadow;
 
     private IndirectCommands indirect;
     private @Nullable ArenaCeilingWatch ceilingWatch;
@@ -146,6 +147,7 @@ public final class FarRenderer implements AutoCloseable {
         draw = new FarDraw(gpu, depth, baking.variantDraw(), arena, models, frame, nearSections, target,
                 overlays.getBeams());
         shadow = FarShadow.create(gpu);
+        lodShadow = LodShadowMap.create(gpu, target.getDepth().getFormat(), baking.variantDraw());
         occlusion = new OcclusionReads(gpu, depth);
         tree = TreeManager.start(new FarBuilds(() -> meshes),
                 new TreeExtent(runtime.getFrame(), Math.ceilDiv(levelHeightBlocks, FarDistance.BLOCKS_PER_TOP_LEVEL_CELL),
@@ -324,6 +326,19 @@ public final class FarRenderer implements AutoCloseable {
         return shadow.tryWrite(order.getMeshes(), order.getTranslucent(), renderList::borderFaces, arena, runtime.getFrame(),
                 game, models.getAtlas(), nearSections, farViewProjection, shadowView,
                 shadowProjection) ? shadow : null;
+    }
+
+    public @Nullable LodShadowMap drawLodShadow(Minecraft client, Matrix4fc shadowView, Matrix4fc shadowProjection,
+            int resolutionTexels) {
+        if (!tryStep(client) || !isTerrainDrawn || game == null) {
+            return null;
+        }
+
+        GameFrame current = game;
+        return lodShadow.tryWrite(order.getMeshes(), renderList::borderFaces, arena, runtime.getFrame(), current, models,
+                nearSections, farViewProjection, shadowView, shadowProjection, resolutionTexels)
+                && lodShadow.tryDraw(arena, models, FarQuads.atlasSampler(current.terrainFilter()), resolutionTexels)
+                ? lodShadow : null;
     }
 
     public void newFrame() {
@@ -551,6 +566,7 @@ public final class FarRenderer implements AutoCloseable {
 
         indirect.close();
         shadow.close();
+        lodShadow.close();
         occlusion.close();
         overlays.close();
         composite.close();

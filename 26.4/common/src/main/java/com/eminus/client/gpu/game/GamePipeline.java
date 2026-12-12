@@ -26,7 +26,9 @@ record GamePipeline(RenderPipeline pipeline, RenderPassLayout.Subpass subpass, L
 
     static GamePipeline of(PipelineSpec spec) {
         PipelineSpec.DepthTest depth = spec.depth();
-        RenderPassLayout layout = GameLayouts.of(spec.color().format(), depth == null ? null : Format.D32_FLOAT);
+        PipelineSpec.ColorTarget color = spec.color();
+        RenderPassLayout layout = GameLayouts.of(color == null ? null : color.format(),
+                depth == null ? null : Format.D32_FLOAT);
         return new GamePipeline(renderPipeline(spec), layout.subpass(ONLY_SUBPASS), spec.location());
     }
 
@@ -49,12 +51,13 @@ record GamePipeline(RenderPipeline pipeline, RenderPassLayout.Subpass subpass, L
             }
         }
 
+        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false);
         PipelineSpec.ColorTarget color = spec.color();
-        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .withColorTargetState(new ColorTargetState(
-                        Optional.ofNullable(color.blend()).map(GameTypes::blend),
-                        color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
-                .withCull(false);
+        if (color != null) {
+            builder.withColorTargetState(new ColorTargetState(
+                    Optional.ofNullable(color.blend()).map(GameTypes::blend),
+                    color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
+        }
 
         PipelineSpec.DepthTest depth = spec.depth();
         if (depth != null) {

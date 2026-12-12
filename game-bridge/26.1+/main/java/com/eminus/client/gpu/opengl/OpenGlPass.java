@@ -31,6 +31,7 @@ final class OpenGlPass implements Pass {
     private static final int UNBOUND = 0;
     private static final int VECTOR_COMPONENTS = 4;
 
+    private static final int NO_TARGETS = 0;
     private static final int ONE_TARGET = 1;
 
     private static final int RECT_INTS = 4;
@@ -81,14 +82,17 @@ final class OpenGlPass implements Pass {
     static OpenGlPass open(OpenGlGpu gpu, PassSpec spec) {
         OpenGlTexture color = (OpenGlTexture) spec.color();
         OpenGlTexture depth = (OpenGlTexture) spec.depth();
+        Texture target = spec.getTarget();
         int framebuffer = gpu.framebuffer(color, depth);
         Found found = Found.now();
         GameHandles.bindFramebuffer(framebuffer);
-        GameHandles.viewport(0, 0, color.getWidthTexels(), color.getHeightTexels());
-        GameHandles.scissor(0, 0, color.getWidthTexels(), color.getHeightTexels());
-        GL20C.glDrawBuffers(GL30C.GL_COLOR_ATTACHMENT0);
+        GameHandles.viewport(0, 0, target.getWidthTexels(), target.getHeightTexels());
+        GameHandles.scissor(0, 0, target.getWidthTexels(), target.getHeightTexels());
+        if (color != null) {
+            GL20C.glDrawBuffers(GL30C.GL_COLOR_ATTACHMENT0);
+        }
         clear(spec, depth);
-        return new OpenGlPass(gpu, ONE_TARGET, found);
+        return new OpenGlPass(gpu, color == null ? NO_TARGETS : ONE_TARGET, found);
     }
 
     private static void clear(PassSpec spec, @Nullable OpenGlTexture depth) {
@@ -128,7 +132,11 @@ final class OpenGlPass implements Pass {
         }
     }
 
-    private void setColor(PipelineSpec.ColorTarget color) {
+    private void setColor(PipelineSpec.@Nullable ColorTarget color) {
+        if (color == null) {
+            return;
+        }
+
         for (int index = COLOR_INDEX; index < colorTargetCount; index++) {
             GameHandles.colorMask(index, color.isWriting() ? WRITE_ALL : WRITE_NONE);
             if (color.blend() == null) {

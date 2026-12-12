@@ -1,5 +1,6 @@
 package com.eminus.client.gpu.game;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import com.eminus.gpu.buffer.Buffer;
@@ -12,6 +13,7 @@ import com.eminus.gpu.texture.Texture;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 
@@ -29,11 +31,26 @@ final class GamePass implements Pass {
     static GamePass open(PassSpec spec) {
         GameTexture color = (GameTexture) spec.color();
         GameTexture depth = (GameTexture) spec.depth();
-        RenderPassLayout layout = GameLayouts.of(color.getFormat(), depth == null ? null : depth.getFormat());
+        if (color == null) {
+            return openDepthOnly(spec, Objects.requireNonNull(depth, "a pass without color draws into depth"));
+        }
 
+        RenderPassLayout layout = GameLayouts.of(color.getFormat(), depth == null ? null : depth.getFormat());
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(spec::label, layout,
                 color.getView(), Optional.ofNullable(spec.clearColor()), depth == null ? null : depth.getView(),
                 spec.clearDepth(), new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels())));
+    }
+
+    private static GamePass openDepthOnly(PassSpec spec, GameTexture depth) {
+        RenderPassDescriptor.Builder descriptor = RenderPassDescriptor.builder(spec::label,
+                GameLayouts.of(null, depth.getFormat()));
+        if (spec.clearDepth().isPresent()) {
+            descriptor.withAttachment(depth.getView(), (float) spec.clearDepth().getAsDouble());
+        } else {
+            descriptor.withAttachment(depth.getView());
+        }
+        return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                descriptor.build(new RenderPass.RenderArea(0, 0, depth.getWidthTexels(), depth.getHeightTexels()))));
     }
 
     @Override

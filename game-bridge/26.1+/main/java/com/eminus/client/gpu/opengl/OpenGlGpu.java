@@ -334,16 +334,22 @@ public final class OpenGlGpu implements Gpu, Foreign {
         return id;
     }
 
-    int framebuffer(OpenGlTexture color, @Nullable OpenGlTexture depth) {
+    int framebuffer(@Nullable OpenGlTexture color, @Nullable OpenGlTexture depth) {
+        int colorId = color == null ? NO_TEXTURE : color.getId();
         int depthId = depth == null ? NO_TEXTURE : depth.getId();
-        return framebuffers.computeIfAbsent(key(color.getId(), depthId), key -> createFramebuffer(color.getId(), depthId));
+        return framebuffers.computeIfAbsent(key(colorId, depthId), key -> createFramebuffer(colorId, depthId));
     }
 
     private int createFramebuffer(int color, int depth) {
         int id = GL30C.glGenFramebuffers();
         GameHandles.bindFramebuffer(id);
-        GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, color,
-                BASE_MIP);
+        if (color == NO_TEXTURE) {
+            GL11C.glDrawBuffer(GL11C.GL_NONE);
+            GL11C.glReadBuffer(GL11C.GL_NONE);
+        } else {
+            GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, color,
+                    BASE_MIP);
+        }
         GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, GL30C.GL_DEPTH_ATTACHMENT, GL11C.GL_TEXTURE_2D, depth,
                 BASE_MIP);
         int status = GL30C.glCheckFramebufferStatus(GL30C.GL_FRAMEBUFFER);

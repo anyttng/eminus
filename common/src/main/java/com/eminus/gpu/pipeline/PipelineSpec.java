@@ -14,7 +14,7 @@ public record PipelineSpec(
         Location fragmentShader,
         List<Binding> bindings,
         List<Define> defines,
-        ColorTarget color,
+        @Nullable ColorTarget color,
         @Nullable DepthTest depth) {
 
     public static Builder builder(Location location, Location vertexShader, Location fragmentShader) {
@@ -76,8 +76,8 @@ public record PipelineSpec(
         }
 
         public PipelineSpec build() {
-            if (color == null) {
-                throw new IllegalStateException("Pipeline " + location + " declares no color target");
+            if (color == null && depth == null) {
+                throw new IllegalStateException("Pipeline " + location + " declares neither a color nor a depth target");
             }
 
             return new PipelineSpec(location, vertexShader, fragmentShader, List.copyOf(bindings),

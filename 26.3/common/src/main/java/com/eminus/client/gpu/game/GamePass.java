@@ -27,13 +27,15 @@ final class GamePass implements Pass {
     }
 
     static GamePass open(PassSpec spec) {
-        GameTexture color = (GameTexture) spec.color();
-        RenderPassDescriptor.Builder descriptor = RenderPassDescriptor.builder(spec::label)
-                .withColorAttachment(color.getView(), Optional.ofNullable(spec.clearColor()));
+        RenderPassDescriptor.Builder descriptor = RenderPassDescriptor.builder(spec::label);
+        if (spec.color() != null) {
+            descriptor.withColorAttachment(((GameTexture) spec.color()).getView(), Optional.ofNullable(spec.clearColor()));
+        }
         if (spec.depth() != null) {
             descriptor.withDepthAttachment(((GameTexture) spec.depth()).getView(), spec.clearDepth());
         }
-        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels()));
+        Texture target = spec.getTarget();
+        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, target.getWidthTexels(), target.getHeightTexels()));
 
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor.build()));
     }

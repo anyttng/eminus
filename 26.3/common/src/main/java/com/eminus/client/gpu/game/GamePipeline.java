@@ -44,13 +44,14 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
             }
         }
 
+        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false);
         PipelineSpec.ColorTarget color = spec.color();
-        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .withColorTargetState(new ColorTargetState(
-                        Optional.ofNullable(color.blend()).map(GameTypes::blend),
-                        GameTypes.format(color.format()),
-                        color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
-                .withCull(false);
+        if (color != null) {
+            builder.withColorTargetState(new ColorTargetState(
+                    Optional.ofNullable(color.blend()).map(GameTypes::blend),
+                    GameTypes.format(color.format()),
+                    color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
+        }
 
         PipelineSpec.DepthTest depth = spec.depth();
         if (depth != null) {

@@ -164,7 +164,8 @@ record GamePackLink(ProgramSource source, DrawUniforms uniforms, ProgramSamplers
     private static List<BlendMode> drawBufferBlends(ProgramSource own, PipelineSpec spec,
             PackBlend<BlendModeOverride, BufferBlendInformation> blend) {
         int[] drawBuffers = own.getDirectives().getDrawBuffers();
-        BlendMode base = blend.mode() != null ? blend.mode().blendMode() : specBlend(spec.color().blend());
+        BlendMode base = blend.mode() != null ? blend.mode().blendMode()
+                : specBlend(Objects.requireNonNull(spec.color(), "a pack program draws into color").blend());
         List<BlendMode> blends = new ArrayList<>(Collections.nCopies(drawBuffers.length, base));
         for (BufferBlendInformation information : blend.buffers()) {
             int output = Ints.indexOf(drawBuffers, information.index());

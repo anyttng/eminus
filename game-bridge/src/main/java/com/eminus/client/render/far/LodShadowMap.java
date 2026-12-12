@@ -1,0 +1,126 @@
+package com.eminus.client.render.far;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.OptionalDouble;
+import java.util.Set;
+
+import com.eminus.Eminus;
+import com.eminus.cell.CellFrame;
+import com.eminus.client.frame.GameFrame;
+import com.eminus.client.handoff.NearSectionTable;
+import com.eminus.client.model.ModelPublisher;
+import com.eminus.client.render.arena.GeometryArena;
+import com.eminus.gpu.Format;
+import com.eminus.gpu.Gpu;
+import com.eminus.gpu.Location;
+import com.eminus.gpu.pass.Pass;
+import com.eminus.gpu.pass.PassSpec;
+import com.eminus.gpu.pipeline.DepthCompare;
+import com.eminus.gpu.pipeline.Pipeline;
+import com.eminus.gpu.texture.Sampler;
+import com.eminus.gpu.texture.Texture;
+import com.eminus.gpu.texture.TextureUsage;
+import com.eminus.mesh.MeshSummary;
+import com.eminus.model.port.VariantDraw;
+import com.eminus.render.arena.MeshSlots;
+import com.eminus.render.far.SnappedLightView;
+
+import it.unimi.dsi.fastutil.longs.Long2IntFunction;
+
+import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
+
+public final class LodShadowMap implements AutoCloseable {
+    private static final Location PIPELINE = new Location(Eminus.MODID, "far_lod_shadow");
+    private static final String LABEL = "eminus-lod-shadow";
+    private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED);
+    private static final int MIP_COUNT = 1;
+    private static final double CLEARED_DEPTH = 1.0;
+
+    private final Gpu gpu;
+    private final Format depthFormat;
+    private final Pipeline pipeline;
+    private final FarShadow casters;
+    private final SnappedLightView light = new SnappedLightView();
+
+    private @Nullable Texture depth;
+
+    private LodShadowMap(Gpu gpu, Format depthFormat, Pipeline pipeline, FarShadow casters) {
+        this.gpu = gpu;
+        this.depthFormat = depthFormat;
+        this.pipeline = pipeline;
+        this.casters = casters;
+    }
+
+    static LodShadowMap create(Gpu gpu, Format depthFormat, VariantDraw variantDraw) {
+        gpu.assertRenderThread();
+        return new LodShadowMap(gpu, depthFormat,
+                gpu.pipeline(FarQuads.alphaDepthPipeline(PIPELINE, gpu.getCapabilities(), variantDraw)
+                        .withDepthTest(DepthCompare.LESS_OR_EQUAL, true)
+                        .build()),
+                FarShadow.create(gpu));
+    }
+
+    boolean tryWrite(List<MeshSummary> meshes, Long2IntFunction borderFaces, MeshSlots slots, CellFrame cells,
+            GameFrame game, ModelPublisher models, NearSectionTable near, Matrix4fc cameraViewProjection,
+            Matrix4fc packView, Matrix4fc packProjection, int resolutionTexels) {
+        return light.trySnap(packView, packProjection, resolutionTexels, game.eyeX(), game.eyeY(), game.eyeZ())
+                && casters.tryWrite(meshes, List.of(), borderFaces, slots, cells, game, models.getAtlas(), near,
+                        cameraViewProjection, light.getView(), packProjection);
+    }
+
+    boolean tryDraw(GeometryArena arena, ModelPublisher models, Sampler atlas, int resolutionTexels) {
+        gpu.assertRenderThread();
+        if (!pipeline.isCompiled()) {
+            return false;
+        }
+
+        try (Pass pass = gpu.pass(PassSpec.depthOnly(LABEL, target(resolutionTexels), OptionalDouble.of(CLEARED_DEPTH)))) {
+            pass.pipeline(pipeline);
+            FarQuads.bindUntinted(pass, arena, models, gpu.getLightmap(), atlas, casters.getFrameBuffer(),
+                    casters.getNearTexels());
+            casters.draw(pass);
+        }
+        return true;
+    }
+
+    public Texture getDepth() {
+        if (depth == null) {
+            throw new IllegalStateException("The LOD shadow map is read only after it was drawn");
+        }
+        return depth;
+    }
+
+    public Matrix4fc getView() {
+        return casters.getView();
+    }
+
+    public Matrix4fc getProjection() {
+        return casters.getProjection();
+    }
+
+    public float getTexelBlocks() {
+        return light.getTexelBlocks();
+    }
+
+    private Texture target(int resolutionTexels) {
+        if (depth != null && depth.getWidthTexels() == resolutionTexels) {
+            return depth;
+        }
+
+        if (depth != null) {
+            depth.close();
+        }
+        depth = gpu.texture(LABEL, USAGE, depthFormat, resolutionTexels, resolutionTexels, MIP_COUNT);
+        return depth;
+    }
+
+    @Override
+    public void close() {
+        casters.close();
+        if (depth != null) {
+            depth.close();
+        }
+    }
+}
