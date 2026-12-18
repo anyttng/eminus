@@ -32,6 +32,11 @@ final class FarBuilds implements TreeBuilds {
     }
 
     @Override
+    public void leadBuild(long key, long request) {
+        meshes.get().leadBuild(key, request);
+    }
+
+    @Override
     public void urgent(boolean isUrgent) {
         meshes.get().urgent(isUrgent);
     }

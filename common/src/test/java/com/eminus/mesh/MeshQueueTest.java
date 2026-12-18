@@ -161,6 +161,64 @@ class MeshQueueTest {
     }
 
     @Test
+    void aLedTaskLeavesBeforeTasksOfItsTierWithEarlierDeadlines() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask overdue = requested(CellKey.pack(0, 1, 0, 0), 1L, LARGE, 0L);
+        MeshTask front = requested(CellKey.pack(0, 2, 0, 0), 2L, SMALL, CHILD_QUEUED_NANOS);
+
+        queue.add(overdue);
+        queue.add(front);
+        queue.leadTask(front.key(), front.request());
+
+        assertEquals(front, queue.poll());
+        assertEquals(overdue, queue.poll());
+    }
+
+    @Test
+    void aTaskAddedAfterItWasNamedLeadsToo() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask overdue = requested(CellKey.pack(0, 1, 0, 0), 1L, LARGE, 0L);
+        MeshTask front = requested(CellKey.pack(0, 2, 0, 0), 2L, SMALL, CHILD_QUEUED_NANOS);
+
+        queue.add(overdue);
+        queue.leadTask(front.key(), front.request());
+        queue.add(front.retry());
+
+        assertEquals(front.retry(), queue.poll());
+        assertEquals(overdue, queue.poll());
+    }
+
+    @Test
+    void aTaskNoLongerLedReturnsToItsOrder() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask overdue = requested(CellKey.pack(0, 1, 0, 0), 1L, LARGE, 0L);
+        MeshTask former = requested(CellKey.pack(0, 2, 0, 0), 2L, SMALL, CHILD_QUEUED_NANOS);
+
+        queue.add(overdue);
+        queue.add(former);
+        queue.leadTask(former.key(), former.request());
+        queue.leadTask(former.key(), MeshTask.NO_REQUEST);
+
+        assertEquals(2, queue.getSize());
+        assertEquals(overdue, queue.poll());
+        assertEquals(former, queue.poll());
+    }
+
+    @Test
+    void aLeadNamingAnotherRequestOfTheSameCellMovesNothing() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask overdue = requested(CellKey.pack(0, 1, 0, 0), 1L, LARGE, 0L);
+        MeshTask stale = requested(CellKey.pack(0, 2, 0, 0), 2L, SMALL, CHILD_QUEUED_NANOS);
+
+        queue.add(overdue);
+        queue.add(stale);
+        queue.leadTask(stale.key(), stale.request() + 1L);
+
+        assertEquals(overdue, queue.poll());
+        assertEquals(stale, queue.poll());
+    }
+
+    @Test
     void anEmptyQueueAnswersWithNothingAndKeepsItsSizeStraight() {
         MeshQueue queue = new MeshQueue();
         assertNull(queue.poll());
@@ -175,6 +233,10 @@ class MeshQueueTest {
 
     private static MeshTask task(long key, float priority) {
         return MeshTask.carrying(key, null, 0, MeshTask.NO_REQUEST, priority, true, System.nanoTime());
+    }
+
+    private static MeshTask requested(long key, long request, float priority, long queued) {
+        return new MeshTask(key, false, null, 0, request, priority, true, queued);
     }
 
     private static MeshTask queuedAt(long key, float priority, long queued) {

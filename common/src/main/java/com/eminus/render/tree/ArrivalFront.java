@@ -49,6 +49,10 @@ final class ArrivalFront {
         return arrivingNearCount;
     }
 
+    @Nullable TreeNode getHolder() {
+        return holder;
+    }
+
     void waiting(long key, @Nullable TreeNode node, boolean isArriving) {
         double distanceBlocks = horizontalDistanceBlocks(key);
         if (distanceBlocks < frontBlocks) {

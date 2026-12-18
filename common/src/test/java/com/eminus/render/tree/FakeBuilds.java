@@ -19,12 +19,16 @@ final class FakeBuilds implements TreeBuilds {
     record Release(CellHandle handle, int referenceCount) {
     }
 
+    record Lead(long key, long request) {
+    }
+
     static final String STAGED_THROW = "A throw the test staged.";
 
     private static final long AWAIT_MILLIS = 10_000L;
 
     private final BlockingQueue<Call> calls = new LinkedBlockingQueue<>();
     private final BlockingQueue<Release> releases = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Lead> leads = new LinkedBlockingQueue<>();
 
     private final AtomicBoolean shouldThrowOnBuild = new AtomicBoolean();
     private final AtomicBoolean shouldThrowOnBacklog = new AtomicBoolean();
@@ -57,6 +61,11 @@ final class FakeBuilds implements TreeBuilds {
     }
 
     @Override
+    public void leadBuild(long key, long request) {
+        leads.add(new Lead(key, request));
+    }
+
+    @Override
     public void urgent(boolean isUrgent) {
         this.isUrgent = isUrgent;
     }
@@ -83,6 +92,10 @@ final class FakeBuilds implements TreeBuilds {
 
     Release takeRelease() {
         return await(releases, "release");
+    }
+
+    Lead takeLead() {
+        return await(leads, "lead");
     }
 
     List<Release> drainReleases() {

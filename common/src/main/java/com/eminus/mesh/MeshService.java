@@ -74,6 +74,10 @@ public final class MeshService {
         return queue.getSize();
     }
 
+    public void leadBuild(long key, long request) {
+        queue.leadTask(key, request);
+    }
+
     public void urgent(boolean isUrgent) {
         if (isUrgent) {
             work.raise(urgentWeight);

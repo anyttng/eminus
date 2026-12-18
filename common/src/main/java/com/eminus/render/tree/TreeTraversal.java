@@ -299,6 +299,10 @@ final class TreeTraversal {
         return front.state(extent.frame(), hiddenBehind, hiddenUnder, hiddenUnderOutOfView, nowNanos);
     }
 
+    @Nullable TreeNode getFrontHolder() {
+        return front.getHolder();
+    }
+
 
     private void visit(TreeNode node, CameraFrame camera, double farBlocks, long walk) {
         box.set(extent.frame(), node.getKey(), camera);

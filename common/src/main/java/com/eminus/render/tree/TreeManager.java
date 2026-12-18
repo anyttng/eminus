@@ -18,6 +18,7 @@ import com.eminus.ingest.CellChangeListener;
 import com.eminus.mesh.CellMesh;
 import com.eminus.mesh.MeshListener;
 import com.eminus.mesh.MeshSummary;
+import com.eminus.mesh.MeshTask;
 
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +33,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private static final String PRESSURE_ON = "on";
     private static final String PRESSURE_OFF = "off";
     private static final int ONE_REFERENCE = 1;
+    private static final long NO_LEAD_KEY = 0L;
 
     private final TreeBuilds builds;
     private final TreeExtent extent;
@@ -63,6 +65,8 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private FrontState lastFront = FrontState.none(0, 0, 0);
     private int lastDrawn;
     private long pressureEvictionCount;
+    private long leadKey = NO_LEAD_KEY;
+    private long leadRequest = MeshTask.NO_REQUEST;
     private boolean isOutOfViewDue;
     private boolean isLastTableUnderPressure;
     private boolean isLastArenaUnderPressure;
@@ -438,6 +442,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         walkTree(camera, isStill, walk);
         dispatchRequested();
         list(camera, isRevisionWalk);
+        leadFront();
         hasTreeChanged = hasEvicted;
         hasMeshRevised = false;
         remember(camera, walk);
@@ -521,6 +526,24 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         lastFront = traversal.front(System.nanoTime());
         batch.renderList(listed, isRevisionWalk);
         lastDrawn = listed.meshes().size();
+    }
+
+    private void leadFront() {
+        TreeNode holder = traversal.getFrontHolder();
+        long key = NO_LEAD_KEY;
+        long request = MeshTask.NO_REQUEST;
+        if (holder != null && holder.isBuilding()) {
+            key = holder.getKey();
+            request = holder.getRequest();
+        }
+
+        if (key == leadKey && request == leadRequest) {
+            return;
+        }
+
+        leadKey = key;
+        leadRequest = request;
+        builds.leadBuild(key, request);
     }
 
     private void remember(CameraFrame camera, long walk) {

@@ -13,5 +13,7 @@ public interface TreeBuilds {
 
     int getBacklog();
 
+    void leadBuild(long key, long request);
+
     void urgent(boolean isUrgent);
 }
