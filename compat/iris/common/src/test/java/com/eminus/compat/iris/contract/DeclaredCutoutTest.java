@@ -10,28 +10,28 @@ class DeclaredCutoutTest {
 
     @Test
     void packCutsWhereTheFileSaysSo() {
-        assertTrue(ContractDeclarations.of("cutout = pack\n").packCuts());
+        assertTrue(ContractDeclarations.of("cutout = pack\n").isPackCutting());
     }
 
     @Test
     void theValueIsReadPastSurroundingSpace() {
-        assertTrue(ContractDeclarations.of("cutout =   pack  \n").packCuts());
+        assertTrue(ContractDeclarations.of("cutout =   pack  \n").isPackCutting());
     }
 
     @Test
     void aFileWithoutTheKeyLeavesTheCutToEminus() {
-        assertFalse(ContractDeclarations.of("moved = 10001\n").packCuts());
+        assertFalse(ContractDeclarations.of("moved = 10001\n").isPackCutting());
     }
 
     @Test
     void anotherValueLeavesTheCutToEminus() {
-        assertFalse(ContractDeclarations.of("cutout = 0.1\n").packCuts());
+        assertFalse(ContractDeclarations.of("cutout = 0.1\n").isPackCutting());
     }
 
     @Test
     void bothKeysAreReadFromOneFile() {
         ContractDeclarations declared = ContractDeclarations.of("moved = 10005\ncutout = pack\n");
-        assertTrue(declared.packCuts());
+        assertTrue(declared.isPackCutting());
         assertTrue(declared.moved().contains(LEAVES));
     }
 }

@@ -78,19 +78,19 @@ final class FarQuads {
     }
 
     private static PipelineSpec.Builder pipeline(Location location, Location shader, Capabilities capabilities,
-            VariantDraw variantDraw, boolean nearSections, boolean tintMask) {
+            VariantDraw variantDraw, boolean hasNearSections, boolean hasTintMask) {
         PipelineSpec.Builder builder = PipelineSpec.builder(location, shader, shader)
-                .withBinding(Binding.uniform(FarFrame.BLOCK.name()))
+                .withBinding(Binding.uniform(FarFrame.BLOCK.getName()))
                 .withBinding(Binding.texel(QUADS, GeometryArena.QUAD_FORMAT))
                 .withBinding(Binding.texel(MESH_RECORDS, MeshRecords.TEXEL_FORMAT))
                 .withBinding(Binding.texel(MODEL_RECORDS, ModelRecords.TEXEL_FORMAT))
                 .withBinding(Binding.texel(MODEL_VARIANTS, ModelVariants.TEXEL_FORMAT));
-        if (nearSections) {
+        if (hasNearSections) {
             builder.withBinding(Binding.texel(NEAR_SECTIONS, NearSectionTable.TEXEL_FORMAT));
         }
 
         builder.withBinding(Binding.sampled(ATLAS));
-        if (tintMask) {
+        if (hasTintMask) {
             builder.withBinding(Binding.sampled(TINT_MASK));
         }
 
@@ -98,7 +98,7 @@ final class FarQuads {
                 .withDefine("PIECE_ENTRY_QUADS", QuadPieces.QUADS_PER_ENTRY)
                 .withDefine("MESH_RECORD_TEXELS", MeshRecords.TEXELS)
                 .withDefine("MESH_RECORD_INTS", MeshRecords.TEXEL_INTS)
-                .withDefine("PIECE_SEARCH_STEPS", QuadPieces.SEARCH_STEPS)
+                .withDefine("PIECE_SEARCH_STEPS", QuadPieces.SEARCH_STEP_COUNT)
                 .withDefine("VOXELS_PER_SIDE", DetailLevel.VOXELS_PER_SIDE)
                 .withDefine("MIN_HORIZONTAL", CellKey.MIN_HORIZONTAL)
                 .withDefine("MIN_VERTICAL", CellKey.MIN_VERTICAL)
@@ -136,7 +136,7 @@ final class FarQuads {
             builder.withDefine(NEXT_LONG_MODULO);
         }
 
-        return capabilities.lightmapHalfTexel() ? builder.withDefine("LIGHTMAP_HALF_TEXEL") : builder;
+        return capabilities.isLightmapHalfTexel() ? builder.withDefine("LIGHTMAP_HALF_TEXEL") : builder;
     }
 
     private static void cellKeyLayout(PipelineSpec.Builder builder) {
@@ -227,22 +227,22 @@ final class FarQuads {
     }
 
     static void bind(Pass pass, GeometryArena arena, ModelPublisher models, @Nullable Texture lightmap, Sampler atlas,
-            Buffer frame, @Nullable TexelView nearSections) {
-        bindUntinted(pass, arena, models, lightmap, atlas, frame, nearSections);
-        pass.bind(TINT_MASK, models.atlas().tintMask(), atlas);
+            Buffer frame, @Nullable TexelView hasNearSections) {
+        bindUntinted(pass, arena, models, lightmap, atlas, frame, hasNearSections);
+        pass.bind(TINT_MASK, models.getAtlas().getTintMask(), atlas);
     }
 
     static void bindUntinted(Pass pass, GeometryArena arena, ModelPublisher models, @Nullable Texture lightmap,
-            Sampler atlas, Buffer frame, @Nullable TexelView nearSections) {
-        pass.bind(FarFrame.BLOCK.name(), frame);
-        pass.bind(QUADS, arena.quads());
-        pass.bind(MESH_RECORDS, arena.records().texels());
-        pass.bind(MODEL_RECORDS, models.records().texels());
-        pass.bind(MODEL_VARIANTS, models.variants().texels());
-        if (nearSections != null) {
-            pass.bind(NEAR_SECTIONS, nearSections);
+            Sampler atlas, Buffer frame, @Nullable TexelView hasNearSections) {
+        pass.bind(FarFrame.BLOCK.getName(), frame);
+        pass.bind(QUADS, arena.getQuadTexels());
+        pass.bind(MESH_RECORDS, arena.getRecords().getTexels());
+        pass.bind(MODEL_RECORDS, models.getRecords().getTexels());
+        pass.bind(MODEL_VARIANTS, models.getVariants().getTexels());
+        if (hasNearSections != null) {
+            pass.bind(NEAR_SECTIONS, hasNearSections);
         }
-        pass.bind(ATLAS, models.atlas().color(), atlas);
+        pass.bind(ATLAS, models.getAtlas().getColor(), atlas);
         if (lightmap != null) {
             pass.bind(LIGHTMAP, lightmap, Sampler.LINEAR);
         }

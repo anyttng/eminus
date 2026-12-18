@@ -40,10 +40,11 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
 class MeshServiceTest {
-    private static final int WORKER_THREADS = 2;
+    private static final int WORKER_THREAD_COUNT = 2;
     private static final int NO_WORKERS = 0;
     private static final int ONE_WORKER = 1;
     private static final long AWAIT_MILLIS = 10_000L;
+    private static final long WAITING_SINCE_NANOS = 0L;
     private static final int CUBE_AT = 8;
     private static final String MESH_SERVICE = "mesh";
     private static final int MIN_BLOCK_Y = -64;
@@ -65,13 +66,13 @@ class MeshServiceTest {
     private static final int UNBAKED_ABOVE = 4;
     private static final int FIRST_UNBAKED = 10;
     private static final int FIRST_UNBAKED_MODEL = 20;
-    private static final int UNBAKED_STATES = 5;
-    private static final int UNBAKED_SPACING = 2;
+    private static final int UNBAKED_STATE_COUNT = 5;
+    private static final int UNBAKED_SPACING_VOXELS = 2;
     private static final int BIOME = 2;
     private static final int WATER = 5;
     private static final int WATER_MODEL = 9;
     private static final int WATER_FLUID = 1;
-    private static final float SOURCE_HEIGHT = 8.0F / 9.0F;
+    private static final float SOURCE_HEIGHT_VOXELS = 8.0F / 9.0F;
     private static final int LEVEL = 0;
     private static final int COARSE_LEVEL = 1;
     private static final long KEY = CellKey.pack(LEVEL, 1, 2, 3);
@@ -84,7 +85,7 @@ class MeshServiceTest {
     private static final long FAILED_REQUEST = 7L;
 
     private final FakeCellStore store = new FakeCellStore();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeModels models = new FakeModels();
     private final AtomicReference<CellMesh> delivered = new AtomicReference<>();
@@ -113,7 +114,7 @@ class MeshServiceTest {
         harness.run(() -> service.build(MeshTask.fresh(KEY), new MeshScratch()));
 
         assertNotNull(delivered.get());
-        assertEquals(QuadGroups.DIRECTIONAL_COUNT, delivered.get().quadCount());
+        assertEquals(QuadGroups.DIRECTIONAL_COUNT, delivered.get().getQuadCount());
         assertEquals(0, cache.liveCount());
         assertEquals(OPENED_CELLS, cache.parkedCount());
     }
@@ -123,7 +124,7 @@ class MeshServiceTest {
         models.define(STONE, STONE_MODEL,
                 ModelMetadata.pack(FaceMask.ALL, FaceMask.ALL, FaceMask.ALL, 0, 0));
         Cell cell = Cell.blank(COARSE_KEY);
-        cell.set(CUBE_AT, CUBE_AT, CUBE_AT, lit(STONE));
+        cell.trySet(CUBE_AT, CUBE_AT, CUBE_AT, lit(STONE));
         CellWrites.write(store, cell);
 
         harness.run(() -> service.build(MeshTask.fresh(COARSE_KEY), new MeshScratch()));
@@ -133,13 +134,13 @@ class MeshServiceTest {
 
     @Test
     void anUrgentServiceDrawsAtTheUrgentWeightUntilItIsLowered() {
-        int base = work.weight();
+        int base = work.getWeight();
 
         service.urgent(true);
-        assertEquals(URGENT_WEIGHT, work.weight());
+        assertEquals(URGENT_WEIGHT, work.getWeight());
 
         service.urgent(false);
-        assertEquals(base, work.weight());
+        assertEquals(base, work.getWeight());
     }
 
     @Test
@@ -147,7 +148,7 @@ class MeshServiceTest {
         models.define(STONE, STONE_MODEL,
                 ModelMetadata.pack(FaceMask.ALL, FaceMask.ALL, FaceMask.ALL, 0, 0));
         Cell cell = Cell.blank(COARSE_KEY);
-        cell.set(CUBE_AT, CUBE_AT, CUBE_AT, lit(STONE));
+        cell.trySet(CUBE_AT, CUBE_AT, CUBE_AT, lit(STONE));
         CellWrites.write(store, cell);
 
         harness.run(() -> service.build(MeshTask.fresh(COARSE_KEY), new MeshScratch()));
@@ -160,9 +161,9 @@ class MeshServiceTest {
     void aFluidOnTheTopEdgeOpensTheCellsAboveTheEdgesItTouches() {
         models.define(WATER, WATER_MODEL, ModelMetadata.pack(FaceMask.ALL, FaceMask.NONE, FaceMask.ALL, 0,
                 ModelMetadata.TRANSLUCENT | ModelMetadata.FLUID));
-        models.holds(WATER, WATER_FLUID, SOURCE_HEIGHT);
+        models.holds(WATER, WATER_FLUID, SOURCE_HEIGHT_VOXELS);
         Cell cell = Cell.blank(KEY);
-        cell.set(FIRST_VOXEL, LAST_VOXEL, FIRST_VOXEL, lit(WATER));
+        cell.trySet(FIRST_VOXEL, LAST_VOXEL, FIRST_VOXEL, lit(WATER));
         CellWrites.write(store, cell);
 
         harness.run(() -> service.build(MeshTask.fresh(KEY), new MeshScratch()));
@@ -181,7 +182,7 @@ class MeshServiceTest {
         AtomicReference<long[]> failure = new AtomicReference<>();
         MeshService failing = recordingFailures(failure);
 
-        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true),
+        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS),
                 new MeshScratch()));
 
         assertNull(delivered.get());
@@ -199,7 +200,7 @@ class MeshServiceTest {
         AtomicReference<long[]> failure = new AtomicReference<>();
         MeshService failing = recordingFailures(failure);
 
-        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true),
+        harness.run(() -> failing.build(MeshTask.carrying(KEY, null, 0, FAILED_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS),
                 new MeshScratch()));
 
         assertNull(delivered.get());
@@ -216,7 +217,7 @@ class MeshServiceTest {
 
         harness.run(() -> {
             CellHandle handle = cache.open(KEY);
-            service.build(MeshTask.carrying(KEY, handle, 1, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true), new MeshScratch());
+            service.build(MeshTask.carrying(KEY, handle, 1, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS), new MeshScratch());
         });
 
         assertNotNull(delivered.get());
@@ -234,7 +235,7 @@ class MeshServiceTest {
             CellHandle handle = cache.open(KEY);
             cache.open(KEY);
             cache.open(KEY);
-            service.build(MeshTask.carrying(KEY, handle, 3, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true), new MeshScratch());
+            service.build(MeshTask.carrying(KEY, handle, 3, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS), new MeshScratch());
         });
 
         assertEquals(0, cache.liveCount());
@@ -265,12 +266,12 @@ class MeshServiceTest {
                 FRAME, models, new FakeTints(), NO_BLEND, level -> opacity, MeshOcclusion.EVERY_LEVEL, MeshBlades.BOTH, QuadLight.UNDER_SKY, (mesh, request) -> delivered.set(mesh), URGENT_WEIGHT);
 
         harness.run(() -> service.build(MeshTask.fresh(KEY), new MeshScratch()));
-        boolean whole = delivered.get().missingColumns();
+        boolean hasMissingColumns = delivered.get().hasMissingColumns();
         harness.run(() -> partial.build(MeshTask.fresh(KEY), new MeshScratch()));
 
-        assertFalse(whole);
-        assertTrue(delivered.get().missingColumns());
-        assertTrue(delivered.get().summary().missingColumns());
+        assertFalse(hasMissingColumns);
+        assertTrue(delivered.get().hasMissingColumns());
+        assertTrue(delivered.get().summary().hasMissingColumns());
     }
 
     @Test
@@ -290,11 +291,11 @@ class MeshServiceTest {
             harness.run(() -> waiting.build(MeshTask.fresh(KEY), new MeshScratch()));
 
             assertNull(delivered.get());
-            assertEquals(2, models.waiting());
+            assertEquals(2, models.getWaitingCount());
 
             models.publishBakes();
 
-            assertEquals(1, waiting.backlog());
+            assertEquals(1, waiting.getBacklog());
         } finally {
             queued.stop(ShutdownMode.DISCARD);
             idle.shutdown();
@@ -304,11 +305,11 @@ class MeshServiceTest {
     @Test
     void aCellOfUnbakedStatesAsksForEveryModelAndIsBuiltTwice() {
         Cell cell = Cell.blank(KEY);
-        for (int state = 0; state < UNBAKED_STATES; state++) {
+        for (int state = 0; state < UNBAKED_STATE_COUNT; state++) {
             models.define(FIRST_UNBAKED + state, FIRST_UNBAKED_MODEL + state,
                     ModelMetadata.pack(FaceMask.ALL, FaceMask.ALL, FaceMask.ALL, 0, 0));
             models.unbake(FIRST_UNBAKED + state);
-            cell.set(CUBE_AT + UNBAKED_SPACING * state, CUBE_AT, CUBE_AT, lit(FIRST_UNBAKED + state));
+            cell.trySet(CUBE_AT + UNBAKED_SPACING_VOXELS * state, CUBE_AT, CUBE_AT, lit(FIRST_UNBAKED + state));
         }
 
         CellWrites.write(store, cell);
@@ -322,24 +323,24 @@ class MeshServiceTest {
             harness.run(() -> waiting.build(MeshTask.fresh(KEY), new MeshScratch()));
 
             assertNull(delivered.get());
-            assertEquals(UNBAKED_STATES, models.waiting());
+            assertEquals(UNBAKED_STATE_COUNT, models.getWaitingCount());
 
-            for (int state = 0; state < UNBAKED_STATES; state++) {
+            for (int state = 0; state < UNBAKED_STATE_COUNT; state++) {
                 models.bake(FIRST_UNBAKED + state);
             }
 
-            for (int answered = 1; answered < UNBAKED_STATES; answered++) {
+            for (int answered = 1; answered < UNBAKED_STATE_COUNT; answered++) {
                 models.publishBake();
-                assertEquals(0, waiting.backlog());
+                assertEquals(0, waiting.getBacklog());
             }
 
             models.publishBake();
-            assertEquals(1, waiting.backlog());
+            assertEquals(1, waiting.getBacklog());
 
             harness.run(() -> waiting.build(MeshTask.fresh(KEY).retry(), new MeshScratch()));
 
             assertNotNull(delivered.get());
-            assertEquals(0, models.waiting());
+            assertEquals(0, models.getWaitingCount());
         } finally {
             queued.stop(ShutdownMode.DISCARD);
             idle.shutdown();
@@ -373,12 +374,12 @@ class MeshServiceTest {
         });
 
         try {
-            waiting.request(KEY, handle, 2, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true);
+            waiting.request(KEY, handle, 2, MeshTask.NO_REQUEST, MeshTask.LOWEST_PRIORITY, true, WAITING_SINCE_NANOS);
             waiting.drop();
             idle.resize(ONE_WORKER);
 
             awaitNoLiveCells();
-            assertEquals(0, waiting.backlog());
+            assertEquals(0, waiting.getBacklog());
             assertNull(delivered.get());
             assertEquals(1, cache.parkedCount());
         } finally {
@@ -403,9 +404,9 @@ class MeshServiceTest {
     }
 
     private void awaitNoLiveCells() {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
         while (cache.liveCount() > 0) {
-            if (System.nanoTime() >= deadline) {
+            if (System.nanoTime() >= deadlineNanos) {
                 throw new IllegalStateException("The release job did not run within " + AWAIT_MILLIS + " ms.");
             }
 
@@ -415,18 +416,18 @@ class MeshServiceTest {
 
     private void seedCube() {
         Cell cell = Cell.blank(KEY);
-        cell.set(CUBE_AT, CUBE_AT, CUBE_AT, VoxelEntry.pack(STONE, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
+        cell.trySet(CUBE_AT, CUBE_AT, CUBE_AT, VoxelEntry.pack(STONE, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 0)));
         CellWrites.write(store, cell);
     }
 
     private void seedGlassBetweenUnbakedStates() {
         Cell cell = Cell.blank(KEY);
-        cell.set(FIRST_VOXEL, CUBE_AT, CUBE_AT, lit(GLASS));
-        cell.set(FIRST_VOXEL + 1, CUBE_AT, CUBE_AT, lit(UNBAKED_ABOVE));
+        cell.trySet(FIRST_VOXEL, CUBE_AT, CUBE_AT, lit(GLASS));
+        cell.trySet(FIRST_VOXEL + 1, CUBE_AT, CUBE_AT, lit(UNBAKED_ABOVE));
         CellWrites.write(store, cell);
 
         Cell west = Cell.blank(CellKey.neighbor(KEY, Direction.WEST));
-        west.set(LAST_VOXEL, CUBE_AT, CUBE_AT, lit(UNBAKED_BELOW));
+        west.trySet(LAST_VOXEL, CUBE_AT, CUBE_AT, lit(UNBAKED_BELOW));
         CellWrites.write(store, west);
     }
 

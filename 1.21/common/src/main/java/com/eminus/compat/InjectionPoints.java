@@ -35,11 +35,11 @@ final class InjectionPoints {
     }
 
     static @Nullable Refusal check(String mixinClassName, Selection selection, AnnotationNode at) {
-        String target = MixinAnnotations.element(at, TARGET_KEY).map(MixinAnnotations::asString).orElse("");
-        int needed = Math.max(MixinAnnotations.integer(at, ORDINAL_KEY, ANY_ORDINAL), 0) + 1;
+        String target = MixinAnnotations.getElement(at, TARGET_KEY).map(MixinAnnotations::asString).orElse("");
+        int needed = Math.max(MixinAnnotations.getInt(at, ORDINAL_KEY, ANY_ORDINAL), 0) + 1;
         Reason reason;
         ToIntFunction<MethodNode> counter;
-        switch (MixinAnnotations.string(at, MixinAnnotations.VALUE_KEY)) {
+        switch (MixinAnnotations.getString(at, MixinAnnotations.VALUE_KEY)) {
             case AT_INVOKE -> {
                 reason = Reason.MISSING_INVOKE;
                 MemberRef wanted = MemberRef.parse(target);
@@ -48,7 +48,7 @@ final class InjectionPoints {
             case AT_FIELD -> {
                 reason = Reason.MISSING_FIELD_ACCESS;
                 MemberRef wanted = MemberRef.parse(target);
-                int opcode = MixinAnnotations.integer(at, OPCODE_KEY, ANY_OPCODE);
+                int opcode = MixinAnnotations.getInt(at, OPCODE_KEY, ANY_OPCODE);
                 counter = body -> countFieldAccesses(body, wanted, opcode, selection);
             }
             case AT_NEW -> {
@@ -71,7 +71,7 @@ final class InjectionPoints {
                 reason);
     }
 
-    private static String merged(String owner, Selection selection, MemberRef wanted) {
+    private static String mergeOwner(String owner, Selection selection, MemberRef wanted) {
         return owner.equals(selection.owner()) && wanted.owner() != null
                 && selection.selfTargets().contains(wanted.owner())
                 ? wanted.owner()
@@ -82,7 +82,7 @@ final class InjectionPoints {
         int count = 0;
         for (AbstractInsnNode element : body.instructions) {
             if (element instanceof MethodInsnNode invoke
-                    && wanted.matches(merged(invoke.owner, selection, wanted), invoke.name, invoke.desc)) {
+                    && wanted.isMatching(mergeOwner(invoke.owner, selection, wanted), invoke.name, invoke.desc)) {
                 count++;
             }
         }
@@ -95,7 +95,7 @@ final class InjectionPoints {
         for (AbstractInsnNode element : body.instructions) {
             if (element instanceof FieldInsnNode access
                     && (opcode == ANY_OPCODE || access.getOpcode() == opcode)
-                    && wanted.matches(merged(access.owner, selection, wanted), access.name, access.desc)) {
+                    && wanted.isMatching(mergeOwner(access.owner, selection, wanted), access.name, access.desc)) {
                 count++;
             }
         }
@@ -104,19 +104,19 @@ final class InjectionPoints {
     }
 
     private static int countNews(MethodNode body, String target) {
-        boolean byConstructor = target.startsWith("(");
-        String created = byConstructor ? MemberRef.unwrapDescriptor(target.substring(target.indexOf(')') + 1))
+        boolean isByConstructor = target.startsWith("(");
+        String created = isByConstructor ? MemberRef.unwrapDescriptor(target.substring(target.indexOf(')') + 1))
                 : MemberRef.unwrapDescriptor(target);
-        String constructor = byConstructor ? MemberRef.parametersOf(target) + MemberRef.VOID_RETURN : null;
+        String constructor = isByConstructor ? MemberRef.parametersOf(target) + MemberRef.VOID_RETURN : null;
         int count = 0;
         for (AbstractInsnNode element : body.instructions) {
-            if (byConstructor && element instanceof MethodInsnNode invoke
+            if (isByConstructor && element instanceof MethodInsnNode invoke
                     && invoke.getOpcode() == Opcodes.INVOKESPECIAL
                     && invoke.owner.equals(created)
                     && invoke.name.equals(MemberRef.CONSTRUCTOR)
                     && invoke.desc.equals(constructor)) {
                 count++;
-            } else if (!byConstructor && element instanceof TypeInsnNode creation
+            } else if (!isByConstructor && element instanceof TypeInsnNode creation
                     && creation.getOpcode() == Opcodes.NEW
                     && creation.desc.equals(created)) {
                 count++;

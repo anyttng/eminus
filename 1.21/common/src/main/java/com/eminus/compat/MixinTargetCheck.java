@@ -78,29 +78,29 @@ public final class MixinTargetCheck {
     }
 
     public List<Refusal> check(String mixinClassName) {
-        Loaded own = load(internalName(mixinClassName));
-        if (!own.present()) {
-            return List.of(new Refusal(mixinClassName, internalName(mixinClassName), Reason.MISSING_MIXIN));
+        Loaded own = load(toInternalName(mixinClassName));
+        if (!own.isPresent()) {
+            return List.of(new Refusal(mixinClassName, toInternalName(mixinClassName), Reason.MISSING_MIXIN));
         }
 
         if (own.model() == null) {
             return List.of();
         }
 
-        List<AnnotationNode> classAnnotations = MixinAnnotations.of(own.model());
-        Optional<AnnotationNode> mixin = MixinAnnotations.find(classAnnotations, MIXIN);
+        List<AnnotationNode> classAnnotations = MixinAnnotations.getAll(own.model());
+        Optional<AnnotationNode> mixin = MixinAnnotations.get(classAnnotations, MIXIN);
         if (mixin.isEmpty()) {
             return List.of();
         }
 
-        boolean pseudo = MixinAnnotations.find(classAnnotations, PSEUDO).isPresent();
-        List<String> targets = targetsOf(mixin.get());
+        boolean isPseudo = MixinAnnotations.get(classAnnotations, PSEUDO).isPresent();
+        List<String> targets = getTargets(mixin.get());
         List<String> present = new ArrayList<>();
         List<Refusal> refusals = new ArrayList<>();
         for (String target : targets) {
-            if (isGame(target) || load(target).present()) {
+            if (isGame(target) || load(target).isPresent()) {
                 present.add(target);
-            } else if (!pseudo) {
+            } else if (!isPseudo) {
                 refusals.add(new Refusal(mixinClassName, target, Reason.MISSING_CLASS));
             }
         }
@@ -129,7 +129,7 @@ public final class MixinTargetCheck {
 
     private void checkMethod(String mixinClassName, MethodNode method, String target,
             @Nullable ClassNode targetModel, List<Refusal> refusals) {
-        List<AnnotationNode> annotations = MixinAnnotations.of(method);
+        List<AnnotationNode> annotations = MixinAnnotations.getAll(method);
         String name = method.name;
         String descriptor = method.desc;
         for (AnnotationNode annotation : annotations) {
@@ -142,7 +142,7 @@ public final class MixinTargetCheck {
                     }
                 }
                 default -> {
-                    if (MixinAnnotations.element(annotation, METHOD_KEY).isPresent()) {
+                    if (MixinAnnotations.getElement(annotation, METHOD_KEY).isPresent()) {
                         checkInjector(mixinClassName, annotation, annotations, descriptor, target, refusals);
                     }
                 }
@@ -153,7 +153,7 @@ public final class MixinTargetCheck {
     private static void checkShadowFields(String mixinClassName, ClassNode mixin, String target,
             ClassNode targetModel, List<Refusal> refusals) {
         for (FieldNode field : mixin.fields) {
-            Optional<AnnotationNode> shadow = MixinAnnotations.find(MixinAnnotations.of(field), SHADOW);
+            Optional<AnnotationNode> shadow = MixinAnnotations.get(MixinAnnotations.getAll(field), SHADOW);
             if (shadow.isPresent()
                     && !hasField(targetModel, shadowNames(shadow.get(), field.name, false), field.desc)) {
                 refusals.add(new Refusal(mixinClassName, target + "#" + field.name, Reason.MISSING_FIELD));
@@ -192,7 +192,7 @@ public final class MixinTargetCheck {
             checkCallback(mixinClassName, handlerDescriptor, selections, refusals);
         }
 
-        List<AnnotationNode> points = points(injector);
+        List<AnnotationNode> points = getPoints(injector);
         for (Selection selection : selections) {
             for (AnnotationNode at : points) {
                 Refusal refusal = InjectionPoints.check(mixinClassName, selection, at);
@@ -206,10 +206,10 @@ public final class MixinTargetCheck {
     private @Nullable List<Selection> selections(String mixinClassName, AnnotationNode injector,
             List<AnnotationNode> siblings, String target, List<Refusal> refusals) {
         List<Selection> selections = new ArrayList<>();
-        for (String selector : MixinAnnotations.strings(injector, METHOD_KEY)) {
+        for (String selector : MixinAnnotations.getStrings(injector, METHOD_KEY)) {
             Selection selection;
             if (selector.equals(HANDLER_SELECTOR)) {
-                Optional<AnnotationNode> handler = MixinAnnotations.find(siblings, TARGET_HANDLER);
+                Optional<AnnotationNode> handler = MixinAnnotations.get(siblings, TARGET_HANDLER);
                 if (handler.isEmpty()) {
                     continue;
                 }
@@ -231,10 +231,10 @@ public final class MixinTargetCheck {
 
     private @Nullable Selection handlerSelection(String mixinClassName, AnnotationNode handler,
             List<Refusal> refusals) {
-        String bodyOwner = internalName(MixinAnnotations.string(handler, HANDLER_MIXIN_KEY));
-        String handlerName = MixinAnnotations.string(handler, HANDLER_NAME_KEY);
+        String bodyOwner = toInternalName(MixinAnnotations.getString(handler, HANDLER_MIXIN_KEY));
+        String handlerName = MixinAnnotations.getString(handler, HANDLER_NAME_KEY);
         Loaded owner = load(bodyOwner);
-        if (!owner.present()) {
+        if (!owner.isPresent()) {
             refusals.add(new Refusal(mixinClassName, bodyOwner, Reason.MISSING_CLASS));
             return null;
         }
@@ -243,21 +243,21 @@ public final class MixinTargetCheck {
             return null;
         }
 
-        List<MethodNode> found = methods(owner.model(), handlerName::equals, any -> true);
+        List<MethodNode> found = getMethods(owner.model(), handlerName::equals, any -> true);
         if (found.isEmpty()) {
             refusals.add(new Refusal(mixinClassName, bodyOwner + "#" + handlerName, Reason.MISSING_METHOD));
             return null;
         }
 
-        List<String> selfTargets = MixinAnnotations.find(MixinAnnotations.of(owner.model()), MIXIN)
-                .map(MixinTargetCheck::targetsOf)
+        List<String> selfTargets = MixinAnnotations.get(MixinAnnotations.getAll(owner.model()), MIXIN)
+                .map(MixinTargetCheck::getTargets)
                 .orElse(List.of());
         return new Selection(bodyOwner, found, selfTargets);
     }
 
     private @Nullable Selection plainSelection(String mixinClassName, String selector, String target,
             List<Refusal> refusals) {
-        String bodyOwner = bodyOwnerOf(mixinClassName, target);
+        String bodyOwner = resolveBodyOwner(mixinClassName, target);
         if (isGame(bodyOwner)) {
             return null;
         }
@@ -268,7 +268,7 @@ public final class MixinTargetCheck {
         }
 
         MemberRef selected = MemberRef.parse(selector);
-        List<MethodNode> found = methods(owner,
+        List<MethodNode> found = getMethods(owner,
                 name -> selected.name().isEmpty() || selected.name().equals(name),
                 candidate -> selected.descriptor() == null || selected.descriptor().equals(candidate));
         if (found.isEmpty()) {
@@ -279,11 +279,11 @@ public final class MixinTargetCheck {
         return new Selection(bodyOwner, found, List.of());
     }
 
-    private static List<AnnotationNode> points(AnnotationNode injector) {
-        List<AnnotationNode> points = new ArrayList<>(MixinAnnotations.nested(injector, AT_KEY));
-        for (AnnotationNode slice : MixinAnnotations.nested(injector, SLICE_KEY)) {
-            points.addAll(MixinAnnotations.nested(slice, SLICE_FROM_KEY));
-            points.addAll(MixinAnnotations.nested(slice, SLICE_TO_KEY));
+    private static List<AnnotationNode> getPoints(AnnotationNode injector) {
+        List<AnnotationNode> points = new ArrayList<>(MixinAnnotations.getNested(injector, AT_KEY));
+        for (AnnotationNode slice : MixinAnnotations.getNested(injector, SLICE_KEY)) {
+            points.addAll(MixinAnnotations.getNested(slice, SLICE_FROM_KEY));
+            points.addAll(MixinAnnotations.getNested(slice, SLICE_TO_KEY));
         }
 
         return points;
@@ -294,8 +294,8 @@ public final class MixinTargetCheck {
         String parameters = MemberRef.parametersOf(handlerDescriptor);
         for (Selection selection : selections) {
             for (MethodNode body : selection.bodies()) {
-                boolean returns = !Type.getReturnType(body.desc).getDescriptor().equals(MemberRef.VOID_RETURN);
-                if (!parameters.contains(returns ? CALLBACK_INFO_RETURNABLE : CALLBACK_INFO)) {
+                boolean isReturning = !Type.getReturnType(body.desc).getDescriptor().equals(MemberRef.VOID_RETURN);
+                if (!parameters.contains(isReturning ? CALLBACK_INFO_RETURNABLE : CALLBACK_INFO)) {
                     String member = selection.owner() + "#" + body.name + body.desc;
                     refusals.add(new Refusal(mixinClassName, member, Reason.WRONG_CALLBACK));
                     return;
@@ -304,12 +304,12 @@ public final class MixinTargetCheck {
         }
     }
 
-    private String bodyOwnerOf(String mixinClassName, String target) {
+    private String resolveBodyOwner(String mixinClassName, String target) {
         String substitute = this.bodySources.get(mixinClassName);
-        return substitute != null && load(substitute).present() ? substitute : target;
+        return substitute != null && load(substitute).isPresent() ? substitute : target;
     }
 
-    private static List<MethodNode> methods(ClassNode owner, Predicate<String> name, Predicate<String> descriptor) {
+    private static List<MethodNode> getMethods(ClassNode owner, Predicate<String> name, Predicate<String> descriptor) {
         List<MethodNode> found = new ArrayList<>();
         for (MethodNode method : owner.methods) {
             if (name.test(method.name) && descriptor.test(method.desc)) {
@@ -321,7 +321,7 @@ public final class MixinTargetCheck {
     }
 
     private static boolean hasMethod(ClassNode owner, List<String> names, Predicate<String> descriptor) {
-        return !methods(owner, names::contains, descriptor).isEmpty();
+        return !getMethods(owner, names::contains, descriptor).isEmpty();
     }
 
     private static boolean hasField(ClassNode owner, List<String> names, @Nullable String descriptor) {
@@ -334,17 +334,17 @@ public final class MixinTargetCheck {
         return false;
     }
 
-    private static List<String> shadowNames(AnnotationNode shadow, String name, boolean method) {
+    private static List<String> shadowNames(AnnotationNode shadow, String name, boolean isMethod) {
         List<String> names = new ArrayList<>();
-        String prefix = MixinAnnotations.element(shadow, PREFIX_KEY).map(MixinAnnotations::asString)
+        String prefix = MixinAnnotations.getElement(shadow, PREFIX_KEY).map(MixinAnnotations::asString)
                 .orElse(DEFAULT_SHADOW_PREFIX);
-        names.add(method && name.startsWith(prefix) ? name.substring(prefix.length()) : name);
-        names.addAll(MixinAnnotations.strings(shadow, ALIASES_KEY));
+        names.add(isMethod && name.startsWith(prefix) ? name.substring(prefix.length()) : name);
+        names.addAll(MixinAnnotations.getStrings(shadow, ALIASES_KEY));
         return names;
     }
 
     private static String generatedName(AnnotationNode annotation, String methodName, List<String> prefixes) {
-        String explicit = MixinAnnotations.element(annotation, MixinAnnotations.VALUE_KEY).map(MixinAnnotations::asString).orElse("");
+        String explicit = MixinAnnotations.getElement(annotation, MixinAnnotations.VALUE_KEY).map(MixinAnnotations::asString).orElse("");
         if (!explicit.isEmpty()) {
             return explicit;
         }
@@ -376,20 +376,20 @@ public final class MixinTargetCheck {
         return false;
     }
 
-    private static String internalName(String className) {
+    private static String toInternalName(String className) {
         return className.replace('.', '/');
     }
 
-    private static List<String> targetsOf(AnnotationNode mixin) {
+    private static List<String> getTargets(AnnotationNode mixin) {
         List<String> targets = new ArrayList<>();
-        for (Object value : MixinAnnotations.values(mixin, MixinAnnotations.VALUE_KEY)) {
+        for (Object value : MixinAnnotations.getValues(mixin, MixinAnnotations.VALUE_KEY)) {
             if (value instanceof Type type) {
                 targets.add(type.getInternalName());
             }
         }
 
-        for (String target : MixinAnnotations.strings(mixin, TARGETS_KEY)) {
-            targets.add(internalName(target));
+        for (String target : MixinAnnotations.getStrings(mixin, TARGETS_KEY)) {
+            targets.add(toInternalName(target));
         }
 
         return targets;

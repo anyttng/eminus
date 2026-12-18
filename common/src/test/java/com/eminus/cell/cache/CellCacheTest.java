@@ -34,7 +34,7 @@ import org.sqlite.SQLiteDataSource;
 
 @Timeout(30)
 class CellCacheTest {
-    private static final int WORKER_THREADS = 2;
+    private static final int WORKER_THREAD_COUNT = 2;
     private static final long READ_START_MILLIS = 10_000L;
     private static final long KEY = CellKey.pack(0, 1, 2, 3);
     private static final long STONE = VoxelEntry.pack(17, 4, VoxelEntry.light(0, 0));
@@ -46,7 +46,7 @@ class CellCacheTest {
     private final AtomicLong clock = new AtomicLong();
     private final FakeCellStore store = new FakeCellStore();
     private final List<CellHandle> submitted = Collections.synchronizedList(new ArrayList<>());
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, submitted::add, clock::get);
 
     @AfterEach
@@ -61,7 +61,7 @@ class CellCacheTest {
         assertTrue(handle.withCell(Cell::isEmpty));
         long entry = handle.withCell(cell -> cell.get(0, 0, 0));
         assertEquals(VoxelEntry.AIR, entry);
-        assertEquals(1, store.reads());
+        assertEquals(1, store.getReadCount());
     }
 
     @Test
@@ -71,12 +71,12 @@ class CellCacheTest {
         AtomicReference<CellHandle> second = new AtomicReference<>();
         CountDownLatch opened = new CountDownLatch(2);
 
-        harness.service().enqueue(scratch -> {
+        harness.getService().enqueue(scratch -> {
             first.set(cache.open(KEY));
             opened.countDown();
         });
-        assertTrue(store.awaitReadStarted(READ_START_MILLIS));
-        harness.service().enqueue(scratch -> {
+        assertTrue(store.tryAwaitReadStarted(READ_START_MILLIS));
+        harness.getService().enqueue(scratch -> {
             second.set(cache.open(KEY));
             opened.countDown();
         });
@@ -84,7 +84,7 @@ class CellCacheTest {
         WorkerHarness.await(opened);
 
         assertSame(first.get(), second.get());
-        assertEquals(1, store.reads());
+        assertEquals(1, store.getReadCount());
         assertEquals(1, cache.liveCount());
     }
 
@@ -103,7 +103,7 @@ class CellCacheTest {
 
         CellHandle second = harness.call(() -> cache.open(KEY));
         assertSame(first, second);
-        assertEquals(1, store.reads());
+        assertEquals(1, store.getReadCount());
     }
 
     @Test
@@ -114,9 +114,9 @@ class CellCacheTest {
 
         assertEquals(ReleasedCells.MAX_PARKED, cache.parkedCount());
 
-        int readsBefore = store.reads();
+        int readsBefore = store.getReadCount();
         openAndRelease(CellKey.pack(0, 0, 0, 0));
-        assertEquals(readsBefore + 1, store.reads());
+        assertEquals(readsBefore + 1, store.getReadCount());
     }
 
     @Test
@@ -157,7 +157,7 @@ class CellCacheTest {
         harness.run(() -> cache.release(handle));
         handle.save(store);
 
-        assertEquals(1, store.writes());
+        assertEquals(1, store.getWriteCount());
 
         cache.sweep();
         assertEquals(0, cache.liveCount());
@@ -170,29 +170,29 @@ class CellCacheTest {
         handle.markDirty();
         store.refuseWrites(true);
 
-        assertFalse(cache.flush());
+        assertFalse(cache.tryFlush());
 
         store.refuseWrites(false);
-        assertTrue(cache.flush());
+        assertTrue(cache.tryFlush());
     }
 
     @Test
     void aReadTheStoreRefusesLeavesTheStoredRecordWhole() {
         Cell stored = Cell.blank(KEY);
-        stored.set(KEPT_VOXEL, KEPT_VOXEL, KEPT_VOXEL, STONE);
+        stored.trySet(KEPT_VOXEL, KEPT_VOXEL, KEPT_VOXEL, STONE);
         CellWrites.write(store, stored);
         store.failReads(new StoreException("The fake store refuses reads.", null));
 
         try {
             CellHandle handle = harness.call(() -> cache.open(KEY));
-            handle.withCell(cell -> cell.set(MERGED_VOXEL, MERGED_VOXEL, MERGED_VOXEL, STONE));
+            handle.withCell(cell -> cell.trySet(MERGED_VOXEL, MERGED_VOXEL, MERGED_VOXEL, STONE));
             handle.markDirty();
         } catch (StoreException refused) {
             assertEquals(0, cache.liveCount());
         }
 
         store.failReads(null);
-        cache.flush();
+        cache.tryFlush();
 
         assertEquals(STONE, store.read(KEY).get(KEPT_VOXEL, KEPT_VOXEL, KEPT_VOXEL));
     }
@@ -205,9 +205,9 @@ class CellCacheTest {
         AtomicReference<Thread> waiter = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(2);
 
-        harness.service().enqueue(scratch -> openCatching(failures, done));
-        assertTrue(store.awaitReadStarted(READ_START_MILLIS));
-        harness.service().enqueue(scratch -> {
+        harness.getService().enqueue(scratch -> openCatching(failures, done));
+        assertTrue(store.tryAwaitReadStarted(READ_START_MILLIS));
+        harness.getService().enqueue(scratch -> {
             waiter.set(Thread.currentThread());
             openCatching(failures, done);
         });
@@ -229,7 +229,7 @@ class CellCacheTest {
 
         store.failReads(null);
         harness.call(() -> cache.open(KEY));
-        assertEquals(2, store.reads());
+        assertEquals(2, store.getReadCount());
     }
 
     @Test
@@ -247,9 +247,9 @@ class CellCacheTest {
             CellHandle handle = harness.call(() -> onDisk.open(KEY));
             assertTrue(handle.withCell(Cell::isEmpty));
 
-            handle.withCell(cell -> cell.set(MERGED_VOXEL, MERGED_VOXEL, MERGED_VOXEL, STONE));
+            handle.withCell(cell -> cell.trySet(MERGED_VOXEL, MERGED_VOXEL, MERGED_VOXEL, STONE));
             handle.markDirty();
-            onDisk.flush();
+            onDisk.tryFlush();
 
             assertEquals(STONE, sqlite.read(KEY).get(MERGED_VOXEL, MERGED_VOXEL, MERGED_VOXEL));
         }

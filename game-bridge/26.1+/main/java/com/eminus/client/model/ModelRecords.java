@@ -49,11 +49,11 @@ public final class ModelRecords implements AutoCloseable {
         return new ModelRecords(gpu, gpu.buffer(LABEL, USAGE, (long) capacity * BYTES), capacity);
     }
 
-    public TexelView texels() {
+    public TexelView getTexels() {
         return texels;
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
@@ -92,7 +92,7 @@ public final class ModelRecords implements AutoCloseable {
         }
         scratch.putFloat(model.packId())
                 .putFloat(model.shades())
-                .putFloat(model.layer() ? 1.0F : 0.0F)
+                .putFloat(model.isLayer() ? 1.0F : 0.0F)
                 .putFloat(ModelMetadata.overlapping(metadata));
         while (scratch.hasRemaining()) {
             scratch.putFloat(0.0F);

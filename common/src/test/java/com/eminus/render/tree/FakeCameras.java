@@ -40,7 +40,7 @@ final class FakeCameras {
     static CameraFrame zoomed(CameraFrame frame, float inViewPixelsPerBlock) {
         return new CameraFrame(frame.eyeX(), frame.eyeY(), frame.eyeZ(), frame.viewProjection(),
                 frame.pixelsPerBlock(), inViewPixelsPerBlock, frame.farCells(), frame.subdivisionPixels(),
-                frame.pressure(), frame.frame(), frame.rotation(), frame.turnMargin());
+                frame.isUnderPressure(), frame.frame(), frame.rotation(), frame.turnMarginRadians());
     }
 
     static CameraFrame underPressure(CameraFrame frame) {

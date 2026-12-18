@@ -28,7 +28,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 
 import net.minecraft.resources.Identifier;
 
-final class GameTypes {
+public final class GameTypes {
     private static final BlendFunction MULTIPLY = new BlendFunction(BlendFactor.ZERO, BlendFactor.SRC_COLOR,
             BlendFactor.ZERO, BlendFactor.ONE);
 
@@ -39,7 +39,7 @@ final class GameTypes {
         return Identifier.fromNamespaceAndPath(location.namespace(), location.path());
     }
 
-    static GpuFormat format(Format format) {
+    public static GpuFormat format(Format format) {
         return switch (format) {
             case RGBA8_UNORM -> GpuFormat.RGBA8_UNORM;
             case R8_UNORM -> GpuFormat.R8_UNORM;
@@ -111,7 +111,7 @@ final class GameTypes {
         return flags;
     }
 
-    static int textureUsage(Set<TextureUsage> usage) {
+    public static int textureUsage(Set<TextureUsage> usage) {
         int flags = 0;
         for (TextureUsage each : usage) {
             flags |= switch (each) {

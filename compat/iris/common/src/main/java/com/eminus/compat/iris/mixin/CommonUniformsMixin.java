@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.PackLodShadowView;
 
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;
@@ -21,24 +22,36 @@ public class CommonUniformsMixin {
     @Inject(method = "generalCommonUniforms", at = @At("RETURN"))
     private static void eminus$addFarUniforms(UniformHolder uniforms, FrameUpdateNotifier updateNotifier,
             PackDirectives directives, CallbackInfo callback) {
-        uniforms.uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.PROJECTION, IrisFarState::projection)
+        uniforms.uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.PROJECTION, IrisFarState::getProjection)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.PROJECTION_INVERSE,
-                        IrisFarState::projectionInverse)
+                        IrisFarState::getProjectionInverse)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.PREVIOUS_PROJECTION,
-                        IrisFarState::previousProjection)
+                        IrisFarState::getPreviousProjection)
                 .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.RENDER_DISTANCE,
-                        IrisFarState::renderDistance)
+                        IrisFarState::getRenderDistanceBlocks)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.VIEW_NEAR_PROJECTION_INVERSE,
                         () -> CapturedRenderingState.INSTANCE.getGbufferProjection().invert(new Matrix4f()))
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.VIEW_FAR_PROJECTION_INVERSE,
-                        IrisFarState::projectionInverse)
+                        IrisFarState::getProjectionInverse)
                 .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.VIEW_FAR_DISTANCE,
-                        IrisFarState::renderDistance)
+                        IrisFarState::getRenderDistanceBlocks)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.MERGED_PROJECTION,
-                        IrisFarState::mergedProjection)
+                        IrisFarState::getMergedProjection)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.MERGED_PROJECTION_INVERSE,
-                        IrisFarState::mergedProjectionInverse)
+                        IrisFarState::getMergedProjectionInverse)
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.MERGED_PREVIOUS_PROJECTION,
-                        IrisFarState::mergedPreviousProjection);
+                        IrisFarState::getMergedPreviousProjection)
+                .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_MODEL_VIEW,
+                        () -> PackLodShadowView.snappedView(directives))
+                .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_PROJECTION,
+                        () -> PackLodShadowView.packRangeProjection(directives))
+                .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_DISTANCE,
+                        () -> PackLodShadowView.distanceBlocks(directives))
+                .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_MODEL_VIEW,
+                        () -> PackLodShadowView.snappedView(directives))
+                .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_PROJECTION,
+                        () -> PackLodShadowView.packRangeProjection(directives))
+                .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_DISTANCE,
+                        () -> PackLodShadowView.distanceBlocks(directives));
     }
 }

@@ -22,7 +22,7 @@ public final class IrisMixinPlugin extends ModPresenceGatePlugin {
         super(IRIS);
     }
 
-    public static boolean irisPresent() {
-        return IRIS.admitted();
+    public static boolean isIrisPresent() {
+        return IRIS.isAdmitted();
     }
 }

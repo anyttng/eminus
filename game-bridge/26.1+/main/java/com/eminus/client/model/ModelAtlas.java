@@ -28,7 +28,7 @@ public final class ModelAtlas implements AutoCloseable {
     private static final int TINT_MASK_BYTES_PER_TEXEL = 1;
     private static final int STAGING_ALIGNMENT = BYTES_PER_TEXEL;
     private static final int GROWTH = 2;
-    private static final int FACE_LEVELS = Mips.levelCount(BakedModel.FACE_SIDE);
+    private static final int FACE_LEVELS = Mips.levelCount(BakedModel.FACE_SIDE_TEXELS);
     private static final int ALPHA_MASK = 0xFF00_0000;
     private static final int RGB_MASK = 0x00FF_FFFF;
 
@@ -41,7 +41,7 @@ public final class ModelAtlas implements AutoCloseable {
             ByteBuffer.allocateDirect(BakedModel.FACE_TEXELS).order(ByteOrder.nativeOrder());
 
     private final int firstMip;
-    private final int cellSide;
+    private final int cellSideTexels;
 
     private final Texture color;
     private final Texture tintMask;
@@ -50,7 +50,7 @@ public final class ModelAtlas implements AutoCloseable {
     private ModelAtlas(Gpu gpu, int firstMip, Texture color, Texture tintMask, int cellsPerSide) {
         this.gpu = gpu;
         this.firstMip = firstMip;
-        this.cellSide = BakedModel.FACE_SIDE >> firstMip;
+        this.cellSideTexels = BakedModel.FACE_SIDE_TEXELS >> firstMip;
         this.color = color;
         this.tintMask = tintMask;
         this.cellsPerSide = cellsPerSide;
@@ -60,53 +60,53 @@ public final class ModelAtlas implements AutoCloseable {
         gpu.assertRenderThread();
         if (firstMip < 0 || firstMip >= FACE_LEVELS) {
             throw new IllegalArgumentException("The model atlas cannot start from mip " + firstMip + " of a "
-                    + BakedModel.FACE_SIDE + "-texel face.");
+                    + BakedModel.FACE_SIDE_TEXELS + "-texel face.");
         }
 
-        int cellSide = BakedModel.FACE_SIDE >> firstMip;
-        return new ModelAtlas(gpu, firstMip, allocate(gpu, COLOR_LABEL, COLOR_FORMAT, cellsPerSide, cellSide),
-                allocate(gpu, TINT_MASK_LABEL, TINT_MASK_FORMAT, cellsPerSide, cellSide), cellsPerSide);
+        int cellSideTexels = BakedModel.FACE_SIDE_TEXELS >> firstMip;
+        return new ModelAtlas(gpu, firstMip, allocate(gpu, COLOR_LABEL, COLOR_FORMAT, cellsPerSide, cellSideTexels),
+                allocate(gpu, TINT_MASK_LABEL, TINT_MASK_FORMAT, cellsPerSide, cellSideTexels), cellsPerSide);
     }
 
-    public Texture color() {
+    public Texture getColor() {
         return color;
     }
 
-    public Texture tintMask() {
+    public Texture getTintMask() {
         return tintMask;
     }
 
-    public int cellsPerSide() {
+    public int getCellsPerSide() {
         return cellsPerSide;
     }
 
-    public int firstMip() {
+    public int getFirstMip() {
         return firstMip;
     }
 
-    public int cellSide() {
-        return cellSide;
+    public int getCellSideTexels() {
+        return cellSideTexels;
     }
 
     public int meanLevel() {
-        return Mips.levelCount(cellSide) - 1;
+        return Mips.levelCount(cellSideTexels) - 1;
     }
 
-    public int side() {
-        return cellsPerSide * cellSide;
+    public int getSideTexels() {
+        return cellsPerSide * cellSideTexels;
     }
 
     public long bytes() {
         long bytes = 0;
-        for (int level = 0; level < Mips.levelCount(cellSide); level++) {
-            long levelSide = side() >> level;
-            bytes += levelSide * levelSide * (BYTES_PER_TEXEL + TINT_MASK_BYTES_PER_TEXEL);
+        for (int level = 0; level < Mips.levelCount(cellSideTexels); level++) {
+            long levelSideTexels = getSideTexels() >> level;
+            bytes += levelSideTexels * levelSideTexels * (BYTES_PER_TEXEL + TINT_MASK_BYTES_PER_TEXEL);
         }
 
         return bytes;
     }
 
-    public boolean fits(int modelId) {
+    public boolean canFit(int modelId) {
         return (long) (modelId + 1) * BakedModel.FACE_COUNT <= (long) cellsPerSide * cellsPerSide;
     }
 
@@ -119,16 +119,16 @@ public final class ModelAtlas implements AutoCloseable {
         }
     }
 
-    public @Nullable ModelAtlas grown(int models) {
+    public @Nullable ModelAtlas grown(int modelCount) {
         gpu.assertRenderThread();
         int grown = cellsPerSide * GROWTH;
-        int maxSide = gpu.maxTextureSide(COLOR_FORMAT);
-        if (grown * cellSide > maxSide) {
-            Eminus.LOGGER.error("The model atlas cannot grow past {} texels a side, the device limit.", maxSide);
+        int maxSideTexels = gpu.getMaxTextureSideTexels(COLOR_FORMAT);
+        if (grown * cellSideTexels > maxSideTexels) {
+            Eminus.LOGGER.error("The model atlas cannot grow past {} texels a side, the device limit.", maxSideTexels);
             return null;
         }
 
-        while ((long) models * BakedModel.FACE_COUNT > (long) grown * grown && grown * GROWTH * cellSide <= maxSide) {
+        while ((long) modelCount * BakedModel.FACE_COUNT > (long) grown * grown && grown * GROWTH * cellSideTexels <= maxSideTexels) {
             grown *= GROWTH;
         }
 
@@ -140,9 +140,9 @@ public final class ModelAtlas implements AutoCloseable {
         release();
     }
 
-    private static Texture allocate(Gpu gpu, String label, Format format, int cellsPerSide, int cellSide) {
-        return gpu.texture(label, USAGE, format, cellsPerSide * cellSide, cellsPerSide * cellSide,
-                Mips.levelCount(cellSide));
+    private static Texture allocate(Gpu gpu, String label, Format format, int cellsPerSide, int cellSideTexels) {
+        return gpu.texture(label, USAGE, format, cellsPerSide * cellSideTexels, cellsPerSide * cellSideTexels,
+                Mips.levelCount(cellSideTexels));
     }
 
     private void release() {
@@ -152,30 +152,30 @@ public final class ModelAtlas implements AutoCloseable {
 
     private void writeFace(BakedModel model, int index, int slot) {
         copyFace(model, index);
-        boolean opaque = ModelMetadata.has(model.metadata(), ModelMetadata.OPAQUE);
-        int[][] colorLevels = FaceMips.colorLevels(faceColor, BakedModel.FACE_SIDE, model.mips()[index], opaque);
-        int[][] tintLevels = Mips.maskChain(faceTint, BakedModel.FACE_SIDE);
+        boolean isOpaque = ModelMetadata.has(model.metadata(), ModelMetadata.OPAQUE);
+        int[][] colorLevels = FaceMips.colorLevels(faceColor, BakedModel.FACE_SIDE_TEXELS, model.mips()[index], isOpaque);
+        int[][] tintLevels = Mips.maskChain(faceTint, BakedModel.FACE_SIDE_TEXELS);
         writeLevels(colorLevels, tintLevels, slot);
     }
 
     private void copyFace(BakedModel model, int index) {
         System.arraycopy(model.faces(), index * BakedModel.FACE_TEXELS, faceColor, 0, BakedModel.FACE_TEXELS);
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
-            faceTint[texel] = (faceColor[texel] & ALPHA_MASK) | (model.tinted(index, texel) ? RGB_MASK : 0);
+            faceTint[texel] = (faceColor[texel] & ALPHA_MASK) | (model.isTinted(index, texel) ? RGB_MASK : 0);
         }
 
-        Solidify.apply(faceTint, BakedModel.FACE_SIDE, BakedModel.FACE_SIDE);
+        Solidify.apply(faceTint, BakedModel.FACE_SIDE_TEXELS, BakedModel.FACE_SIDE_TEXELS);
     }
 
     private void writeLevels(int[][] colorLevels, int[][] tintLevels, int slot) {
         int cellX = slot % cellsPerSide;
         int cellY = slot / cellsPerSide;
         for (int level = firstMip; level < colorLevels.length; level++) {
-            int side = BakedModel.FACE_SIDE >> level;
+            int sideTexels = BakedModel.FACE_SIDE_TEXELS >> level;
             fillColor(colorLevels[level]);
             fillTint(tintLevels[level]);
-            gpu.write(color, level - firstMip, cellX * side, cellY * side, side, side, colorScratch);
-            gpu.write(tintMask, level - firstMip, cellX * side, cellY * side, side, side, tintScratch);
+            gpu.write(color, level - firstMip, cellX * sideTexels, cellY * sideTexels, sideTexels, sideTexels, colorScratch);
+            gpu.write(tintMask, level - firstMip, cellX * sideTexels, cellY * sideTexels, sideTexels, sideTexels, tintScratch);
         }
     }
 

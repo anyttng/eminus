@@ -11,7 +11,7 @@ import com.eminus.model.port.MipStrategy;
 import org.junit.jupiter.api.Test;
 
 class FaceMipsTest {
-    private static final int FACE_SIDE = 16;
+    private static final int FACE_SIDE_TEXELS = 16;
     private static final int WHITE = 0xFFFF_FFFF;
     private static final int BLACK = 0xFF00_0000;
     private static final int CLEAR_WHITE = 0x00FF_FFFF;
@@ -26,7 +26,7 @@ class FaceMipsTest {
 
     @Test
     void aFaceHasOneLevelPerHalvingDownToASingleTexel() {
-        int[][] levels = FaceMips.colorLevels(new int[FACE_SIDE * FACE_SIDE], FACE_SIDE, MEAN, false, VANILLA);
+        int[][] levels = FaceMips.colorLevels(new int[FACE_SIDE_TEXELS * FACE_SIDE_TEXELS], FACE_SIDE_TEXELS, MEAN, false, VANILLA);
 
         assertArrayEquals(new int[] {256, 64, 16, 4, 1},
                 Arrays.stream(levels).mapToInt(level -> level.length).toArray());
@@ -34,10 +34,10 @@ class FaceMipsTest {
 
     @Test
     void oneColorSurvivesEveryLevel() {
-        int[] face = new int[FACE_SIDE * FACE_SIDE];
+        int[] face = new int[FACE_SIDE_TEXELS * FACE_SIDE_TEXELS];
         Arrays.fill(face, WHITE);
 
-        for (int[] level : FaceMips.colorLevels(face, FACE_SIDE, MEAN, false, VANILLA)) {
+        for (int[] level : FaceMips.colorLevels(face, FACE_SIDE_TEXELS, MEAN, false, VANILLA)) {
             for (int texel : level) {
                 assertEquals(WHITE, texel);
             }

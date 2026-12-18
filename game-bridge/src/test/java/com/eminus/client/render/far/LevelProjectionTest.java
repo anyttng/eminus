@@ -26,14 +26,14 @@ class LevelProjectionTest {
 
         levelProjection.capture(camera.mul(bob, new Matrix4f()), camera);
 
-        assertMatrix(bob, levelProjection.fold());
+        assertMatrix(bob, levelProjection.getFold());
     }
 
     @Test
     void theFoldIsIdentityWhileTheGameBobsNothing() {
         levelProjection.capture(camera, camera);
 
-        assertMatrix(new Matrix4f(), levelProjection.fold());
+        assertMatrix(new Matrix4f(), levelProjection.getFold());
     }
 
     @Test
@@ -42,22 +42,22 @@ class LevelProjectionTest {
 
         levelProjection.capture(bobbed, camera);
 
-        assertMatrix(bobbed, levelProjection.projection());
+        assertMatrix(bobbed, levelProjection.getProjection());
     }
 
     @Test
     void theFarLayerAndTheGameMoveOnePointTogether() {
         Matrix4f bob = new Matrix4f().translate(0.0F, -0.15F, 0.0F).rotateZ(0.08F);
         Matrix4f rotation = new Matrix4f().rotateY(0.7F).rotateX(0.2F);
-        Matrix4f far = new Matrix4f().setPerspective(FOV, ASPECT, NearPlane.BLOCKS, FarProjection.FAR);
+        Matrix4f far = new Matrix4f().setPerspective(FOV, ASPECT, NearPlane.BLOCKS, FarProjection.FAR_BLOCKS);
         Vector4f point = new Vector4f(120.0F, 30.0F, -4000.0F, 1.0F);
 
         levelProjection.capture(camera.mul(bob, new Matrix4f()), camera);
 
-        Vector4f farPoint = far.mul(levelProjection.fold(), new Matrix4f()).mul(rotation).transform(point,
+        Vector4f farPoint = far.mul(levelProjection.getFold(), new Matrix4f()).mul(rotation).transform(point,
                 new Vector4f());
         Vector4f gamePoint = FarProjection
-                .gameViewProjection(levelProjection.projection(), rotation, new Matrix4f())
+                .gameViewProjection(levelProjection.getProjection(), rotation, new Matrix4f())
                 .transform(point, new Vector4f());
 
         assertTrue(farPoint.w > 0.0F);
@@ -74,9 +74,9 @@ class LevelProjectionTest {
 
         levelProjection.capture(gameCamera.mul(bob, new Matrix4f()), gameCamera);
 
-        Matrix4f farViewProjection = reversed(NearPlane.BLOCKS, FarProjection.FAR).mul(levelProjection.fold())
+        Matrix4f farViewProjection = reversed(NearPlane.BLOCKS, FarProjection.FAR_BLOCKS).mul(levelProjection.getFold())
                 .mul(rotation);
-        Matrix4f gameViewProjection = FarProjection.gameViewProjection(levelProjection.projection(), rotation,
+        Matrix4f gameViewProjection = FarProjection.gameViewProjection(levelProjection.getProjection(), rotation,
                 new Matrix4f());
         Vector4f farNdc = ndc(farViewProjection.transform(point, new Vector4f()));
         Vector4f reprojected = ndc(FarProjection
@@ -104,9 +104,9 @@ class LevelProjectionTest {
     }
 
     private Matrix4f reprojection(Matrix4fc rotation) {
-        Matrix4f farViewProjection = reversed(NearPlane.BLOCKS, FarProjection.FAR).mul(levelProjection.fold())
+        Matrix4f farViewProjection = reversed(NearPlane.BLOCKS, FarProjection.FAR_BLOCKS).mul(levelProjection.getFold())
                 .mul(rotation);
-        Matrix4f gameViewProjection = FarProjection.gameViewProjection(levelProjection.projection(), rotation,
+        Matrix4f gameViewProjection = FarProjection.gameViewProjection(levelProjection.getProjection(), rotation,
                 new Matrix4f());
         return FarProjection.reproject(gameViewProjection, farViewProjection, new Matrix4f(), new Matrix4f());
     }

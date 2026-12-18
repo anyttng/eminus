@@ -29,8 +29,8 @@ class TreeManagerPublishTest {
     private static final double EYE = FarDistance.BLOCKS_PER_TOP_LEVEL_CELL / 2.0;
     private static final double EYE_Y = 100.0;
     private static final long KEY = CellKey.pack(DetailLevel.MAX, 0, 0, 0);
-    private static final int DESCRIBED_ROWS = 20_000;
-    private static final int QUEUED_DESCRIBES = 64;
+    private static final int DESCRIBED_ROW_COUNT = 20_000;
+    private static final int QUEUED_DESCRIBE_COUNT = 64;
     private static final long AWAIT_MILLIS = 3_000L;
     private static final long POLL_MILLIS = 5L;
 
@@ -53,7 +53,7 @@ class TreeManagerPublishTest {
         }
 
         assertNotNull(await(), "The first walk's batch was not published.");
-        manager.batches().take();
+        manager.getBatches().take();
 
         AtomicBoolean flooding = new AtomicBoolean(true);
         CountDownLatch filled = new CountDownLatch(1);
@@ -63,7 +63,7 @@ class TreeManagerPublishTest {
             assertTrue(filled.await(AWAIT_MILLIS, TimeUnit.MILLISECONDS), "The tree's queue was never filled.");
             manager.meshed(TestMeshes.of(KEY, ONE_OCTANT), roots.get(KEY));
             assertNotNull(await(), "No batch was published within " + AWAIT_MILLIS
-                    + " ms while the tree's queue kept " + QUEUED_DESCRIBES + " messages waiting.");
+                    + " ms while the tree's queue kept " + QUEUED_DESCRIBE_COUNT + " messages waiting.");
         } finally {
             flooding.set(false);
             flood.join();
@@ -72,13 +72,13 @@ class TreeManagerPublishTest {
 
     private void keepQueued(AtomicBoolean flooding, CountDownLatch filled) {
         List<long[]> rows = new ArrayList<>();
-        for (int row = 0; row < DESCRIBED_ROWS; row++) {
-            rows.add(new long[NodeRow.WIDTH]);
+        for (int row = 0; row < DESCRIBED_ROW_COUNT; row++) {
+            rows.add(new long[NodeRow.FIELD_COUNT]);
         }
 
         Deque<CompletableFuture<List<long[]>>> queued = new ArrayDeque<>();
         while (flooding.get()) {
-            if (queued.size() < QUEUED_DESCRIBES) {
+            if (queued.size() < QUEUED_DESCRIBE_COUNT) {
                 queued.add(manager.describe(rows));
             } else {
                 filled.countDown();
@@ -88,8 +88,8 @@ class TreeManagerPublishTest {
     }
 
     private TreeBatch await() {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (manager.batches().peek() == null && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (manager.getBatches().getPublished() == null && System.currentTimeMillis() < deadlineMillis) {
             try {
                 Thread.sleep(POLL_MILLIS);
             } catch (InterruptedException interrupted) {
@@ -98,6 +98,6 @@ class TreeManagerPublishTest {
             }
         }
 
-        return manager.batches().peek();
+        return manager.getBatches().getPublished();
     }
 }

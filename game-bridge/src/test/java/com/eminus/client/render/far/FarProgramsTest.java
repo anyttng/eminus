@@ -15,7 +15,7 @@ class FarProgramsTest {
     private static final Location OPAQUE = new Location("eminus", "far_opaque");
     private static final Location TRANSLUCENT = new Location("eminus", "far_translucent");
 
-    private record FakePipeline(Location location, boolean compiles) implements Pipeline {
+    private record FakePipeline(Location location, boolean isCompiled) implements Pipeline {
     }
 
     @Test

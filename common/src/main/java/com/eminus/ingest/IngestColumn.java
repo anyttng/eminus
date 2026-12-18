@@ -6,23 +6,23 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jspecify.annotations.Nullable;
 
 public interface IngestColumn {
-    int chunkX();
+    int getChunkX();
 
-    int chunkZ();
+    int getChunkZ();
 
-    int sectionCount();
+    int getSectionCount();
 
-    int sectionY(int index);
+    int getSectionY(int index);
 
-    boolean submits(int index);
+    boolean shouldSubmit(int index);
 
-    boolean holdsBlocks();
+    boolean hasBlocks();
 
-    LevelChunkSection section(int index);
+    LevelChunkSection getSection(int index);
 
-    BiomeWindow biomeWindow(int index);
+    BiomeWindow captureBiomeWindow(int index);
 
-    DataLayer skyLight(int index);
+    DataLayer getSkyLight(int index);
 
-    @Nullable DataLayer blockLight(int index);
+    @Nullable DataLayer getBlockLight(int index);
 }

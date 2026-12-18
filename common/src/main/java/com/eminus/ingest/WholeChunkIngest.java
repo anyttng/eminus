@@ -4,17 +4,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 final class WholeChunkIngest {
     private final AtomicInteger remaining;
-    private volatile boolean failed;
+    private volatile boolean hasFailed;
 
-    WholeChunkIngest(int sections) {
-        remaining = new AtomicInteger(sections);
+    WholeChunkIngest(int sectionCount) {
+        remaining = new AtomicInteger(sectionCount);
     }
 
-    boolean sectionDone(boolean merged) {
-        if (!merged) {
-            failed = true;
+    boolean tryFinishSection(boolean isMerged) {
+        if (!isMerged) {
+            hasFailed = true;
         }
 
-        return remaining.decrementAndGet() == 0 && !failed;
+        return remaining.decrementAndGet() == 0 && !hasFailed;
     }
 }

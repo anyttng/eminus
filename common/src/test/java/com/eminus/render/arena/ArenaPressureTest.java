@@ -16,55 +16,55 @@ class ArenaPressureTest {
 
     @Test
     void theHighWaterMarkStartsTheHold() {
-        pressure.update(HIGH - 1, SEGMENTS, false);
-        assertFalse(pressure.holding());
+        pressure.tryUpdate(HIGH - 1, SEGMENTS, false);
+        assertFalse(pressure.isHolding());
 
-        pressure.update(HIGH, SEGMENTS, false);
-        assertTrue(pressure.holding());
+        pressure.tryUpdate(HIGH, SEGMENTS, false);
+        assertTrue(pressure.isHolding());
     }
 
     @Test
     void aRefusalStartsTheHoldBelowTheMark() {
-        pressure.update(BETWEEN, SEGMENTS, true);
+        pressure.tryUpdate(BETWEEN, SEGMENTS, true);
 
-        assertTrue(pressure.holding());
+        assertTrue(pressure.isHolding());
     }
 
     @Test
     void theHoldLastsUntilTheArenaFallsBelowTheLowWaterMark() {
-        pressure.update(HIGH, SEGMENTS, false);
+        pressure.tryUpdate(HIGH, SEGMENTS, false);
 
-        pressure.update(BETWEEN, SEGMENTS, false);
-        assertTrue(pressure.holding());
+        pressure.tryUpdate(BETWEEN, SEGMENTS, false);
+        assertTrue(pressure.isHolding());
 
-        pressure.update(LOW, SEGMENTS, false);
-        assertTrue(pressure.holding());
+        pressure.tryUpdate(LOW, SEGMENTS, false);
+        assertTrue(pressure.isHolding());
 
-        pressure.update(BELOW_LOW, SEGMENTS, false);
-        assertFalse(pressure.holding());
+        pressure.tryUpdate(BELOW_LOW, SEGMENTS, false);
+        assertFalse(pressure.isHolding());
     }
 
     @Test
     void betweenTheMarksAnArenaThatWasNotHoldingStaysFree() {
-        pressure.update(BETWEEN, SEGMENTS, false);
+        pressure.tryUpdate(BETWEEN, SEGMENTS, false);
 
-        assertFalse(pressure.holding());
+        assertFalse(pressure.isHolding());
     }
 
     @Test
     void onlyTheUpdateThatStartsTheHoldReportsIt() {
-        assertFalse(pressure.update(HIGH - 1, SEGMENTS, false));
+        assertFalse(pressure.tryUpdate(HIGH - 1, SEGMENTS, false));
 
-        assertTrue(pressure.update(HIGH, SEGMENTS, false));
-        assertFalse(pressure.update(HIGH, SEGMENTS, false));
-        assertFalse(pressure.update(BETWEEN, SEGMENTS, false));
+        assertTrue(pressure.tryUpdate(HIGH, SEGMENTS, false));
+        assertFalse(pressure.tryUpdate(HIGH, SEGMENTS, false));
+        assertFalse(pressure.tryUpdate(BETWEEN, SEGMENTS, false));
     }
 
     @Test
     void aHoldStartedAgainAfterTheArenaFreedUpReportsItAgain() {
-        pressure.update(HIGH, SEGMENTS, false);
-        pressure.update(BELOW_LOW, SEGMENTS, false);
+        pressure.tryUpdate(HIGH, SEGMENTS, false);
+        pressure.tryUpdate(BELOW_LOW, SEGMENTS, false);
 
-        assertTrue(pressure.update(HIGH, SEGMENTS, false));
+        assertTrue(pressure.tryUpdate(HIGH, SEGMENTS, false));
     }
 }

@@ -23,12 +23,12 @@ final class FakeTints implements BiomeTints {
     }
 
     @Override
-    public boolean positional(int biomeId) {
+    public boolean isPositional(int biomeId) {
         return positional.contains(biomeId);
     }
 
     @Override
-    public int constant(int row) {
+    public int getConstant(int row) {
         return constants.getOrDefault(row, NO_COLOR);
     }
 

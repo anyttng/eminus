@@ -33,7 +33,7 @@ public record AlphaCut(Compare compare, float reference) {
         return builder;
     }
 
-    int code() {
+    int getCode() {
         return compare.code;
     }
 

@@ -34,14 +34,16 @@ public final class NearSectionTable implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.R32_UINT;
 
     private static final String LABEL = "eminus-near-sections";
+    private static final String UNOWNED_LABEL = "eminus-unowned-near-sections";
     private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
 
     private final Gpu gpu;
+    private final String label;
     private final NearSections sections = new NearSections();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    private final NearSections.SectionQuery query = this::owned;
-    private final boolean sodium = SodiumMixinPlugin.sodiumPresent();
+    private final NearSections.SectionQuery query = this::isOwned;
+    private final boolean isSodiumPresent = SodiumMixinPlugin.isSodiumPresent();
     private final LongOpenHashSet drawn = new LongOpenHashSet();
 
     private Buffer buffer;
@@ -50,33 +52,39 @@ public final class NearSectionTable implements AutoCloseable {
     private IntBuffer texels;
     private @Nullable LevelRenderer levelRenderer;
 
-    private NearSectionTable(Gpu gpu) {
+    private NearSectionTable(Gpu gpu, String label) {
         this.gpu = gpu;
+        this.label = label;
         allocate(Integer.BYTES);
     }
 
     public static NearSectionTable create(Gpu gpu) {
         gpu.assertRenderThread();
-        return new NearSectionTable(gpu);
+        return new NearSectionTable(gpu, LABEL);
     }
 
-    public NearSections sections() {
+    public static NearSectionTable createUnowned(Gpu gpu) {
+        gpu.assertRenderThread();
+        return new NearSectionTable(gpu, UNOWNED_LABEL);
+    }
+
+    public NearSections getSections() {
         return sections;
     }
 
-    public TexelView texels() {
+    public TexelView getTexels() {
         return view;
     }
 
     public void fill(LevelRenderer renderer, List<MeshSummary> meshes, CellFrame frame, int cameraSectionX,
-            int cameraSectionZ, int radius, int minSectionY, int sectionCount) {
+            int cameraSectionZ, int radiusSections, int minSectionY, int sectionCount) {
         gpu.assertRenderThread();
         levelRenderer = renderer;
-        if (!sodium) {
+        if (!isSodiumPresent) {
             GameFrames.visibleSections(renderer, drawn);
         }
 
-        sections.reset(cameraSectionX, cameraSectionZ, radius, minSectionY, sectionCount);
+        sections.reset(cameraSectionX, cameraSectionZ, radiusSections, minSectionY, sectionCount);
         queryMeshes(meshes, frame);
         levelRenderer = null;
         upload();
@@ -85,11 +93,11 @@ public final class NearSectionTable implements AutoCloseable {
     private void queryMeshes(List<MeshSummary> meshes, CellFrame frame) {
         for (MeshSummary mesh : meshes) {
             long key = mesh.key();
-            int side = DetailLevel.blocksPerCell(CellKey.level(key));
+            int sideSections = DetailLevel.blocksPerCell(CellKey.level(key));
             int minX = CellFrame.originXOf(key);
             int minY = frame.originYOf(key);
             int minZ = CellFrame.originZOf(key);
-            sections.queryBlocks(minX, minY, minZ, minX + side, minY + side, minZ + side, query);
+            sections.queryBlocks(minX, minY, minZ, minX + sideSections, minY + sideSections, minZ + sideSections, query);
         }
     }
 
@@ -98,33 +106,33 @@ public final class NearSectionTable implements AutoCloseable {
         free();
     }
 
-    private boolean owned(int sectionX, int sectionY, int sectionZ) {
+    private boolean isOwned(int sectionX, int sectionY, int sectionZ) {
         pos.set(sectionX * NearSections.SECTION_BLOCKS, sectionY * NearSections.SECTION_BLOCKS,
                 sectionZ * NearSections.SECTION_BLOCKS);
         LevelRenderer renderer = Objects.requireNonNull(levelRenderer, "sections are queried inside fill");
-        if (sodium) {
-            return GameFrames.sectionCompiled(renderer, pos)
-                    && SodiumDrawnSections.drawn(sectionX, sectionY, sectionZ);
+        if (isSodiumPresent) {
+            return GameFrames.isSectionCompiled(renderer, pos)
+                    && SodiumDrawnSections.isDrawn(sectionX, sectionY, sectionZ);
         }
 
         return drawn.contains(SectionPos.asLong(sectionX, sectionY, sectionZ))
-                && GameFrames.gridSectionDrawable(renderer, pos);
+                && GameFrames.isGridSectionDrawable(renderer, pos);
     }
 
     private void upload() {
-        int bytes = sections.texels() * Integer.BYTES;
-        if (buffer.size() < bytes) {
+        int bytes = sections.getTexelCount() * Integer.BYTES;
+        if (buffer.getSizeBytes() < bytes) {
             free();
             allocate(bytes);
         }
 
         texels.clear();
-        texels.put(sections.owned(), 0, sections.texels());
+        texels.put(sections.getOwned(), 0, sections.getTexelCount());
         gpu.write(buffer, START_OF_BUFFER, scratch.clear().limit(bytes));
     }
 
     private void allocate(int bytes) {
-        buffer = gpu.buffer(LABEL, USAGE, bytes);
+        buffer = gpu.buffer(label, USAGE, bytes);
         view = gpu.texelView(buffer, TEXEL_FORMAT);
         scratch = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
         texels = scratch.asIntBuffer();

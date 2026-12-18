@@ -4,11 +4,11 @@ public enum LeafMode {
     SEE_THROUGH,
     OPAQUE;
 
-    public boolean seeThrough() {
+    public boolean isSeeThrough() {
         return this == SEE_THROUGH;
     }
 
-    public static LeafMode of(boolean seeThrough) {
-        return seeThrough ? SEE_THROUGH : OPAQUE;
+    public static LeafMode of(boolean isSeeThrough) {
+        return isSeeThrough ? SEE_THROUGH : OPAQUE;
     }
 }

@@ -13,7 +13,7 @@ import net.minecraft.world.level.material.FluidState;
 public interface LoaderModels {
     void quads(BlockState state, BakedModel model, RandomSource random, List<? super LayeredQuad> into);
 
-    TextureAtlasSprite stillSprite(FluidState fluid);
+    TextureAtlasSprite getStillSprite(FluidState fluid);
 
     boolean hasOverlay(FluidState fluid);
 

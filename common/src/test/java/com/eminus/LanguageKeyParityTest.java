@@ -29,7 +29,7 @@ class LanguageKeyParityTest {
     @Test
     void everyLocaleStatesExactlyTheKeysOfTheReference() throws IOException, URISyntaxException {
         List<Path> locales = localeFiles();
-        Path reference = locales.stream().filter(locale -> fileName(locale).equals(REFERENCE_LOCALE)).findFirst()
+        Path reference = locales.stream().filter(locale -> toFileName(locale).equals(REFERENCE_LOCALE)).findFirst()
                 .orElseThrow(() -> new AssertionError(LANG_RESOURCE_DIR + ": no " + REFERENCE_LOCALE));
         assertTrue(locales.size() > 1, LANG_RESOURCE_DIR + ": " + REFERENCE_LOCALE + " ships alone");
 
@@ -47,7 +47,7 @@ class LanguageKeyParityTest {
             Set<String> extra = new TreeSet<>(stated);
             extra.removeAll(expected);
             assertTrue(missing.isEmpty() && extra.isEmpty(),
-                    fileName(locale) + ": missing " + missing + ", extra " + extra);
+                    toFileName(locale) + ": missing " + missing + ", extra " + extra);
         }
     }
 
@@ -55,7 +55,7 @@ class LanguageKeyParityTest {
         URL directory = LanguageKeyParityTest.class.getResource(LANG_RESOURCE_DIR);
         assertNotNull(directory, "missing jar resource " + LANG_RESOURCE_DIR);
         try (Stream<Path> files = Files.list(Path.of(directory.toURI()))) {
-            return files.filter(file -> fileName(file).endsWith(JSON_SUFFIX)).sorted().toList();
+            return files.filter(file -> toFileName(file).endsWith(JSON_SUFFIX)).sorted().toList();
         }
     }
 
@@ -66,7 +66,7 @@ class LanguageKeyParityTest {
         }
     }
 
-    private static String fileName(Path locale) {
+    private static String toFileName(Path locale) {
         return locale.getFileName().toString();
     }
 }

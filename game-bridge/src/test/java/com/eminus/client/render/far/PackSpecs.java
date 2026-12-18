@@ -15,7 +15,7 @@ import com.eminus.model.port.VariantDraw;
 import com.eminus.render.backend.DepthConvention;
 
 public final class PackSpecs {
-    private static final String CAPABILITIES = "capabilities";
+    private static final String CAPABILITIES = "getCapabilities";
     private static final Capabilities ANY = new Capabilities("test", false, false, false, true, true, true, true,
             Long.MAX_VALUE, OptionalLong.empty(), OptionalLong.empty());
 
@@ -31,28 +31,28 @@ public final class PackSpecs {
                 null, null, null);
         List<PipelineSpec> specs = new ArrayList<>();
         for (FarDraw.PackVertex vertex : FarDraw.PackVertex.values()) {
-            for (boolean animated : new boolean[] {false, true}) {
-                String suffix = "_" + vertex.name().toLowerCase(Locale.ROOT) + (animated ? "_animated" : "_still");
+            for (boolean isAnimated : new boolean[] {false, true}) {
+                String suffix = "_" + vertex.name().toLowerCase(Locale.ROOT) + (isAnimated ? "_animated" : "_still");
                 AlphaCut opaqueCut = AlphaCut.atLeast(OpaquePass.ALPHA_CUTOUT);
                 AlphaCut translucentCut = AlphaCut.atLeast(TranslucentPass.ALPHA_CUTOUT);
-                for (boolean separateAo : new boolean[] {false, true}) {
-                    String ao = separateAo ? "_separate_ao" : "";
-                    specs.add(draw.packOpaquePipeline(location("opaque" + ao + suffix), vertex, animated,
-                            separateAo, opaqueCut, false));
+                for (boolean hasSeparateAo : new boolean[] {false, true}) {
+                    String ao = hasSeparateAo ? "_separate_ao" : "";
+                    specs.add(draw.packOpaquePipeline(location("opaque" + ao + suffix), vertex, isAnimated,
+                            hasSeparateAo, opaqueCut, false));
                     for (FarDraw.TranslucentStep step : FarDraw.TranslucentStep.values()) {
                         specs.add(draw.packTranslucentPipeline(location("translucent_"
-                                + step.name().toLowerCase(Locale.ROOT) + ao + suffix), step, vertex, animated,
-                                separateAo, translucentCut));
+                                + step.name().toLowerCase(Locale.ROOT) + ao + suffix), step, vertex, isAnimated,
+                                hasSeparateAo, translucentCut));
                     }
                 }
-                for (boolean translucent : new boolean[] {false, true}) {
-                    specs.add(draw.shadowPipeline(location("shadow_" + (translucent ? "translucent" : "opaque")
-                            + suffix), translucent, vertex, animated, translucent ? translucentCut : opaqueCut,
+                for (boolean isTranslucent : new boolean[] {false, true}) {
+                    specs.add(draw.shadowPipeline(location("shadow_" + (isTranslucent ? "translucent" : "opaque")
+                            + suffix), isTranslucent, vertex, isAnimated, isTranslucent ? translucentCut : opaqueCut,
                             false));
                 }
-                for (boolean glow : new boolean[] {false, true}) {
-                    specs.add(draw.packBeamPipeline(location((glow ? "beam_glow" : "beam") + suffix), glow, vertex,
-                            animated));
+                for (boolean isGlowing : new boolean[] {false, true}) {
+                    specs.add(draw.packBeamPipeline(location((isGlowing ? "beam_glow" : "beam") + suffix), isGlowing, vertex,
+                            isAnimated));
                 }
             }
         }

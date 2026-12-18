@@ -7,16 +7,16 @@ import com.eminus.gpu.Format;
 import com.eminus.gpu.texture.Texture;
 
 public interface Readback extends AutoCloseable {
-    int SLOTS = 3;
+    int SLOT_COUNT = 3;
     long REFUSED = -1L;
 
-    long request(Texture source, int mip, int x, int y, int width, int height);
+    long request(Texture source, int mip, int x, int y, int widthTexels, int heightTexels);
 
-    boolean poll(Consumer<Read> reader);
+    boolean tryPoll(Consumer<Read> reader);
 
     @Override
     void close();
 
-    record Read(long sequence, int width, int height, Format format, ByteBuffer texels) {
+    record Read(long sequence, int widthTexels, int heightTexels, Format format, ByteBuffer texels) {
     }
 }

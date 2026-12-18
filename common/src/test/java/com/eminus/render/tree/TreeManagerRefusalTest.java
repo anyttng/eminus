@@ -33,8 +33,7 @@ class TreeManagerRefusalTest {
     private static final long POLL_MILLIS = 5L;
     private static final long YES = 1L;
     private static final long NO = 0L;
-    private static final boolean KEPT = true;
-    private static final boolean DROPPED = false;
+    private static final boolean IS_KEPT = true;
 
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
@@ -63,7 +62,7 @@ class TreeManagerRefusalTest {
 
     @Test
     void aRefusedFirstMeshLeavesItsParentNotReadyAndIsRebuiltOnAFrameWithoutPressure() throws Exception {
-        manager.refused(child.key(), child.request(), DROPPED);
+        manager.refused(child.key(), child.request(), !IS_KEPT);
 
         assertEquals(NO, row(KEY)[NodeRow.CHILDREN_READY]);
         assertEquals(NO, row(child.key())[NodeRow.MESHED]);
@@ -74,7 +73,7 @@ class TreeManagerRefusalTest {
 
     @Test
     void aRefusedReplacementKeepsItsParentReadyAndIsRebuiltOnAFrameWithoutPressure() throws Exception {
-        manager.refused(child.key(), child.request(), KEPT);
+        manager.refused(child.key(), child.request(), IS_KEPT);
 
         assertEquals(YES, row(KEY)[NodeRow.CHILDREN_READY]);
         assertEquals(YES, row(child.key())[NodeRow.MESHED]);
@@ -85,24 +84,24 @@ class TreeManagerRefusalTest {
 
     @Test
     void aRefusedMeshIsNotRebuiltWhileThePressureHolds() throws Exception {
-        manager.refused(child.key(), child.request(), KEPT);
+        manager.refused(child.key(), child.request(), IS_KEPT);
         row(KEY);
 
         walkFor(A_FEW_FRAMES_MILLIS, FakeCameras.underPressure(close()));
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
     void aRefusalOfAnotherRequestChangesNothing() throws Exception {
-        manager.refused(child.key(), child.request() + 1, DROPPED);
+        manager.refused(child.key(), child.request() + 1, !IS_KEPT);
 
         assertEquals(YES, row(KEY)[NodeRow.CHILDREN_READY]);
         walkFor(A_FEW_FRAMES_MILLIS, close());
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     private long[] row(long key) throws Exception {
-        long[] asked = new long[NodeRow.WIDTH];
+        long[] asked = new long[NodeRow.FIELD_COUNT];
         asked[NodeRow.LEVEL] = CellKey.level(key);
         asked[NodeRow.CELL_X] = CellKey.x(key);
         asked[NodeRow.CELL_Y] = CellKey.y(key);
@@ -121,8 +120,8 @@ class TreeManagerRefusalTest {
     }
 
     private FakeBuilds.Call keepWalkingUntilACall(CameraFrame camera) {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (builds.idle() && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (builds.isIdle() && System.currentTimeMillis() < deadlineMillis) {
             manager.frame(camera);
             sleep();
         }
@@ -131,8 +130,8 @@ class TreeManagerRefusalTest {
     }
 
     private void walkFor(long millis, CameraFrame camera) {
-        long until = System.currentTimeMillis() + millis;
-        while (System.currentTimeMillis() < until) {
+        long untilMillis = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < untilMillis) {
             manager.frame(camera);
             sleep();
         }

@@ -11,10 +11,10 @@ final class TestMeshes {
         return of(key, occupancy, ONE_QUAD);
     }
 
-    static CellMesh of(long key, int occupancy, int quads) {
+    static CellMesh of(long key, int occupancy, int quadCount) {
         int[] counts = new int[QuadGroups.COUNT];
-        counts[0] = quads;
-        return new CellMesh(key, occupancy, new long[quads], new int[QuadGroups.COUNT], counts, new long[0]);
+        counts[0] = quadCount;
+        return new CellMesh(key, occupancy, new long[quadCount], new int[QuadGroups.COUNT], counts, new long[0]);
     }
 
     static MeshSummary summary(long key, int occupancy) {

@@ -6,6 +6,8 @@ import com.eminus.compat.sodium.SodiumCutout;
 import com.eminus.compat.sodium.SodiumMixinPlugin;
 import com.eminus.mixin.LevelRendererAccessor;
 import com.eminus.mixin.ViewAreaAccessor;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
@@ -31,13 +33,16 @@ import org.joml.Vector4fc;
 public final class GameFrames {
     public static final float NO_FOG = Float.MAX_VALUE;
 
-    private static final boolean SHADED = true;
-    private static final boolean NO_RGSS = false;
+    private static final boolean IS_SHADED = true;
+    private static final boolean HAS_RGSS = true;
     private static final int NO_ANISOTROPY = 1;
     private static final float VANILLA_LEAF_CUTOUT = 0.5F;
 
     private static float fov;
-    private static boolean renderDistanceFog;
+    private static boolean isRenderDistanceFog;
+    private static float dimensionFogStart;
+    private static float adaptedFogStart;
+    private static boolean isFogAdapted;
 
     public static GameFrame read(Minecraft client) {
         Camera camera = client.gameRenderer.getMainCamera();
@@ -47,36 +52,59 @@ public final class GameFrames {
         return new GameFrame(eye.x, eye.y, eye.z,
                 new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf())), fov,
                 camera.getFluidInCamera() == FogType.NONE, fog(), client.options.getEffectiveRenderDistance(),
-                new FaceShade(level.getShade(Direction.DOWN, SHADED), level.getShade(Direction.UP, SHADED),
-                        level.getShade(Direction.NORTH, SHADED), level.getShade(Direction.SOUTH, SHADED),
-                        level.getShade(Direction.WEST, SHADED), level.getShade(Direction.EAST, SHADED)),
-                client.options.ambientOcclusion().get(), NO_RGSS, NO_ANISOTROPY, TerrainFilter.NEAREST);
+                new FaceShade(level.getShade(Direction.DOWN, IS_SHADED), level.getShade(Direction.UP, IS_SHADED),
+                        level.getShade(Direction.NORTH, IS_SHADED), level.getShade(Direction.SOUTH, IS_SHADED),
+                        level.getShade(Direction.WEST, IS_SHADED), level.getShade(Direction.EAST, IS_SHADED)),
+                client.options.ambientOcclusion().get(), !HAS_RGSS, NO_ANISOTROPY, TerrainFilter.NEAREST);
     }
 
     public static float leafCutout() {
-        return SodiumMixinPlugin.sodiumPresent() ? SodiumCutout.read(VANILLA_LEAF_CUTOUT) : VANILLA_LEAF_CUTOUT;
+        return SodiumMixinPlugin.isSodiumPresent() ? SodiumCutout.read(VANILLA_LEAF_CUTOUT) : VANILLA_LEAF_CUTOUT;
     }
 
     public static void captureFov(double levelFov) {
         fov = (float) levelFov;
     }
 
-    public static void markRenderDistanceFog(boolean marked) {
-        renderDistanceFog = marked;
+    public static void markRenderDistanceFog(boolean isMarked) {
+        isRenderDistanceFog = isMarked;
+    }
+
+    public static boolean isBossFog() {
+        return Minecraft.getInstance().gui.getBossOverlay().shouldCreateWorldFog();
+    }
+
+    public static void captureDimensionFogStart(float start) {
+        dimensionFogStart = start;
+    }
+
+    public static float adaptFog(float environmentalEnd, float weight) {
+        int farCells = SettingsService.get().getSettings().farRenderCells();
+        adaptedFogStart = CompositeFog.adaptedStart(dimensionFogStart, weight, farCells);
+        isFogAdapted = true;
+        return CompositeFog.adaptedEnd(environmentalEnd, weight, farCells);
+    }
+
+    public static float adaptFogStart(float start) {
+        return isFogAdapted ? adaptedFogStart : start;
+    }
+
+    public static void clearAdaptedFog() {
+        isFogAdapted = false;
     }
 
     public static GameFog fog() {
-        return fog(RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), renderDistanceFog,
+        return fog(RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), isRenderDistanceFog,
                 new Vector4f(RenderSystem.getShaderFogColor()));
     }
 
-    public static boolean sectionCompiled(LevelRenderer renderer, BlockPos pos) {
+    public static boolean isSectionCompiled(LevelRenderer renderer, BlockPos pos) {
         return renderer.isSectionCompiled(pos);
     }
 
     // isSectionCompiled answers for whatever section fills the ring slot.
     @SuppressWarnings("ReferenceEquality")
-    public static boolean gridSectionDrawable(LevelRenderer renderer, BlockPos pos) {
+    public static boolean isGridSectionDrawable(LevelRenderer renderer, BlockPos pos) {
         ViewArea viewArea = ((LevelRendererAccessor) renderer).eminus$viewArea();
         SectionRenderDispatcher.RenderSection section =
                 viewArea == null ? null : ((ViewAreaAccessor) viewArea).eminus$renderSectionAt(pos);
@@ -91,21 +119,21 @@ public final class GameFrames {
         }
     }
 
-    public static void overrideNearField(boolean clearAtmosphericFog) {
-        if (clears(renderDistanceFog, clearAtmosphericFog)) {
+    public static void overrideNearField(boolean shouldClearAtmosphericFog) {
+        if (shouldClear(isRenderDistanceFog, shouldClearAtmosphericFog)) {
             RenderSystem.setShaderFogStart(NO_FOG);
             RenderSystem.setShaderFogEnd(NO_FOG);
         }
     }
 
-    static GameFog fog(float start, float end, boolean renderDistance, Vector4fc color) {
-        return renderDistance
+    static GameFog fog(float start, float end, boolean isRenderDistanceFog, Vector4fc color) {
+        return isRenderDistanceFog
                 ? new GameFog(NO_FOG, NO_FOG, start, end, color)
                 : new GameFog(start, end, NO_FOG, NO_FOG, color);
     }
 
-    static boolean clears(boolean renderDistance, boolean clearAtmosphericFog) {
-        return renderDistance || clearAtmosphericFog;
+    static boolean shouldClear(boolean isRenderDistanceFog, boolean shouldClearAtmosphericFog) {
+        return isRenderDistanceFog || shouldClearAtmosphericFog;
     }
 
     private GameFrames() {

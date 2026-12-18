@@ -15,7 +15,7 @@ public final class BeamRecord {
         ByteBuffer buffer = ByteBuffer.allocate(HEADER_BYTES + sections.size() * SECTION_BYTES)
                 .putInt(VERSION).putInt(sections.size());
         for (BeamSection section : sections) {
-            buffer.putInt(section.argb()).putInt(section.height());
+            buffer.putInt(section.argb()).putInt(section.heightBlocks());
         }
 
         return buffer.array();
@@ -41,11 +41,11 @@ public final class BeamRecord {
         List<BeamSection> sections = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
             int argb = buffer.getInt();
-            int height = buffer.getInt();
-            if (height <= 0) {
-                throw new IllegalArgumentException("Beam section " + index + " has height " + height + ".");
+            int heightBlocks = buffer.getInt();
+            if (heightBlocks <= 0) {
+                throw new IllegalArgumentException("Beam section " + index + " has height " + heightBlocks + ".");
             }
-            sections.add(new BeamSection(argb, height));
+            sections.add(new BeamSection(argb, heightBlocks));
         }
 
         return List.copyOf(sections);

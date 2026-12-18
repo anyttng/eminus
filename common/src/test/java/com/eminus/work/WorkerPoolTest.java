@@ -189,7 +189,7 @@ class WorkerPoolTest {
         service.stop(ShutdownMode.DRAIN);
         pool.shutdown();
 
-        assertEquals(3, pool.size());
+        assertEquals(3, pool.getSize());
         assertEquals(Set.of(WorkerPool.THREAD_NAME_PREFIX + 1, WorkerPool.THREAD_NAME_PREFIX + 2,
                 WorkerPool.THREAD_NAME_PREFIX + 3), names(seen));
     }
@@ -215,7 +215,7 @@ class WorkerPoolTest {
         service.stop(ShutdownMode.DRAIN);
         pool.shutdown();
 
-        assertEquals(1, pool.size());
+        assertEquals(1, pool.getSize());
         assertEquals(Set.of(WorkerPool.THREAD_NAME_PREFIX + 1), names(after));
     }
 
@@ -243,7 +243,7 @@ class WorkerPoolTest {
         pool.shutdown();
 
         assertEquals(1, ran.get());
-        assertEquals(0, pool.size());
+        assertEquals(0, pool.getSize());
         assertFalse(worker.get().isAlive());
     }
 
@@ -264,11 +264,11 @@ class WorkerPoolTest {
         seen.forEach(worker -> assertFalse(worker.isAlive()));
     }
 
-    private static Set<Thread> holdEveryWorker(WorkService<Object> service, int workers) {
+    private static Set<Thread> holdEveryWorker(WorkService<Object> service, int workerCount) {
         Set<Thread> seen = ConcurrentHashMap.newKeySet();
-        CountDownLatch all = new CountDownLatch(workers);
+        CountDownLatch all = new CountDownLatch(workerCount);
 
-        for (int job = 0; job < workers; job++) {
+        for (int job = 0; job < workerCount; job++) {
             service.enqueue(scratch -> {
                 seen.add(Thread.currentThread());
                 all.countDown();

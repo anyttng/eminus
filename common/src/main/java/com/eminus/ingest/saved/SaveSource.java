@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import org.jspecify.annotations.Nullable;
 
 public interface SaveSource {
-    LongSet regions();
+    LongSet listRegions();
 
     CompletableFuture<Optional<CompoundTag>> read(int chunkX, int chunkZ);
 

@@ -11,11 +11,11 @@ import org.jspecify.annotations.Nullable;
 public interface StateBaker {
     BakedState bake(BlockState state);
 
-    default @Nullable BakedState bakeOpaqueTwin(BlockState state) {
+    default @Nullable BakedState bakeCoarseTwin(BlockState state) {
         return null;
     }
 
-    default boolean fluidOverlaid(BlockState state) {
+    default boolean isFluidOverlaid(BlockState state) {
         return false;
     }
 
@@ -27,7 +27,7 @@ public interface StateBaker {
         throw new UnsupportedOperationException("This baker classifies no state as positional.");
     }
 
-    default @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> parts) {
+    default @Nullable BakedModel bakeCoarseTwinParts(BlockState state, List<Object> parts) {
         return null;
     }
 }

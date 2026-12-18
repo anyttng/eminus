@@ -3,6 +3,8 @@ package com.eminus.client.frame;
 import java.util.Objects;
 
 import com.eminus.compat.sodium.SodiumTerrainFilter;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 
@@ -58,7 +60,7 @@ public final class GameFrames {
         return Minecraft.getInstance().gameRenderer.gameRenderState().optionsRenderState.chunkSectionFadeInTime;
     }
 
-    public static boolean sectionDrawn(LevelRenderer renderer, BlockPos pos, long fadeMillis) {
+    public static boolean isSectionDrawn(LevelRenderer renderer, BlockPos pos, long fadeMillis) {
         return renderer.isSectionCompiledAndVisible(pos, fadeMillis);
     }
 
@@ -73,27 +75,37 @@ public final class GameFrames {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    public static boolean sectionEmpty(LevelRenderer renderer, BlockPos pos) {
+    public static boolean isSectionEmpty(LevelRenderer renderer, BlockPos pos) {
         ViewArea viewArea = renderer.viewArea();
         SectionRenderDispatcher.RenderSection section = viewArea == null ? null : viewArea.getRenderSectionAt(pos);
         return section != null && section.getSectionNode() == SectionPos.asLong(pos)
                 && section.getSectionMesh() == CompiledSectionMesh.EMPTY;
     }
 
-    public static void overrideNearField(Minecraft client, boolean clearAtmosphericFog) {
+    public static void overrideNearField(Minecraft client, boolean shouldClearAtmosphericFog) {
         GameRenderState state = client.gameRenderer.gameRenderState();
-        override(state.levelRenderState.cameraRenderState.fogData, state.optionsRenderState, clearAtmosphericFog);
+        override(state.levelRenderState.cameraRenderState.fogData, state.optionsRenderState, shouldClearAtmosphericFog);
     }
 
-    static void override(FogData fog, OptionsRenderState options, boolean clearAtmosphericFog) {
+    static void override(FogData fog, OptionsRenderState options, boolean shouldClearAtmosphericFog) {
         fog.renderDistanceStart = NO_FOG;
         fog.renderDistanceEnd = NO_FOG;
-        if (clearAtmosphericFog) {
+        if (shouldClearAtmosphericFog) {
             fog.environmentalStart = NO_FOG;
             fog.environmentalEnd = NO_FOG;
         }
 
         options.chunkSectionFadeInTime = NO_FADE_IN;
+    }
+
+    public static boolean isBossFog() {
+        return Minecraft.getInstance().gui.hud.getBossOverlay().shouldCreateWorldFog();
+    }
+
+    public static float adaptFog(FogData fog, float environmentalEnd, float weight) {
+        int farCells = SettingsService.get().getSettings().farRenderCells();
+        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, weight, farCells);
+        return CompositeFog.adaptedEnd(environmentalEnd, weight, farCells);
     }
 
     private static GameFog fog(GameRenderState state) {

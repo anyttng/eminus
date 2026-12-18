@@ -50,7 +50,7 @@ public class LevelRendererMixin {
     private void eminus$deferClassicTransparency(LevelRenderer renderer, ChunkSectionsToRender chunkSectionsToRender,
             FeatureRenderDispatcher.PreparedFrame featureFrame, RenderPass renderPass, Operation<Void> original,
             @Share(DEFERRED) LocalBooleanRef deferred) {
-        if (!ClientSession.drawsInOwnTarget()) {
+        if (!ClientSession.isDrawingInOwnTarget()) {
             original.call(renderer, chunkSectionsToRender, featureFrame, renderPass);
             return;
         }

@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
 class TreeManagerStaleTest {
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final long AWAIT_MILLIS = 10_000L;
     private static final int RING_COLUMNS = 5;
     private static final int ONE_CELL = 1;
@@ -47,10 +47,10 @@ class TreeManagerStaleTest {
     private static final double ONE_BLOCK = 1.0;
     private static final int FIRST_OCTANT = 0b1;
     private static final int FIRST_TWO_OCTANTS = 0b11;
-    private static final int NEWER_QUADS = 3;
+    private static final int NEWER_QUAD_COUNT = 3;
 
     private final FakeCellStore store = new FakeCellStore();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
@@ -89,7 +89,7 @@ class TreeManagerStaleTest {
 
         assertSame(handle, builds.takeRelease().handle());
         syncMessages();
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -112,7 +112,7 @@ class TreeManagerStaleTest {
         assertEquals(KEY, rebuild.key());
         assertEquals(1, standingIn.meshes().size());
 
-        CellMesh rebuilt = TestMeshes.of(KEY, FIRST_OCTANT, NEWER_QUADS);
+        CellMesh rebuilt = TestMeshes.of(KEY, FIRST_OCTANT, NEWER_QUAD_COUNT);
         manager.meshed(rebuilt, rebuild.request());
         RenderList drawn = awaitRenderList(farAbove(), list -> list.meshes().contains(rebuilt.summary()));
         assertFalse(drawn.meshes().contains(child.summary()));
@@ -140,12 +140,12 @@ class TreeManagerStaleTest {
     }
 
     private RenderList awaitRenderList(CameraFrame frame, Predicate<RenderList> ready) {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
 
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadlineNanos) {
             manager.frame(frame);
-            TreeBatch batch = manager.batches().take();
-            RenderList list = batch == null ? null : batch.renderList();
+            TreeBatch batch = manager.getBatches().take();
+            RenderList list = batch == null ? null : batch.getRenderList();
             if (list != null && ready.test(list)) {
                 return list;
             }

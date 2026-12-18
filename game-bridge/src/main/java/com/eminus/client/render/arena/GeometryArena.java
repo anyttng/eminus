@@ -59,7 +59,7 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
     private int refusedSinceWarning;
     private int refusedQuadsMax;
     private long lastWarning = System.nanoTime() - WARNING_PERIOD_NANOS;
-    private boolean announcedPressure;
+    private boolean hasAnnouncedPressure;
 
     private GeometryArena(Gpu gpu, Buffer quads, @Nullable SparseBuffer sparseQuads, @Nullable ArenaPages pages,
             long bytes, ArenaAllocator allocator, MeshRecords records, ArenaUploader uploader) {
@@ -79,60 +79,64 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
             @Nullable Sparse sparse) {
         gpu.assertRenderThread();
 
-        if (!support.accepted()) {
+        if (!support.isAccepted()) {
             return null;
         }
 
-        int segments = ArenaSizing.segments(bytes);
-        ArenaAllocator allocator = new ArenaAllocator(segments);
-        MeshRecords records = MeshRecords.create(gpu, segments);
+        int segmentCount = ArenaSizing.segmentCount(bytes);
+        ArenaAllocator allocator = new ArenaAllocator(segmentCount);
+        MeshRecords records = MeshRecords.create(gpu, segmentCount);
         if (sparse == null) {
             Buffer quads = gpu.buffer(LABEL, USAGE, bytes);
             Eminus.LOGGER.info("Geometry arena of {} MiB: {} segments of {} quads",
-                    bytes >> MIB_SHIFT, segments, ArenaAllocator.QUADS_PER_SEGMENT);
+                    bytes >> MIB_SHIFT, segmentCount, ArenaAllocator.QUADS_PER_SEGMENT);
             return new GeometryArena(gpu, quads, null, null, bytes, allocator, records, ArenaUploader.create(gpu));
         }
 
         SparseBuffer quads = sparse.reserve(LABEL, USAGE, bytes);
-        ArenaPages pages = new ArenaPages(segments, ArenaSizing.segmentsPerPage(sparse.pageBytes()));
+        ArenaPages pages = new ArenaPages(segmentCount, ArenaSizing.segmentsPerPage(sparse.getPageBytes()));
         Eminus.LOGGER.info("Geometry arena reserved {} MiB as a sparse buffer: {} segments of {} quads in {} pages"
-                        + " of {} KiB, 0 MiB committed", bytes >> MIB_SHIFT, segments, ArenaAllocator.QUADS_PER_SEGMENT,
-                pages.pages(), sparse.pageBytes() >> KIB_SHIFT);
+                        + " of {} KiB, 0 MiB committed", bytes >> MIB_SHIFT, segmentCount, ArenaAllocator.QUADS_PER_SEGMENT,
+                pages.getPageCount(), sparse.getPageBytes() >> KIB_SHIFT);
         return new GeometryArena(gpu, quads, quads, pages, bytes, allocator, records, ArenaUploader.create(gpu));
     }
 
-    public TexelView quads() {
+    public TexelView getQuadTexels() {
         return quadTexels;
     }
 
-    public MeshRecords records() {
+    public MeshRecords getRecords() {
         return records;
     }
 
-    public int meshes() {
+    public int getMeshCount() {
         return held.size();
     }
 
-    public int usedSegments() {
-        return allocator.usedSegments();
+    public int getUsedSegmentCount() {
+        return allocator.getUsedSegmentCount();
     }
 
     public ArenaState state() {
         return new ArenaState(bytes, committedBytes(), pages == null ? PLAIN : pageBytes(pages, 1),
-                allocator.segments(), held.size(), allocator.usedSegments(),
-                allocator.freeSegments(), allocator.largestFreeRun(), allocator.freeRuns(), refusedTotal, pressure());
+                allocator.getSegmentCount(), held.size(), allocator.getUsedSegmentCount(),
+                allocator.getFreeSegmentCount(), allocator.largestFreeRunSegments(), allocator.getFreeRunCount(), refusedTotal, isUnderPressure());
+    }
+
+    public long getTargetBytes() {
+        return targetBytes;
     }
 
     public long committedBytes() {
-        return pages == null ? bytes : pageBytes(pages, pages.committed());
+        return pages == null ? bytes : pageBytes(pages, pages.getCommittedPageCount());
     }
 
-    public boolean pressure() {
-        return pressure.holding();
+    public boolean isUnderPressure() {
+        return pressure.isHolding();
     }
 
     @Override
-    public @Nullable MeshSlot slot(long key) {
+    public @Nullable MeshSlot getSlot(long key) {
         return held.get(key);
     }
 
@@ -169,7 +173,7 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
 
                 MeshSlot placed = place(mesh);
                 if (placed == null) {
-                    refuse(mesh.quadCount());
+                    refuse(mesh.getQuadCount());
                     refusals.refused(mesh.key(), held.containsKey(mesh.key()));
                 } else {
                     step.copy(staged, quads, placed.segment() * ArenaSizing.SEGMENT_BYTES);
@@ -183,9 +187,9 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
     }
 
     private void updatePressure() {
-        if (pressure.update(allocator.usedSegments(), ArenaSizing.segments(targetBytes), refused > 0)
-                && !announcedPressure) {
-            announcedPressure = true;
+        if (pressure.tryUpdate(allocator.getUsedSegmentCount(), ArenaSizing.segmentCount(targetBytes), refused > 0)
+                && !hasAnnouncedPressure) {
+            hasAnnouncedPressure = true;
             Eminus.LOGGER.info("Geometry arena of {} MiB is full: the far layer stops refining and is drawn coarser"
                     + " than the detail distance asks", targetBytes >> MIB_SHIFT);
         }
@@ -208,39 +212,39 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
     }
 
     private void grow(long wanted) {
-        int segments = ArenaSizing.segments(wanted);
+        int segmentCount = ArenaSizing.segmentCount(wanted);
         Buffer grown = gpu.buffer(LABEL, USAGE, wanted);
         gpu.copy(quads, 0, grown, 0, bytes);
         Eminus.LOGGER.info("Geometry arena grew in place from {} to {} MiB: {} segments of {} quads",
-                bytes >> MIB_SHIFT, wanted >> MIB_SHIFT, segments, ArenaAllocator.QUADS_PER_SEGMENT);
+                bytes >> MIB_SHIFT, wanted >> MIB_SHIFT, segmentCount, ArenaAllocator.QUADS_PER_SEGMENT);
         replaceQuads(grown, wanted);
-        allocator.grow(segments);
-        records = records.grown(segments);
+        allocator.grow(segmentCount);
+        records = records.grown(segmentCount);
     }
 
     private void compactIfFits() {
-        int segments = ArenaSizing.segments(targetBytes);
-        if (targetBytes >= bytes || allocator.usedSegments() > segments) {
+        int segmentCount = ArenaSizing.segmentCount(targetBytes);
+        if (targetBytes >= bytes || allocator.getUsedSegmentCount() > segmentCount) {
             return;
         }
 
         Buffer packed = gpu.buffer(LABEL, USAGE, targetBytes);
-        ArenaAllocator packing = new ArenaAllocator(segments);
-        MeshRecords packedRecords = MeshRecords.create(gpu, segments);
+        ArenaAllocator packing = new ArenaAllocator(segmentCount);
+        MeshRecords packedRecords = MeshRecords.create(gpu, segmentCount);
         MeshSlot[] slots = held.values().toArray(MeshSlot[]::new);
         Arrays.sort(slots, Comparator.comparingInt(MeshSlot::segment));
         int runFrom = 0;
         int runTo = 0;
         int runTarget = 0;
         for (MeshSlot slot : slots) {
-            int length = ArenaAllocator.segmentsFor(slot.slots());
-            int segment = packing.allocate(slot.slots());
+            int lengthSegments = ArenaAllocator.segmentsFor(slot.getSlotCount());
+            int segment = packing.allocate(slot.getSlotCount());
             if (slot.segment() != runTo || segment != runTarget + runTo - runFrom) {
                 copySegments(packed, runFrom, runTarget, runTo - runFrom);
                 runFrom = slot.segment();
                 runTarget = segment;
             }
-            runTo = slot.segment() + length;
+            runTo = slot.segment() + lengthSegments;
             MeshSlot moved = slot.at(segment);
             held.put(slot.key(), moved);
             packedRecords.write(moved);
@@ -248,17 +252,17 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
         copySegments(packed, runFrom, runTarget, runTo - runFrom);
 
         Eminus.LOGGER.info("Geometry arena compacted from {} to {} MiB: {} meshes in {} segments",
-                bytes >> MIB_SHIFT, targetBytes >> MIB_SHIFT, slots.length, packing.usedSegments());
+                bytes >> MIB_SHIFT, targetBytes >> MIB_SHIFT, slots.length, packing.getUsedSegmentCount());
         replaceQuads(packed, targetBytes);
         allocator = packing;
         records.close();
         records = packedRecords;
     }
 
-    private void copySegments(Buffer target, int from, int to, int length) {
-        if (length > 0) {
+    private void copySegments(Buffer target, int from, int to, int lengthSegments) {
+        if (lengthSegments > 0) {
             gpu.copy(quads, from * ArenaSizing.SEGMENT_BYTES, target, to * ArenaSizing.SEGMENT_BYTES,
-                    length * ArenaSizing.SEGMENT_BYTES);
+                    lengthSegments * ArenaSizing.SEGMENT_BYTES);
         }
     }
 
@@ -281,8 +285,8 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
     private @Nullable MeshSlot place(CellMesh mesh) {
         MeshSlot previous = held.get(mesh.key());
         int segment = previous == null
-                ? allocator.allocate(mesh.slotCount())
-                : allocator.replace(previous.segment(), previous.slots(), mesh.slotCount());
+                ? allocator.allocate(mesh.getSlotCount())
+                : allocator.replace(previous.segment(), previous.getSlotCount(), mesh.getSlotCount());
         if (segment == ArenaAllocator.NO_SEGMENT) {
             return null;
         }
@@ -295,7 +299,7 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
         ArenaPages paged = pages;
         SparseBuffer sparse = sparseQuads;
         if (paged != null && sparse != null) {
-            paged.place(segment, ArenaAllocator.segmentsFor(mesh.slotCount()),
+            paged.place(segment, ArenaAllocator.segmentsFor(mesh.getSlotCount()),
                     (first, count) -> sparse.commit(pageBytes(paged, first), pageBytes(paged, count)));
         }
         held.put(mesh.key(), placed);
@@ -320,8 +324,8 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
         lastWarning = now;
         Eminus.LOGGER.warn("{} cells of up to {} quads do not fit the arena and wait for its pressure to lift: {} free"
                         + " segments, largest free run {} segments, {} free runs",
-                refusedSinceWarning, refusedQuadsMax, allocator.freeSegments(), allocator.largestFreeRun(),
-                allocator.freeRuns());
+                refusedSinceWarning, refusedQuadsMax, allocator.getFreeSegmentCount(), allocator.largestFreeRunSegments(),
+                allocator.getFreeRunCount());
         refusedSinceWarning = 0;
         refusedQuadsMax = 0;
     }
@@ -332,13 +336,13 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
             return;
         }
 
-        allocator.free(released.segment(), released.slots());
+        allocator.free(released.segment(), released.getSlotCount());
         unpage(released);
     }
 
     private void unpage(MeshSlot released) {
         if (pages != null) {
-            pages.free(released.segment(), ArenaAllocator.segmentsFor(released.slots()));
+            pages.free(released.segment(), ArenaAllocator.segmentsFor(released.getSlotCount()));
         }
     }
 
@@ -352,12 +356,12 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
     }
 
     private static long pageBytes(ArenaPages pages, int count) {
-        return (long) count * pages.segmentsPerPage() * ArenaSizing.SEGMENT_BYTES;
+        return (long) count * pages.getSegmentsPerPage() * ArenaSizing.SEGMENT_BYTES;
     }
 
     @FunctionalInterface
     public interface Refusals {
-        void refused(long key, boolean kept);
+        void refused(long key, boolean isKept);
     }
 
     @Override

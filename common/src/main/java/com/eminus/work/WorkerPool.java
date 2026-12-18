@@ -23,17 +23,17 @@ public final class WorkerPool {
     private final List<Worker> workers = new ArrayList<>();
     private final ServiceSelector selector = new ServiceSelector();
 
-    private boolean running = true;
+    private boolean isRunning = true;
 
     private WorkerPool() {
     }
 
-    public static boolean onWorkerThread() {
+    public static boolean isOnWorkerThread() {
         return ON_WORKER_THREAD.get();
     }
 
     public static void requireWorkerThread(String operation) {
-        if (!onWorkerThread()) {
+        if (!isOnWorkerThread()) {
             throw new IllegalStateException(
                     operation + " runs on a worker thread only, not on " + Thread.currentThread().getName() + ".");
         }
@@ -58,7 +58,7 @@ public final class WorkerPool {
         return service;
     }
 
-    public int size() {
+    public int getSize() {
         lock.lock();
         try {
             return workers.size();
@@ -71,7 +71,7 @@ public final class WorkerPool {
         lock.lock();
         try {
             while (workers.size() > threadCount) {
-                workers.remove(workers.size() - 1).retired = true;
+                workers.remove(workers.size() - 1).isRetired = true;
             }
 
             while (workers.size() < threadCount) {
@@ -90,7 +90,7 @@ public final class WorkerPool {
         List<Worker> joined;
         lock.lock();
         try {
-            running = false;
+            isRunning = false;
             joined = new ArrayList<>(workers);
             work.signalAll();
         } finally {
@@ -154,10 +154,10 @@ public final class WorkerPool {
     void awaitFinished(WorkService<?> service) {
         lock.lock();
         try {
-            while (!service.finished()) {
-                if (!running) {
+            while (!service.isFinished()) {
+                if (!isRunning) {
                     throw new IllegalStateException(
-                            "Service " + service.name() + " still has work, but the pool is already shut down.");
+                            "Service " + service.getName() + " still has work, but the pool is already shut down.");
                 }
 
                 work.signalAll();
@@ -173,7 +173,7 @@ public final class WorkerPool {
     private @Nullable Claim awaitClaim(Worker worker) {
         lock.lock();
         try {
-            while (running && !worker.retired) {
+            while (isRunning && !worker.isRetired) {
                 Claim claim = nextClaim();
                 if (claim != null) {
                     return claim;
@@ -218,7 +218,7 @@ public final class WorkerPool {
         private final Thread thread;
         private final Map<WorkService<?>, Object> scratch = new HashMap<>();
 
-        private boolean retired;
+        private boolean isRetired;
 
         @SuppressWarnings("ThreadPriorityCheck")
         private Worker(String name) {

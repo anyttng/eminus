@@ -42,8 +42,8 @@ public final class DrawCommands {
     private int opaqueCount;
     private int solidCount;
     private int translucentCount;
-    private int quads;
-    private int largestQuads;
+    private int quadCount;
+    private int largestQuadCount;
 
     public DrawCommands(int capacity) {
         if (capacity <= 0) {
@@ -53,36 +53,36 @@ public final class DrawCommands {
         allocate(capacity);
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
-    public int opaqueCount() {
+    public int getOpaqueCount() {
         return opaqueCount;
     }
 
-    public int solidCount() {
+    public int getSolidCount() {
         return solidCount;
     }
 
-    public int translucentCount() {
+    public int getTranslucentCount() {
         return translucentCount;
     }
 
-    public int count() {
+    public int getCount() {
         return opaqueCount + translucentCount;
     }
 
-    public int quads() {
-        return quads;
+    public int getQuadCount() {
+        return quadCount;
     }
 
-    public int largestIndices() {
-        return largestQuads * INDICES_PER_QUAD;
+    public int getLargestIndexCount() {
+        return largestQuadCount * INDICES_PER_QUAD;
     }
 
     public ByteBuffer buffer() {
-        return bytes.clear().limit(count() * Pass.INDEXED_INDIRECT_BYTES);
+        return bytes.clear().limit(getCount() * Pass.INDEXED_INDIRECT_BYTES);
     }
 
     public void write(List<MeshSummary> opaque, List<MeshSummary> translucent, Long2IntFunction borderFaces,
@@ -95,8 +95,8 @@ public final class DrawCommands {
 
     public void writeShadow(List<MeshSummary> opaque, List<MeshSummary> translucent, Long2IntFunction borderFaces,
             MeshSlots slots, CellFrame frame, FrustumIntersection frustum, ShadowCasterVolume casters,
-            boolean pieces, double cameraX, double cameraY, double cameraZ) {
-        if (!pieces) {
+            boolean hasPieces, double cameraX, double cameraY, double cameraZ) {
+        if (!hasPieces) {
             writeOpaque(opaque, borderFaces, slots, frame, frustum, casters, null, null, false, cameraX, cameraY,
                     cameraZ);
             writeTranslucent(translucent, slots, frame, frustum, casters, null, cameraX, cameraY, cameraZ);
@@ -105,16 +105,16 @@ public final class DrawCommands {
 
         clear();
         for (MeshSummary mesh : opaque) {
-            MeshSlot slot = slots.slot(mesh.key());
-            if (slot != null && inView(slot, frame, frustum, cameraX, cameraY, cameraZ) && casts(casters)) {
+            MeshSlot slot = slots.getSlot(mesh.key());
+            if (slot != null && isInView(slot, frame, frustum, cameraX, cameraY, cameraZ) && canCast(casters)) {
                 writePieceGroups(slot, borderFaces.get(mesh.key()));
             }
         }
         solidCount = 0;
         for (MeshSummary mesh : translucent) {
-            MeshSlot slot = slots.slot(mesh.key());
-            if (slot != null && slot.groupCount(QuadGroups.TRANSLUCENT) > 0
-                    && inView(slot, frame, frustum, cameraX, cameraY, cameraZ) && casts(casters)) {
+            MeshSlot slot = slots.getSlot(mesh.key());
+            if (slot != null && slot.getGroupCount(QuadGroups.TRANSLUCENT) > 0
+                    && isInView(slot, frame, frustum, cameraX, cameraY, cameraZ) && canCast(casters)) {
                 putPieces(slot, QuadGroups.TRANSLUCENT);
                 translucentCount++;
             }
@@ -123,7 +123,7 @@ public final class DrawCommands {
 
     private void writePieceGroups(MeshSlot slot, int borderFaces) {
         for (int group = 0; group < QuadGroups.COUNT; group++) {
-            if (group == QuadGroups.TRANSLUCENT || slot.groupCount(group) == 0
+            if (group == QuadGroups.TRANSLUCENT || slot.getGroupCount(group) == 0
                     || (QuadGroups.isBorder(group) && (borderFaces & 1 << QuadGroups.direction(group)) == 0)) {
                 continue;
             }
@@ -134,19 +134,19 @@ public final class DrawCommands {
     }
 
     private void putPieces(MeshSlot slot, int group) {
-        put(slot.pieceCount(group), slot.pieceStart(group), slot.baseQuad());
+        put(slot.getPieceCount(group), slot.getPieceStart(group), slot.getBaseQuad());
     }
 
     private void writeTranslucent(List<MeshSummary> translucent, MeshSlots slots, CellFrame frame,
             FrustumIntersection frustum, @Nullable ShadowCasterVolume casters, @Nullable OcclusionTest occlusion,
             double cameraX, double cameraY, double cameraZ) {
         for (MeshSummary mesh : translucent) {
-            MeshSlot slot = slots.slot(mesh.key());
-            if (slot != null && slot.groupCount(QuadGroups.TRANSLUCENT) > 0
-                    && inView(slot, frame, frustum, cameraX, cameraY, cameraZ)
-                    && (casters == null || casts(casters)) && (occlusion == null || !occlusion.hidden(bounds))) {
-                put(slot.baseQuad() + slot.groupStart(QuadGroups.TRANSLUCENT),
-                        slot.groupCount(QuadGroups.TRANSLUCENT));
+            MeshSlot slot = slots.getSlot(mesh.key());
+            if (slot != null && slot.getGroupCount(QuadGroups.TRANSLUCENT) > 0
+                    && isInView(slot, frame, frustum, cameraX, cameraY, cameraZ)
+                    && (casters == null || canCast(casters)) && (occlusion == null || !occlusion.isHidden(bounds))) {
+                put(slot.getBaseQuad() + slot.getGroupStart(QuadGroups.TRANSLUCENT),
+                        slot.getGroupCount(QuadGroups.TRANSLUCENT));
                 translucentCount++;
             }
         }
@@ -154,14 +154,14 @@ public final class DrawCommands {
 
     private void writeOpaque(List<MeshSummary> opaque, Long2IntFunction borderFaces, MeshSlots slots,
             CellFrame frame, FrustumIntersection frustum, @Nullable ShadowCasterVolume casters,
-            @Nullable NearBox near, @Nullable OcclusionTest occlusion, boolean facing, double cameraX, double cameraY,
+            @Nullable NearBox near, @Nullable OcclusionTest occlusion, boolean shouldCullFacing, double cameraX, double cameraY,
             double cameraZ) {
         clear();
         for (MeshSummary mesh : opaque) {
-            MeshSlot slot = slots.slot(mesh.key());
-            if (slot != null && inView(slot, frame, frustum, cameraX, cameraY, cameraZ)
-                    && (casters == null || casts(casters)) && (occlusion == null || !occlusion.hidden(bounds))) {
-                writeGroups(slot, borderFaces.get(mesh.key()), near != null && outside(slot.key(), near), facing,
+            MeshSlot slot = slots.getSlot(mesh.key());
+            if (slot != null && isInView(slot, frame, frustum, cameraX, cameraY, cameraZ)
+                    && (casters == null || canCast(casters)) && (occlusion == null || !occlusion.isHidden(bounds))) {
+                writeGroups(slot, borderFaces.get(mesh.key()), near != null && isOutsideNear(slot.key(), near), shouldCullFacing,
                         cameraX, cameraY, cameraZ);
             }
         }
@@ -175,8 +175,8 @@ public final class DrawCommands {
         rest.clear();
         opaqueCount = 0;
         translucentCount = 0;
-        quads = 0;
-        largestQuads = 0;
+        quadCount = 0;
+        largestQuadCount = 0;
     }
 
     private void appendRest() {
@@ -186,12 +186,12 @@ public final class DrawCommands {
         }
     }
 
-    private static boolean outside(long key, NearBox near) {
-        return !near.meets(CellFrame.originXOf(key), CellFrame.originZOf(key),
+    private static boolean isOutsideNear(long key, NearBox near) {
+        return !near.isMeeting(CellFrame.originXOf(key), CellFrame.originZOf(key),
                 DetailLevel.blocksPerCell(CellKey.level(key)));
     }
 
-    private boolean inView(MeshSlot slot, CellFrame frame, FrustumIntersection frustum, double cameraX,
+    private boolean isInView(MeshSlot slot, CellFrame frame, FrustumIntersection frustum, double cameraX,
             double cameraY, double cameraZ) {
         slot.bounds(frame, bounds);
         relative[MeshSlot.MIN_X] = (float) (bounds[MeshSlot.MIN_X] - cameraX);
@@ -204,24 +204,24 @@ public final class DrawCommands {
                 relative[MeshSlot.MAX_X], relative[MeshSlot.MAX_Y], relative[MeshSlot.MAX_Z]);
     }
 
-    private boolean casts(ShadowCasterVolume casters) {
-        return casters.testAab(relative[MeshSlot.MIN_X], relative[MeshSlot.MIN_Y], relative[MeshSlot.MIN_Z],
+    private boolean canCast(ShadowCasterVolume casters) {
+        return casters.canCast(relative[MeshSlot.MIN_X], relative[MeshSlot.MIN_Y], relative[MeshSlot.MIN_Z],
                 relative[MeshSlot.MAX_X], relative[MeshSlot.MAX_Y], relative[MeshSlot.MAX_Z]);
     }
 
-    private void writeGroups(MeshSlot slot, int borderFaces, boolean outsideNear, boolean facing, double cameraX,
+    private void writeGroups(MeshSlot slot, int borderFaces, boolean isOutsideNear, boolean shouldCullFacing, double cameraX,
             double cameraY, double cameraZ) {
         for (int group = 0; group < QuadGroups.COUNT; group++) {
             if (group == QuadGroups.TRANSLUCENT
                     || (QuadGroups.isBorder(group) && (borderFaces & 1 << QuadGroups.direction(group)) == 0)
-                    || slot.groupCount(group) == 0
-                    || (facing && !GroupFacing.visible(group, bounds, cameraX, cameraY, cameraZ))) {
+                    || slot.getGroupCount(group) == 0
+                    || (shouldCullFacing && !GroupFacing.isVisible(group, bounds, cameraX, cameraY, cameraZ))) {
                 continue;
             }
 
-            int first = slot.baseQuad() + slot.groupStart(group);
-            int count = slot.groupCount(group);
-            int solid = outsideNear ? slot.groupSolid(group) : 0;
+            int first = slot.getBaseQuad() + slot.getGroupStart(group);
+            int count = slot.getGroupCount(group);
+            int solid = isOutsideNear ? slot.getGroupSolid(group) : 0;
             if (solid > 0) {
                 put(first, solid);
                 opaqueCount++;
@@ -239,7 +239,7 @@ public final class DrawCommands {
     }
 
     private void put(int quadCount, int firstQuad, int baseInstance) {
-        if (count() == capacity) {
+        if (getCount() == capacity) {
             grow();
         }
 
@@ -248,15 +248,15 @@ public final class DrawCommands {
                 .put(FIRST_INDEX)
                 .put(firstQuad * VERTICES_PER_QUAD)
                 .put(baseInstance);
-        quads += quadCount;
-        largestQuads = Math.max(largestQuads, quadCount);
+        this.quadCount += quadCount;
+        largestQuadCount = Math.max(largestQuadCount, quadCount);
     }
 
     private void grow() {
-        ByteBuffer written = bytes.clear().limit(count() * Pass.INDEXED_INDIRECT_BYTES);
+        ByteBuffer written = bytes.clear().limit(getCount() * Pass.INDEXED_INDIRECT_BYTES);
         allocate(capacity * GROWTH);
         bytes.put(written).clear();
-        commands.position(count() * Pass.INDEXED_INDIRECT_INTS);
+        commands.position(getCount() * Pass.INDEXED_INDIRECT_INTS);
     }
 
     private void allocate(int commandCapacity) {

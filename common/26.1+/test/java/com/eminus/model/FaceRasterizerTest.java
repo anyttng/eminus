@@ -53,7 +53,7 @@ class FaceRasterizerTest {
     private static final float RAIL_LOW = 1.0F / 16.0F;
     private static final float RAIL_HIGH = 17.0F / 16.0F;
     private static final float SLOPE_TOLERANCE = 1.0E-4F;
-    private static final int BAND_ROWS = 8;
+    private static final int BAND_ROW_COUNT = 8;
     private static final int TINT_LAYER = 0;
     private static final int ROW = 3;
 
@@ -63,14 +63,14 @@ class FaceRasterizerTest {
     private static final QuadTexels OPAQUE_WHITE = (quad, u, v) -> WHITE;
     private static final QuadTexels FULLY_TRANSPARENT = (quad, u, v) -> TRANSPARENT;
     private static final QuadTexels GREEN_WHERE_TINTED =
-            (quad, u, v) -> quad.tinted() ? GREEN : WHITE;
+            (quad, u, v) -> quad.isTinted() ? GREEN : WHITE;
     private static final QuadTexels HEAD_FRONT_YELLOW_BACK_GREEN = (quad, u, v) -> switch (quad.face()) {
         case EAST -> YELLOW;
         case WEST -> GREEN;
         default -> WHITE;
     };
     private static final QuadTexels COORDINATES = (quad, u, v) ->
-            0xFF00_0000 | (int) (u * BakedModel.FACE_SIDE) << 8 | (int) (v * BakedModel.FACE_SIDE);
+            0xFF00_0000 | (int) (u * BakedModel.FACE_SIDE_TEXELS) << 8 | (int) (v * BakedModel.FACE_SIDE_TEXELS);
 
 
     private final FaceRasterizer rasterizer = new FaceRasterizer();
@@ -102,9 +102,9 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(cube(), COORDINATES, FaceRasterizerTest::noTints);
 
         int face = Direction.SOUTH.get3DDataValue();
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            for (int column = 0; column < BakedModel.FACE_SIDE; column++) {
-                int texel = row * BakedModel.FACE_SIDE + column;
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            for (int column = 0; column < BakedModel.FACE_SIDE_TEXELS; column++) {
+                int texel = row * BakedModel.FACE_SIDE_TEXELS + column;
                 assertEquals(0xFF00_0000 | column << 8 | row, model.argb(face, texel),
                         "column " + column + " row " + row);
             }
@@ -139,7 +139,7 @@ class FaceRasterizerTest {
                 assertTrue((model.solidFaces() & 1 << face) != 0, side + " under a top of " + top);
                 int[] texels = new int[BakedModel.FACE_TEXELS];
                 System.arraycopy(model.faces(), face * BakedModel.FACE_TEXELS, texels, 0, BakedModel.FACE_TEXELS);
-                int[][] levels = FaceMips.colorLevels(texels, BakedModel.FACE_SIDE, model.mips()[face], false);
+                int[][] levels = FaceMips.colorLevels(texels, BakedModel.FACE_SIDE_TEXELS, model.mips()[face], false);
                 for (int level = 0; level < levels.length; level++) {
                     for (int argb : levels[level]) {
                         assertEquals(OPAQUE, argb & OPAQUE, side + " level " + level + " under a top of " + top);
@@ -161,10 +161,10 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(quads, OPAQUE_WHITE, FaceRasterizerTest::noTints);
 
         int face = Direction.SOUTH.get3DDataValue();
-        int holeColumn = BakedModel.FACE_SIDE / 2;
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            assertEquals(TRANSPARENT, model.argb(face, row * BakedModel.FACE_SIDE + holeColumn), "row " + row);
-            assertEquals(WHITE, model.argb(face, row * BakedModel.FACE_SIDE), "row " + row);
+        int holeColumn = BakedModel.FACE_SIDE_TEXELS / 2;
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            assertEquals(TRANSPARENT, model.argb(face, row * BakedModel.FACE_SIDE_TEXELS + holeColumn), "row " + row);
+            assertEquals(WHITE, model.argb(face, row * BakedModel.FACE_SIDE_TEXELS), "row " + row);
         }
         assertEquals(0, model.solidFaces() & 1 << face);
     }
@@ -183,9 +183,9 @@ class FaceRasterizerTest {
         BakedModel layer = Objects.requireNonNull(model.overlay());
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
             assertEquals(YELLOW, model.argb(face, texel), "texel " + texel);
-            assertFalse(model.tinted(face, texel), "texel " + texel);
+            assertFalse(model.isTinted(face, texel), "texel " + texel);
             assertEquals(WHITE, layer.argb(face, texel), "texel " + texel);
-            assertTrue(layer.tinted(face, texel), "texel " + texel);
+            assertTrue(layer.isTinted(face, texel), "texel " + texel);
         }
     }
 
@@ -201,8 +201,8 @@ class FaceRasterizerTest {
 
         int face = Direction.SOUTH.get3DDataValue();
         BakedModel layer = Objects.requireNonNull(model.overlay());
-        assertTrue(layer.layer());
-        assertFalse(model.layer());
+        assertTrue(layer.isLayer());
+        assertFalse(model.isLayer());
         assertEquals(FaceMask.SOUTH, ModelMetadata.present(layer.metadata()));
         assertEquals(FaceMask.SOUTH, ModelMetadata.occluding(model.metadata()) & FaceMask.SOUTH);
         assertEquals(FaceMask.SOUTH, ModelMetadata.occluding(layer.metadata()));
@@ -211,19 +211,19 @@ class FaceRasterizerTest {
         assertEquals(MipStrategy.CUTOUT, layer.mips()[face].strategy());
         int whiteTexels = 0;
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
-            boolean white = layer.argb(face, texel) == WHITE;
-            whiteTexels += white ? 1 : 0;
-            assertEquals(white ? WHITE : TRANSPARENT, layer.argb(face, texel), "texel " + texel);
-            assertEquals(white, layer.tinted(face, texel), "texel " + texel);
+            boolean isWhite = layer.argb(face, texel) == WHITE;
+            whiteTexels += isWhite ? 1 : 0;
+            assertEquals(isWhite ? WHITE : TRANSPARENT, layer.argb(face, texel), "texel " + texel);
+            assertEquals(isWhite, layer.isTinted(face, texel), "texel " + texel);
             assertEquals(YELLOW, model.argb(face, texel), "texel " + texel);
-            assertFalse(model.tinted(face, texel), "texel " + texel);
+            assertFalse(model.isTinted(face, texel), "texel " + texel);
         }
         assertEquals(BakedModel.FACE_TEXELS / 2, whiteTexels);
         assertTrue((model.solidFaces() & 1 << face) != 0);
 
         int[] layerFace = Arrays.copyOfRange(layer.faces(), face * BakedModel.FACE_TEXELS,
                 (face + 1) * BakedModel.FACE_TEXELS);
-        int[][] overlayLevels = FaceMips.colorLevels(layerFace, BakedModel.FACE_SIDE, layer.mips()[face], false);
+        int[][] overlayLevels = FaceMips.colorLevels(layerFace, BakedModel.FACE_SIDE_TEXELS, layer.mips()[face], false);
         int mean = overlayLevels[overlayLevels.length - 1][0];
         assertTrue((mean & OPAQUE) != OPAQUE, "the overlay's last level keeps its own alpha");
     }
@@ -252,14 +252,14 @@ class FaceRasterizerTest {
         assertTrue(ModelMetadata.has(model.metadata(), ModelMetadata.SLOPED));
         assertEquals(FaceMask.DOWN | FaceMask.UP, ModelMetadata.present(model.metadata()));
         assertEquals(FaceMask.NONE, ModelMetadata.occludable(model.metadata()));
-        assertEquals(0.0F, model.slopeAlongWidth(up), SLOPE_TOLERANCE);
-        assertEquals(1.0F, model.slopeAlongHeight(up), SLOPE_TOLERANCE);
+        assertEquals(0.0F, model.getSlopeAlongWidth(up), SLOPE_TOLERANCE);
+        assertEquals(1.0F, model.getSlopeAlongHeight(up), SLOPE_TOLERANCE);
         assertEquals(1.0F - RAIL_HIGH, model.insets()[up], SLOPE_TOLERANCE);
-        assertEquals(0.0F, model.slopeAlongWidth(down), SLOPE_TOLERANCE);
-        assertEquals(-1.0F, model.slopeAlongHeight(down), SLOPE_TOLERANCE);
+        assertEquals(0.0F, model.getSlopeAlongWidth(down), SLOPE_TOLERANCE);
+        assertEquals(-1.0F, model.getSlopeAlongHeight(down), SLOPE_TOLERANCE);
         assertEquals(RAIL_HIGH, model.insets()[down], SLOPE_TOLERANCE);
-        assertEquals(BakedModel.EMPTY_INSET, model.insets()[Direction.NORTH.get3DDataValue()]);
-        assertEquals(BakedModel.EMPTY_INSET, model.insets()[Direction.SOUTH.get3DDataValue()]);
+        assertEquals(BakedModel.EMPTY_INSET_VOXELS, model.insets()[Direction.NORTH.get3DDataValue()]);
+        assertEquals(BakedModel.EMPTY_INSET_VOXELS, model.insets()[Direction.SOUTH.get3DDataValue()]);
     }
 
     @Test
@@ -280,16 +280,16 @@ class FaceRasterizerTest {
         int up = Direction.UP.get3DDataValue();
 
         assertTrue((ModelMetadata.present(model.metadata()) & FaceMask.UP) != 0);
-        assertEquals(0.0F, model.slopeAlongWidth(up));
-        assertEquals(0.0F, model.slopeAlongHeight(up));
+        assertEquals(0.0F, model.getSlopeAlongWidth(up));
+        assertEquals(0.0F, model.getSlopeAlongHeight(up));
     }
 
     @Test
     void theQuadTestTellsACrossBeforeAnyRasterizing() {
-        assertTrue(FaceRasterizer.bladed(cross()));
-        assertTrue(FaceRasterizer.bladed(sunflowerTop()));
-        assertFalse(FaceRasterizer.bladed(cube()));
-        assertFalse(FaceRasterizer.bladed(raisedRail()));
+        assertTrue(FaceRasterizer.isBladed(cross()));
+        assertTrue(FaceRasterizer.isBladed(sunflowerTop()));
+        assertFalse(FaceRasterizer.isBladed(cube()));
+        assertFalse(FaceRasterizer.isBladed(raisedRail()));
     }
 
     @Test
@@ -336,17 +336,17 @@ class FaceRasterizerTest {
         assertEquals(FaceMask.NONE, ModelMetadata.occludable(model.metadata()));
 
         for (int blade = 0; blade < FaceRasterizer.BLADE_COUNT; blade++) {
-            assertTrue(paints(model, blade, WHITE), "blade " + blade);
-            assertFalse(paints(model, blade, YELLOW), "blade " + blade);
-            assertFalse(paints(model, blade, GREEN), "blade " + blade);
+            assertTrue(isPainting(model, blade, WHITE), "blade " + blade);
+            assertFalse(isPainting(model, blade, YELLOW), "blade " + blade);
+            assertFalse(isPainting(model, blade, GREEN), "blade " + blade);
         }
 
         int east = Direction.EAST.get3DDataValue();
         int west = Direction.WEST.get3DDataValue();
-        assertTrue(paints(model, east, YELLOW));
-        assertFalse(paints(model, east, WHITE));
-        assertTrue(paints(model, west, GREEN));
-        assertFalse(paints(model, west, WHITE));
+        assertTrue(isPainting(model, east, YELLOW));
+        assertFalse(isPainting(model, east, WHITE));
+        assertTrue(isPainting(model, west, GREEN));
+        assertFalse(isPainting(model, west, WHITE));
     }
 
     @Test
@@ -358,10 +358,10 @@ class FaceRasterizerTest {
         int west = Direction.WEST.get3DDataValue();
 
         assertTrue(ModelMetadata.has(model.metadata(), ModelMetadata.SLOPED));
-        assertEquals(0.0F, model.slopeAlongWidth(east), SLOPE_TOLERANCE);
-        assertEquals(tilt, model.slopeAlongHeight(east), SLOPE_TOLERANCE);
-        assertEquals(0.0F, model.slopeAlongWidth(west), SLOPE_TOLERANCE);
-        assertEquals(-tilt, model.slopeAlongHeight(west), SLOPE_TOLERANCE);
+        assertEquals(0.0F, model.getSlopeAlongWidth(east), SLOPE_TOLERANCE);
+        assertEquals(tilt, model.getSlopeAlongHeight(east), SLOPE_TOLERANCE);
+        assertEquals(0.0F, model.getSlopeAlongWidth(west), SLOPE_TOLERANCE);
+        assertEquals(-tilt, model.getSlopeAlongHeight(west), SLOPE_TOLERANCE);
         assertEquals(1.0F - center[0], model.insets()[east] + tilt * center[1], SLOPE_TOLERANCE);
         assertEquals(center[0], model.insets()[west] - tilt * center[1], SLOPE_TOLERANCE);
     }
@@ -400,10 +400,10 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(cubeWithTintedOverlay(), GREEN_WHERE_TINTED, FaceRasterizerTest::noTints);
 
         int overlaid = Direction.SOUTH.get3DDataValue();
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            boolean tinted = row >= BAND_ROWS;
-            for (int column = 0; column < BakedModel.FACE_SIDE; column++) {
-                assertEquals(tinted, model.tinted(overlaid, row * BakedModel.FACE_SIDE + column), "row " + row);
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            boolean isTinted = row >= BAND_ROW_COUNT;
+            for (int column = 0; column < BakedModel.FACE_SIDE_TEXELS; column++) {
+                assertEquals(isTinted, model.isTinted(overlaid, row * BakedModel.FACE_SIDE_TEXELS + column), "row " + row);
             }
         }
 
@@ -413,7 +413,7 @@ class FaceRasterizerTest {
             }
 
             for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
-                assertFalse(model.tinted(face, texel), "face " + face + " texel " + texel);
+                assertFalse(model.isTinted(face, texel), "face " + face + " texel " + texel);
             }
         }
     }
@@ -425,7 +425,7 @@ class FaceRasterizerTest {
         int overlaid = Direction.SOUTH.get3DDataValue();
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
             assertEquals(WHITE, model.argb(overlaid, texel), "texel " + texel);
-            assertFalse(model.tinted(overlaid, texel), "texel " + texel);
+            assertFalse(model.isTinted(overlaid, texel), "texel " + texel);
         }
 
         assertEquals(BiomeColors.NO_ROW, model.tintRow());
@@ -437,7 +437,7 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(cubeWithTintedOverlay(), OPAQUE_WHITE, layer -> Tint.row(ROW));
 
         int overlaid = Direction.SOUTH.get3DDataValue();
-        assertTrue(model.tinted(overlaid, BakedModel.FACE_TEXELS - 1));
+        assertTrue(model.isTinted(overlaid, BakedModel.FACE_TEXELS - 1));
         assertEquals(WHITE, model.argb(overlaid, BakedModel.FACE_TEXELS - 1));
         assertEquals(ROW, model.tintRow());
         assertTrue(ModelMetadata.has(model.metadata(), ModelMetadata.TINTED));
@@ -448,10 +448,10 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(cubeWithTintedOverlay(), GREEN_WHERE_TINTED, FaceRasterizerTest::noTints);
 
         int overlaid = Direction.SOUTH.get3DDataValue();
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            int expected = row < BAND_ROWS ? WHITE : GREEN;
-            for (int column = 0; column < BakedModel.FACE_SIDE; column++) {
-                assertEquals(expected, model.argb(overlaid, row * BakedModel.FACE_SIDE + column), "row " + row);
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            int expected = row < BAND_ROW_COUNT ? WHITE : GREEN;
+            for (int column = 0; column < BakedModel.FACE_SIDE_TEXELS; column++) {
+                assertEquals(expected, model.argb(overlaid, row * BakedModel.FACE_SIDE_TEXELS + column), "row " + row);
             }
         }
     }
@@ -464,7 +464,7 @@ class FaceRasterizerTest {
         assertEquals(FaceMask.NONE, ModelMetadata.occludable(model.metadata()));
 
         for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
-            assertEquals(BakedModel.EMPTY_INSET, model.insets()[face], "face " + face);
+            assertEquals(BakedModel.EMPTY_INSET_VOXELS, model.insets()[face], "face " + face);
         }
     }
 
@@ -474,8 +474,8 @@ class FaceRasterizerTest {
 
         assertTrue(ModelMetadata.has(model.metadata(), ModelMetadata.OPAQUE));
         assertEquals(FaceMask.ALL, ModelMetadata.occluding(model.metadata()));
-        assertTrue(paints(model, Direction.UP.get3DDataValue(), TRANSPARENT));
-        assertFalse(paints(model, Direction.UP.get3DDataValue(), WHITE));
+        assertTrue(isPainting(model, Direction.UP.get3DDataValue(), TRANSPARENT));
+        assertFalse(isPainting(model, Direction.UP.get3DDataValue(), WHITE));
     }
 
     private static List<ModelQuad> cross() {
@@ -500,11 +500,11 @@ class FaceRasterizerTest {
         BakedModel model = rasterizer.rasterize(quads, COORDINATES, FaceRasterizerTest::noTints);
 
         assertTrue(ModelMetadata.has(model.metadata(), ModelMetadata.BLADED));
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            for (int column = 0; column < BakedModel.FACE_SIDE; column++) {
-                int spriteColumn = BakedModel.FACE_SIDE - 1 - column;
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            for (int column = 0; column < BakedModel.FACE_SIDE_TEXELS; column++) {
+                int spriteColumn = BakedModel.FACE_SIDE_TEXELS - 1 - column;
                 assertEquals(0xFF00_0000 | spriteColumn << 8 | row,
-                        model.argb(0, row * BakedModel.FACE_SIDE + column), "column " + column + " row " + row);
+                        model.argb(0, row * BakedModel.FACE_SIDE_TEXELS + column), "column " + column + " row " + row);
             }
         }
     }
@@ -535,7 +535,7 @@ class FaceRasterizerTest {
         return rotated;
     }
 
-    private static boolean paints(BakedModel model, int face, int argb) {
+    private static boolean isPainting(BakedModel model, int face, int argb) {
         for (int texel = 0; texel < BakedModel.FACE_TEXELS; texel++) {
             if (model.argb(face, texel) == argb) {
                 return true;
@@ -617,37 +617,37 @@ class FaceRasterizerTest {
 
     private record LayerSprite(MipStrategy mipStrategy) implements Sprite {
         @Override
-        public int width() {
-            return BakedModel.FACE_SIDE;
+        public int getWidthTexels() {
+            return BakedModel.FACE_SIDE_TEXELS;
         }
 
         @Override
-        public int height() {
-            return BakedModel.FACE_SIDE;
+        public int getHeightTexels() {
+            return BakedModel.FACE_SIDE_TEXELS;
         }
 
         @Override
-        public float u0() {
+        public float getU0() {
             return 0.0F;
         }
 
         @Override
-        public float u1() {
+        public float getU1() {
             return 1.0F;
         }
 
         @Override
-        public float v0() {
+        public float getV0() {
             return 0.0F;
         }
 
         @Override
-        public float v1() {
+        public float getV1() {
             return 1.0F;
         }
 
         @Override
-        public int[] argb() {
+        public int[] readArgb() {
             return new int[0];
         }
 

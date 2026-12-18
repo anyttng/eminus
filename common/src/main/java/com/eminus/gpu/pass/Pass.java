@@ -9,9 +9,9 @@ public interface Pass extends Bindings, AutoCloseable {
 
     void pipeline(Pipeline pipeline);
 
-    void quadIndices(int maxIndices);
+    void quadIndices(int maxIndexCount);
 
-    void draw(int vertices);
+    void draw(int vertexCount);
 
     void drawIndexedIndirect(Buffer commands, int firstCommand, int count);
 

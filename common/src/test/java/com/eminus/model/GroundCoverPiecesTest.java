@@ -23,7 +23,7 @@ class GroundCoverPiecesTest {
     private static final float EPSILON = 1.0E-4F;
     private static final float LITTER = 0.25F * SIXTEENTH;
     private static final float HALF = 0.5F;
-    private static final int PIECES = 5;
+    private static final int PIECE_COUNT = 5;
     private static final int QUADS_PER_PIECE = 2;
 
     @BeforeAll
@@ -35,10 +35,10 @@ class GroundCoverPiecesTest {
     void aFlowerBedSplitsIntoItsPetalPlanesFromTheTopAndOneCrossPerStem() {
         List<List<ModelQuad>> pieces = GroundCoverPieces.split(FlowerBedQuads.bed());
 
-        assertEquals(PIECES, pieces.size());
-        assertEquals(TOP_PETALS, pieces.get(0).getFirst().corner(0).y(), EPSILON);
-        assertEquals(MIDDLE_PETALS, pieces.get(1).getFirst().corner(0).y(), EPSILON);
-        assertEquals(LOW_PETALS, pieces.get(2).getFirst().corner(0).y(), EPSILON);
+        assertEquals(PIECE_COUNT, pieces.size());
+        assertEquals(TOP_PETALS, pieces.get(0).getFirst().getCorner(0).y(), EPSILON);
+        assertEquals(MIDDLE_PETALS, pieces.get(1).getFirst().getCorner(0).y(), EPSILON);
+        assertEquals(LOW_PETALS, pieces.get(2).getFirst().getCorner(0).y(), EPSILON);
         for (List<ModelQuad> piece : pieces) {
             assertEquals(QUADS_PER_PIECE, piece.size());
         }

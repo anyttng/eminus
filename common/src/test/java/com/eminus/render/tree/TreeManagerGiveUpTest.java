@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class TreeManagerGiveUpTest {
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final int RING_COLUMNS = 5;
     private static final int HEIGHT_CELLS = 2;
     private static final int ONE_CELL = 1;
@@ -42,7 +42,7 @@ class TreeManagerGiveUpTest {
     private static final long PAST_THE_RETRY_MILLIS = 1_500L;
 
     private final FakeCellStore store = new FakeCellStore();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
@@ -75,7 +75,7 @@ class TreeManagerGiveUpTest {
         assertEquals(roots.size(), list.meshes().size());
 
         walkFor(PAST_THE_RETRY_MILLIS);
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -97,7 +97,7 @@ class TreeManagerGiveUpTest {
         FakeBuilds.Call attempt = builds.take();
         assertEquals(CHILD, attempt.key());
 
-        for (int retry = 1; retry < FailedBuilds.ATTEMPTS; retry++) {
+        for (int retry = 1; retry < FailedBuilds.ATTEMPT_COUNT; retry++) {
             manager.failed(attempt.key(), attempt.request());
             attempt = keepWalkingUntilACall();
             assertEquals(CHILD, attempt.key());
@@ -107,8 +107,8 @@ class TreeManagerGiveUpTest {
     }
 
     private FakeBuilds.Call keepWalkingUntilACall() {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (builds.idle() && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (builds.isIdle() && System.currentTimeMillis() < deadlineMillis) {
             manager.frame(close());
             sleep();
         }
@@ -117,20 +117,20 @@ class TreeManagerGiveUpTest {
     }
 
     private void walkFor(long millis) {
-        long until = System.currentTimeMillis() + millis;
-        while (System.currentTimeMillis() < until) {
+        long untilMillis = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < untilMillis) {
             manager.frame(close());
             sleep();
         }
     }
 
     private RenderList awaitRenderList(Predicate<RenderList> ready) {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
 
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadlineNanos) {
             manager.frame(close());
-            TreeBatch batch = manager.batches().take();
-            RenderList list = batch == null ? null : batch.renderList();
+            TreeBatch batch = manager.getBatches().take();
+            RenderList list = batch == null ? null : batch.getRenderList();
             if (list != null && ready.test(list)) {
                 return list;
             }

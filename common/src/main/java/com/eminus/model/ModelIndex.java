@@ -25,7 +25,7 @@ public final class ModelIndex {
             return known;
         }
 
-        return resolve(stateId, whenBaked) ? modelIds.get(stateId) : ModelBakery.MISSING;
+        return tryResolve(stateId, whenBaked) ? modelIds.get(stateId) : ModelBakery.MISSING;
     }
 
     public int fluidModelId(int stateId, Runnable whenBaked) {
@@ -34,7 +34,7 @@ public final class ModelIndex {
             return known;
         }
 
-        return resolve(stateId, whenBaked) ? fluidIds.get(stateId) : ModelBakery.MISSING;
+        return tryResolve(stateId, whenBaked) ? fluidIds.get(stateId) : ModelBakery.MISSING;
     }
 
     public int positionalModelId(int stateId, int blockX, int blockY, int blockZ, Runnable whenBaked) {
@@ -45,8 +45,8 @@ public final class ModelIndex {
         return bakery.submergedModelId(modelId);
     }
 
-    public int opaqueModelId(int modelId) {
-        return bakery.opaqueModelId(modelId);
+    public int coarseModelId(int modelId) {
+        return bakery.coarseModelId(modelId);
     }
 
     public int[] pieceIds(int modelId) {
@@ -65,8 +65,8 @@ public final class ModelIndex {
         return bakery.inwardModelId(seabedModelId, fluidModelId);
     }
 
-    public boolean fluidOverlaid(int stateId) {
-        return bakery.fluidOverlaid(fluidHolder(stateId));
+    public boolean isFluidOverlaid(int stateId) {
+        return bakery.isFluidOverlaid(fluidHolder(stateId));
     }
 
     public BlockState state(int stateId) {
@@ -74,28 +74,28 @@ public final class ModelIndex {
     }
 
     public BlockState fluidHolder(int stateId) {
-        return states.state(states.layerFluid(stateId));
+        return states.state(states.getLayerFluid(stateId));
     }
 
     public int layerBlocks(int stateId) {
-        return states.layerBlocks(stateId);
+        return states.getLayerBlocks(stateId);
     }
 
-    private boolean resolve(int stateId, Runnable whenBaked) {
+    private boolean tryResolve(int stateId, Runnable whenBaked) {
         BlockState state = states.state(stateId);
         int modelId = bakery.request(state, whenBaked);
         if (modelId == ModelBakery.MISSING) {
             return false;
         }
 
-        int fluidId = states.layerBlocks(stateId) == StateLayers.NOT_LAYERED ? bakery.fluidModelId(state)
+        int fluidId = states.getLayerBlocks(stateId) == StateLayers.NOT_LAYERED ? bakery.fluidModelId(state)
                 : bakery.request(fluidHolder(stateId), whenBaked);
         if (fluidId == ModelBakery.MISSING) {
             return false;
         }
 
         fluidIds.put(stateId, fluidId);
-        modelIds.put(stateId, bakery.positional(state) ? ModelBakery.POSITIONAL : modelId);
+        modelIds.put(stateId, bakery.isPositional(state) ? ModelBakery.POSITIONAL : modelId);
         return true;
     }
 }

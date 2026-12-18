@@ -29,7 +29,7 @@ class GlslSourceTest {
         String composed = GlslSource.compose("#version 330\n#extension GL_ARB_separate_shader_objects : require\nvoid main() {}",
                 List.of(new PipelineSpec.Define("FULL_COVERAGE", null), new PipelineSpec.Define("MAX_SAMPLES", 8),
                         new PipelineSpec.Define("ALPHA_CUTOUT", 0.5F)),
-                GlslSourceTest::include);
+                true, GlslSourceTest::include);
 
         assertEquals("#version 330\n" + GlslSource.VERTEX_INDEX_ALIAS + "\n#define FULL_COVERAGE\n#define MAX_SAMPLES 8\n"
                 + "#define ALPHA_CUTOUT 0.5\n#extension GL_ARB_separate_shader_objects : require\nvoid main() {}",
@@ -39,7 +39,7 @@ class GlslSourceTest {
     @Test
     void includesExpandInPlaceAndNest() {
         String composed = GlslSource.compose("#version 330\n#include <minecraft:globals.glsl>\n#include <eminus:outer.glsl>\nvoid main() {}",
-                List.of(), GlslSourceTest::include);
+                List.of(), true, GlslSourceTest::include);
 
         assertEquals("#version 330\n" + GlslSource.VERTEX_INDEX_ALIAS + "\n"
                 + "layout(std140) uniform Globals { float GameTime; };\n"
@@ -47,9 +47,17 @@ class GlslSourceTest {
     }
 
     @Test
+    void theUnaliasedFormCarriesTheDefinesAlone() {
+        String composed = GlslSource.compose("#version 330\nvoid main() {}",
+                List.of(new PipelineSpec.Define("FULL_COVERAGE", null)), false, GlslSourceTest::include);
+
+        assertEquals("#version 330\n#define FULL_COVERAGE\nvoid main() {}", composed);
+    }
+
+    @Test
     void aMissingIncludeIsNamed() {
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> GlslSource.compose("#version 330\n#include <eminus:absent.glsl>", List.of(), GlslSourceTest::include));
+                () -> GlslSource.compose("#version 330\n#include <eminus:absent.glsl>", List.of(), true, GlslSourceTest::include));
 
         assertTrue(refused.getMessage().contains("eminus:absent.glsl"), refused.getMessage());
     }
@@ -57,6 +65,6 @@ class GlslSourceTest {
     @Test
     void anIncludeCycleStopsAtTheDepthLimit() {
         assertThrows(IllegalStateException.class,
-                () -> GlslSource.compose("#version 330\n#include <eminus:loop.glsl>", List.of(), GlslSourceTest::include));
+                () -> GlslSource.compose("#version 330\n#include <eminus:loop.glsl>", List.of(), true, GlslSourceTest::include));
     }
 }

@@ -32,7 +32,7 @@ class GameTintsTest {
     private static final int TWO_BIOMES = 2;
     private static final int THREE_BIOMES = 3;
     private static final int GRASS_RESOLVER = 0;
-    private static final int VANILLA_ROWS = 31;
+    private static final int VANILLA_ROW_COUNT = 31;
     private static final int SPRUCE_LEAVES = -10380959;
     private static final int FIRST_LAYER = 0;
     private static final int SAMPLE_COLUMN = 0;
@@ -88,7 +88,7 @@ class GameTintsTest {
         TintSweep.sweep(Block.BLOCK_STATE_REGISTRY, tints,
                 fluid -> fluid.getType().isSame(Fluids.WATER) ? water : null, state -> state, colors);
 
-        assertEquals(VANILLA_ROWS, colors.rowCount());
+        assertEquals(VANILLA_ROW_COUNT, colors.getRowCount());
         BlockState grassBlock = Blocks.GRASS_BLOCK.defaultBlockState();
         assertTrue(colors.resolve(tints.source(grassBlock, FIRST_LAYER), grassBlock).hasRow());
 
@@ -103,7 +103,7 @@ class GameTintsTest {
         GameTints tints = new GameTints(BlockColors.createDefault());
 
         assertNull(tints.source(stone, FIRST_LAYER));
-        assertTrue(tints.sources(stone).isEmpty());
+        assertTrue(tints.getSources(stone).isEmpty());
     }
 
     private static BiomeColors colors(int count) {

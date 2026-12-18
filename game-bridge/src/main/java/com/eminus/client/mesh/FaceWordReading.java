@@ -30,20 +30,20 @@ public final class FaceWordReading {
     public static final int LIGHT = 6;
     public static final int MODEL_ID = 7;
     public static final int GROUP = 8;
-    public static final int FIELDS = 9;
+    public static final int FIELD_COUNT = 9;
 
     private static final int LEVEL = DetailLevel.MIN;
     private static final int TIMEOUT_SECONDS = 60;
     private static final int NO_GROUP = -1;
 
     public static @Nullable CompletableFuture<long[][]> start(int blockX, int blockY, int blockZ, int face) {
-        DimensionRuntime runtime = ClientSession.runtime();
-        EminusInstance instance = ClientSession.instance();
+        DimensionRuntime runtime = ClientSession.getRuntime();
+        EminusInstance instance = ClientSession.getInstance();
         if (runtime == null || instance == null) {
             return null;
         }
 
-        CellFrame frame = runtime.frame();
+        CellFrame frame = runtime.getFrame();
         long key = frame.keyAt(LEVEL, blockX, blockY, blockZ);
         int voxelX = CellFrame.voxelX(blockX, LEVEL);
         int voxelY = frame.voxelY(blockY, LEVEL);
@@ -60,8 +60,8 @@ public final class FaceWordReading {
         Direction.Axis width = PlaneAxes.width(normal);
         Direction.Axis height = PlaneAxes.height(normal);
         List<long[]> rows = new ArrayList<>();
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            long quad = mesh.quad(index);
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            long quad = mesh.getQuad(index);
             if (Quad.face(quad) != face) {
                 continue;
             }
@@ -69,17 +69,17 @@ public final class FaceWordReading {
             int y = Quad.y(quad);
             int z = Quad.z(quad);
             if (normal.choose(x, y, z) != normal.choose(voxelX, voxelY, voxelZ)
-                    || !spans(width.choose(x, y, z), Quad.width(quad), width.choose(voxelX, voxelY, voxelZ))
-                    || !spans(height.choose(x, y, z), Quad.height(quad), height.choose(voxelX, voxelY, voxelZ))) {
+                    || !isSpanning(width.choose(x, y, z), Quad.widthVoxels(quad), width.choose(voxelX, voxelY, voxelZ))
+                    || !isSpanning(height.choose(x, y, z), Quad.heightVoxels(quad), height.choose(voxelX, voxelY, voxelZ))) {
                 continue;
             }
-            long[] row = new long[FIELDS];
+            long[] row = new long[FIELD_COUNT];
             row[BLOCK_X] = CellFrame.blockXOf(mesh.key(), x);
             row[BLOCK_Y] = frame.blockYOf(mesh.key(), y);
             row[BLOCK_Z] = CellFrame.blockZOf(mesh.key(), z);
-            row[WIDTH] = Quad.width(quad);
-            row[HEIGHT] = Quad.height(quad);
-            row[WORD] = mesh.occlusion().length == 0 ? 0 : mesh.occlusion(index);
+            row[WIDTH] = Quad.widthVoxels(quad);
+            row[HEIGHT] = Quad.heightVoxels(quad);
+            row[WORD] = mesh.occlusion().length == 0 ? 0 : mesh.getOcclusion(index);
             row[LIGHT] = Quad.light(quad);
             row[MODEL_ID] = Quad.modelId(quad);
             row[GROUP] = groupOf(mesh, index);
@@ -88,14 +88,14 @@ public final class FaceWordReading {
         return rows.toArray(long[][]::new);
     }
 
-    private static boolean spans(int start, int extent, int voxel) {
-        return voxel >= start && voxel < start + extent;
+    private static boolean isSpanning(int start, int extentVoxels, int voxel) {
+        return voxel >= start && voxel < start + extentVoxels;
     }
 
     private static int groupOf(CellMesh mesh, int index) {
         for (int group = 0; group < QuadGroups.COUNT; group++) {
-            int start = mesh.groupStart(group);
-            if (index >= start && index < start + mesh.groupCount(group)) {
+            int start = mesh.getGroupStart(group);
+            if (index >= start && index < start + mesh.getGroupCount(group)) {
                 return group;
             }
         }

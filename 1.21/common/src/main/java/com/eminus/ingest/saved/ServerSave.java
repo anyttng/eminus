@@ -44,7 +44,7 @@ public final class ServerSave implements SaveSource {
     }
 
     @Override
-    public LongSet regions() {
+    public LongSet listRegions() {
         LongSet regions = new LongOpenHashSet();
         if (!Files.isDirectory(regionFolder)) {
             return regions;
@@ -68,10 +68,10 @@ public final class ServerSave implements SaveSource {
     @Override
     public @Nullable SavedChunk parse(CompoundTag chunkTag) {
         int current = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
-        boolean older = NbtUtils.getDataVersion(chunkTag, NO_DATA_VERSION) < current;
-        CompoundTag upgraded = older ? storage.upgradeChunkTag(level.dimension(), overworldData, chunkTag,
+        boolean isOlder = NbtUtils.getDataVersion(chunkTag, NO_DATA_VERSION) < current;
+        CompoundTag upgraded = isOlder ? storage.upgradeChunkTag(level.dimension(), overworldData, chunkTag,
                 level.getChunkSource().getGenerator().getTypeNameForDataFixer()) : chunkTag;
-        return SavedChunk.of(level, upgraded, older);
+        return SavedChunk.of(level, upgraded, isOlder);
     }
 
     @Override

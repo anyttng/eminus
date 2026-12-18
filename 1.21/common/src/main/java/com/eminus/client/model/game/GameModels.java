@@ -21,9 +21,9 @@ public record GameModels(BlockModels blocks, BlockTints tints, FluidModels fluid
         loader = chosen;
     }
 
-    public static GameModels of(Minecraft client, boolean seeThroughLeaves) {
+    public static GameModels of(Minecraft client, boolean areLeavesSeeThrough) {
         LoaderModels models = loader();
-        BlockModels blocks = new GameBlockModels(client.getModelManager().getBlockModelShaper(), seeThroughLeaves,
+        BlockModels blocks = new GameBlockModels(client.getModelManager().getBlockModelShaper(), areLeavesSeeThrough,
                 models);
         return new GameModels(blocks, new GameTints(client.getBlockColors(), blocks), new GameFluids(models),
                 biomes(client.level));

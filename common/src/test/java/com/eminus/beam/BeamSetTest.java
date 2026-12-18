@@ -31,7 +31,7 @@ class BeamSetTest {
 
         beams.put(BEACON, RED);
 
-        assertTrue(beams.holds(BEACON));
+        assertTrue(beams.isHolding(BEACON));
         assertArrayEquals(BeamRecord.encode(RED), store.rows.get(BEACON));
     }
 
@@ -43,7 +43,7 @@ class BeamSetTest {
 
         beams.put(BEACON, List.copyOf(RED));
 
-        assertEquals(1, store.writes);
+        assertEquals(1, store.writeCount);
         assertEquals(version, beams.version());
     }
 
@@ -54,7 +54,7 @@ class BeamSetTest {
 
         beams.put(BEACON, List.of());
 
-        assertFalse(beams.holds(BEACON));
+        assertFalse(beams.isHolding(BEACON));
         assertFalse(store.rows.containsKey(BEACON));
     }
 
@@ -86,7 +86,7 @@ class BeamSetTest {
         beams.load(BEACON, BeamRecord.encode(RED));
 
         assertEquals(List.of(new Beam(BEACON, RED)), beams.snapshot().beams());
-        assertEquals(0, store.writes);
+        assertEquals(0, store.writeCount);
     }
 
     @Test
@@ -95,7 +95,7 @@ class BeamSetTest {
 
         beams.load(BEACON, new byte[] {1, 2, 3});
 
-        assertFalse(beams.holds(BEACON));
+        assertFalse(beams.isHolding(BEACON));
     }
 
     @Test
@@ -122,17 +122,17 @@ class BeamSetTest {
 
     private static final class RecordingStore implements BeamStore {
         private final Map<Long, byte[]> rows = new HashMap<>();
-        private int writes;
+        private int writeCount;
 
         @Override
         public void putBeam(long pos, byte[] sections) {
-            writes++;
+            writeCount++;
             rows.put(pos, sections);
         }
 
         @Override
         public void deleteBeam(long pos) {
-            writes++;
+            writeCount++;
             rows.remove(pos);
         }
 

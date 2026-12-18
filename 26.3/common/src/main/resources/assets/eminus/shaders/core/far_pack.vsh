@@ -44,4 +44,5 @@ out vec3 iris_vBlockPos;
 flat out uvec2 iris_TexId;
 #endif
 
+#include <eminus:far_screen_probe.glsl>
 #include <eminus:core/far_pack.vsh.glsl>

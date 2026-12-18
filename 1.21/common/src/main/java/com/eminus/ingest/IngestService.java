@@ -31,8 +31,8 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import org.jspecify.annotations.Nullable;
 
 public final class IngestService {
-    private static final int NEIGHBOR_REACH = 1;
-    private static final int NEIGHBOR_SIDE = 2 * NEIGHBOR_REACH + 1;
+    private static final int NEIGHBOR_REACH_CHUNKS = 1;
+    private static final int NEIGHBOR_SIDE_CHUNKS = 2 * NEIGHBOR_REACH_CHUNKS + 1;
     private static final int SECTION_BLOCKS = 16 * 16 * 16;
     private static final int SMALLEST_INDEX_BITS = 4;
     private static final int SMALLEST_INDEX_ARRAY_BYTES = SECTION_BLOCKS * SMALLEST_INDEX_BITS / Long.SIZE * Long.BYTES;
@@ -51,7 +51,7 @@ public final class IngestService {
     private final Queue<Long> imported = new ConcurrentLinkedQueue<>();
     private final Object flight = new Object();
 
-    private volatile boolean running = true;
+    private volatile boolean isRunning = true;
     private int inFlight;
 
     public IngestService(WorkService<SectionPyramid> service, StateTable states, Dictionary<String> biomes,
@@ -64,12 +64,12 @@ public final class IngestService {
         this.listener = listener;
     }
 
-    public int queued() {
+    public int getQueuedCount() {
         return service.pending();
     }
 
-    public int pendingBlockChanges() {
-        return debounce.size();
+    public int getPendingBlockChangeCount() {
+        return debounce.getSize();
     }
 
     public void submitChunk(LevelChunk chunk, IngestTrigger trigger) {
@@ -88,8 +88,8 @@ public final class IngestService {
     public void submitBiomeChange(Level level, Collection<ChunkPos> changed) {
         LongOpenHashSet reached = new LongOpenHashSet();
         for (ChunkPos pos : changed) {
-            for (int dz = -NEIGHBOR_REACH; dz <= NEIGHBOR_REACH; dz++) {
-                for (int dx = -NEIGHBOR_REACH; dx <= NEIGHBOR_REACH; dx++) {
+            for (int dz = -NEIGHBOR_REACH_CHUNKS; dz <= NEIGHBOR_REACH_CHUNKS; dz++) {
+                for (int dx = -NEIGHBOR_REACH_CHUNKS; dx <= NEIGHBOR_REACH_CHUNKS; dx++) {
                     int chunkX = pos.x + dx;
                     int chunkZ = pos.z + dz;
                     LevelChunk chunk = reached.add(column(chunkX, chunkZ))
@@ -104,18 +104,18 @@ public final class IngestService {
 
     private void flushMarked(LevelChunk chunk) {
         ChunkPos chunkPos = chunk.getPos();
-        boolean covered = coverage.covers(chunkPos.x, chunkPos.z);
+        boolean isCovered = coverage.isCovering(chunkPos.x, chunkPos.z);
         debounce.takeColumn(chunkPos.x, chunkPos.z, sectionNode -> {
             IngestTrigger trigger = markedTrigger(sectionNode);
-            if (covered) {
+            if (isCovered) {
                 submitMarked(chunk, sectionNode, trigger);
             }
         });
     }
 
     private void retryDeferred(Level level, int chunkX, int chunkZ) {
-        for (int dz = -NEIGHBOR_REACH; dz <= NEIGHBOR_REACH; dz++) {
-            for (int dx = -NEIGHBOR_REACH; dx <= NEIGHBOR_REACH; dx++) {
+        for (int dz = -NEIGHBOR_REACH_CHUNKS; dz <= NEIGHBOR_REACH_CHUNKS; dz++) {
+            for (int dx = -NEIGHBOR_REACH_CHUNKS; dx <= NEIGHBOR_REACH_CHUNKS; dx++) {
                 if ((dx != 0 || dz != 0) && deferred.remove(column(chunkX + dx, chunkZ + dz))) {
                     LevelChunk waiting = level.getChunkSource().getChunkNow(chunkX + dx, chunkZ + dz);
                     if (waiting != null) {
@@ -128,12 +128,12 @@ public final class IngestService {
 
     private void ingestChunk(LevelChunk chunk, IngestTrigger trigger) {
         LiveColumn column = new LiveColumn(chunk);
-        if (!ready(chunk, column)) {
+        if (!tryAdmit(chunk, column)) {
             return;
         }
 
         boolean[] submitted = pickSections(column);
-        if (trigger != IngestTrigger.UNLOAD && coverage.holds(column.chunkX(), column.chunkZ())) {
+        if (trigger != IngestTrigger.UNLOAD && coverage.isHolding(column.getChunkX(), column.getChunkZ())) {
             probeSkippedSections(chunk, submitted);
         }
 
@@ -141,11 +141,11 @@ public final class IngestService {
     }
 
     void ingestSections(IngestColumn column, boolean[] submitted, IngestTrigger trigger) {
-        int chunkX = column.chunkX();
-        int chunkZ = column.chunkZ();
+        int chunkX = column.getChunkX();
+        int chunkZ = column.getChunkZ();
         int count = 0;
-        for (boolean picked : submitted) {
-            if (picked) {
+        for (boolean isPicked : submitted) {
+            if (isPicked) {
                 count++;
             }
         }
@@ -163,23 +163,23 @@ public final class IngestService {
         }
     }
 
-    private boolean ready(LevelChunk chunk, LiveColumn column) {
+    private boolean tryAdmit(LevelChunk chunk, LiveColumn column) {
         ChunkPos chunkPos = chunk.getPos();
-        if (ChunkRefusals.refuses(chunk.getLevel(), chunkPos.x, chunkPos.z)) {
+        if (ChunkRefusals.isRefusing(chunk.getLevel(), chunkPos.x, chunkPos.z)) {
             return false;
         }
 
-        if (!column.lightOn()) {
+        if (!column.isLightOn()) {
             Eminus.LOGGER.debug("Chunk {} has no light applied yet; it waits for its light trigger.", chunkPos);
             return false;
         }
 
-        if (awaitsLightData(column, column.hasLightData())) {
+        if (isAwaitingLightData(column, column.hasLightData())) {
             Eminus.LOGGER.debug("Chunk {} holds blocks and carries no light data; it is skipped.", chunkPos);
             return false;
         }
 
-        if (!neighborsLoaded(chunk.getLevel(), chunkPos.x, chunkPos.z)) {
+        if (!areNeighborsLoaded(chunk.getLevel(), chunkPos.x, chunkPos.z)) {
             deferred.add(column(chunkPos.x, chunkPos.z));
             return false;
         }
@@ -187,14 +187,14 @@ public final class IngestService {
         return true;
     }
 
-    static boolean awaitsLightData(IngestColumn column, boolean lightData) {
-        return !lightData && column.holdsBlocks();
+    static boolean isAwaitingLightData(IngestColumn column, boolean hasLightData) {
+        return !hasLightData && column.hasBlocks();
     }
 
     static boolean[] pickSections(IngestColumn column) {
-        boolean[] submitted = new boolean[column.sectionCount()];
+        boolean[] submitted = new boolean[column.getSectionCount()];
         for (int index = 0; index < submitted.length; index++) {
-            submitted[index] = column.submits(index);
+            submitted[index] = column.shouldSubmit(index);
         }
 
         return submitted;
@@ -211,10 +211,15 @@ public final class IngestService {
 
     private void probeSkipped(int sectionX, int sectionY, int sectionZ) {
         service.enqueue(pyramid -> whileRunning(() -> {
-            if (merger.storesBeyondOpenSky(sectionX, sectionY, sectionZ)) {
+            if (merger.isStoringBeyondOpenSky(sectionX, sectionY, sectionZ)) {
                 stale.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
             }
         }));
+    }
+
+    private void requeueNeighbors(int sections, int sectionX, int sectionY, int sectionZ) {
+        NeighborSections.forEach(sections, sectionX, sectionY, sectionZ,
+                (x, y, z) -> stale.add(SectionPos.asLong(x, y, z)));
     }
 
     public void markBlockChange(BlockPos pos, long now) {
@@ -227,12 +232,12 @@ public final class IngestService {
     }
 
     public void markLightUpdate(SectionPos pos, long now) {
-        if (!coverage.covers(pos.x(), pos.z())) {
+        if (!coverage.isCovering(pos.x(), pos.z())) {
             return;
         }
 
         long sectionNode = pos.asLong();
-        if (!debounce.holds(sectionNode)) {
+        if (!debounce.isHolding(sectionNode)) {
             lightOnly.add(sectionNode);
         }
 
@@ -240,7 +245,7 @@ public final class IngestService {
     }
 
     public void markLightPacket(int chunkX, int chunkZ, BitSet sections, int minSectionY, long now) {
-        if (!coverage.covers(chunkX, chunkZ)) {
+        if (!coverage.isCovering(chunkX, chunkZ)) {
             return;
         }
 
@@ -275,19 +280,19 @@ public final class IngestService {
     }
 
     public void stop() {
-        boolean interrupted = false;
+        boolean isInterrupted = false;
         synchronized (flight) {
-            running = false;
+            isRunning = false;
             while (inFlight > 0) {
                 try {
                     flight.wait();
                 } catch (InterruptedException shutdown) {
-                    interrupted = true;
+                    isInterrupted = true;
                 }
             }
         }
 
-        if (interrupted) {
+        if (isInterrupted) {
             Thread.currentThread().interrupt();
         }
 
@@ -297,7 +302,7 @@ public final class IngestService {
     }
 
     private void whileRunning(Runnable work) {
-        if (!enter()) {
+        if (!tryEnter()) {
             return;
         }
 
@@ -308,13 +313,13 @@ public final class IngestService {
         }
     }
 
-    private boolean enter() {
+    private boolean tryEnter() {
         synchronized (flight) {
-            if (running) {
+            if (isRunning) {
                 inFlight++;
             }
 
-            return running;
+            return isRunning;
         }
     }
 
@@ -344,18 +349,18 @@ public final class IngestService {
         int sectionZ = SectionPos.z(sectionNode);
         int index = chunk.getSectionIndexFromSectionY(SectionPos.y(sectionNode));
         LiveColumn column = new LiveColumn(chunk);
-        if (index < 0 || index >= chunk.getSections().length || !column.lightOn()
-                || ChunkRefusals.refuses(chunk.getLevel(), sectionX, sectionZ)) {
+        if (index < 0 || index >= chunk.getSections().length || !column.isLightOn()
+                || ChunkRefusals.isRefusing(chunk.getLevel(), sectionX, sectionZ)) {
             return;
         }
 
-        if (!coverage.holds(sectionX, sectionZ)) {
+        if (!coverage.isHolding(sectionX, sectionZ)) {
             submitChunk(chunk, trigger);
             return;
         }
 
         // The light engine drops the layers of an air-only section whose 26 neighbors are air-only too, for good.
-        if (!column.section(index).hasOnlyAir() && !column.skyPublished(index)) {
+        if (!column.getSection(index).hasOnlyAir() && !column.isSkyPublished(index)) {
             return;
         }
 
@@ -369,7 +374,7 @@ public final class IngestService {
         }
 
         for (int below = index - 1; below >= 0; below--) {
-            if (!column.section(below).hasOnlyAir() || column.skyLayer(below) != null) {
+            if (!column.getSection(below).hasOnlyAir() || column.skyLayer(below) != null) {
                 return;
             }
 
@@ -378,36 +383,35 @@ public final class IngestService {
     }
 
     private void submit(IngestColumn column, int index, @Nullable WholeChunkIngest whole, IngestTrigger trigger) {
-        int sectionX = column.chunkX();
-        int sectionY = column.sectionY(index);
-        int sectionZ = column.chunkZ();
-        DataLayer skyLight = column.skyLight(index);
-        DataLayer blockLight = column.blockLight(index);
+        int sectionX = column.getChunkX();
+        int sectionY = column.getSectionY(index);
+        int sectionZ = column.getChunkZ();
+        DataLayer skyLight = column.getSkyLight(index);
+        DataLayer blockLight = column.getBlockLight(index);
 
-        boolean differs = digests.record(SectionPos.asLong(sectionX, sectionY, sectionZ), skyLight, blockLight);
-        if (trigger == IngestTrigger.LIGHT && !differs) {
+        boolean isDiffering = digests.tryRecord(SectionPos.asLong(sectionX, sectionY, sectionZ), skyLight, blockLight);
+        if (trigger == IngestTrigger.LIGHT && !isDiffering) {
             return;
         }
 
-        BiomeWindow window = column.biomeWindow(index);
-        boolean everyLevel = !coverage.covers(sectionX, sectionZ);
-        PalettedContainer<BlockState> blocks = snapshot(column.section(index).getStates());
+        BiomeWindow window = column.captureBiomeWindow(index);
+        boolean isEveryLevel = !coverage.isCovering(sectionX, sectionZ);
+        PalettedContainer<BlockState> blocks = snapshot(column.getSection(index).getStates());
 
         service.enqueue(pyramid -> whileRunning(() -> {
-            boolean merged = false;
+            boolean isMerged = false;
             try {
                 SectionConverter.convert(blocks, window, skyLight, blockLight, states, biomes, pyramid);
 
                 PyramidDownsampler.build(pyramid, states, states);
-                if (everyLevel) {
-                    merger.mergeEveryLevel(pyramid, sectionX, sectionY, sectionZ);
-                } else {
-                    merger.merge(pyramid, sectionX, sectionY, sectionZ);
-                }
+                int requeued = isEveryLevel
+                        ? merger.mergeEveryLevel(pyramid, sectionX, sectionY, sectionZ)
+                        : merger.merge(pyramid, sectionX, sectionY, sectionZ);
+                requeueNeighbors(requeued, sectionX, sectionY, sectionZ);
 
-                merged = true;
+                isMerged = true;
             } finally {
-                if (whole != null && whole.sectionDone(merged)) {
+                if (whole != null && whole.tryFinishSection(isMerged)) {
                     cover(sectionX, sectionZ);
                 }
             }
@@ -418,43 +422,45 @@ public final class IngestService {
         return live.getSerializedSize() < SMALLEST_INDEX_ARRAY_BYTES ? live.recreate() : live.copy();
     }
 
-    public boolean ingestColumn(IngestColumn column, SectionPyramid pyramid) {
-        if (!enter()) {
+    public boolean tryIngestColumn(IngestColumn column, SectionPyramid pyramid) {
+        if (!tryEnter()) {
             return false;
         }
 
         try {
-            return mergeColumn(column, pyramid);
+            return tryMergeColumn(column, pyramid);
         } finally {
             exit();
         }
     }
 
-    private boolean mergeColumn(IngestColumn column, SectionPyramid pyramid) {
-        if (coverage.covers(column.chunkX(), column.chunkZ())) {
+    private boolean tryMergeColumn(IngestColumn column, SectionPyramid pyramid) {
+        if (coverage.isCovering(column.getChunkX(), column.getChunkZ())) {
             return false;
         }
 
-        for (int index = 0; index < column.sectionCount(); index++) {
-            if (!running) {
+        for (int index = 0; index < column.getSectionCount(); index++) {
+            if (!isRunning) {
                 return false;
             }
 
-            if (column.submits(index)) {
-                SectionConverter.convert(column.section(index).getStates(), column.biomeWindow(index),
-                        column.skyLight(index), column.blockLight(index), states, biomes, pyramid);
+            if (column.shouldSubmit(index)) {
+                SectionConverter.convert(column.getSection(index).getStates(), column.captureBiomeWindow(index),
+                        column.getSkyLight(index), column.getBlockLight(index), states, biomes, pyramid);
                 PyramidDownsampler.build(pyramid, states, states);
-                merger.mergeEveryLevel(pyramid, column.chunkX(), column.sectionY(index), column.chunkZ());
+                int sectionY = column.getSectionY(index);
+                requeueNeighbors(merger.mergeEveryLevel(pyramid, column.getChunkX(), sectionY, column.getChunkZ()),
+                        column.getChunkX(), sectionY, column.getChunkZ());
             }
         }
 
-        cover(column.chunkX(), column.chunkZ());
-        imported.add(column(column.chunkX(), column.chunkZ()));
+        cover(column.getChunkX(), column.getChunkZ());
+        imported.add(column(column.getChunkX(), column.getChunkZ()));
         return true;
     }
 
     private void cover(int chunkX, int chunkZ) {
-        if (coverage.cover(chunkX, chunkZ)) {
+        if (coverage.tryCover(chunkX, chunkZ)) {
             try {
                 coverage.persist(chunkX, chunkZ);
             } catch (RuntimeException failure) {
@@ -470,9 +476,9 @@ public final class IngestService {
     static BiomeWindow biomeWindow(LevelChunk chunk, int sectionY) {
         Level level = chunk.getLevel();
         ChunkPos pos = chunk.getPos();
-        LevelChunk[] around = new LevelChunk[NEIGHBOR_SIDE * NEIGHBOR_SIDE];
-        for (int dz = -NEIGHBOR_REACH; dz <= NEIGHBOR_REACH; dz++) {
-            for (int dx = -NEIGHBOR_REACH; dx <= NEIGHBOR_REACH; dx++) {
+        LevelChunk[] around = new LevelChunk[NEIGHBOR_SIDE_CHUNKS * NEIGHBOR_SIDE_CHUNKS];
+        for (int dz = -NEIGHBOR_REACH_CHUNKS; dz <= NEIGHBOR_REACH_CHUNKS; dz++) {
+            for (int dx = -NEIGHBOR_REACH_CHUNKS; dx <= NEIGHBOR_REACH_CHUNKS; dx++) {
                 around[neighborIndex(dx, dz)] = dx == 0 && dz == 0
                         ? chunk
                         : level.getChunkSource().getChunkNow(pos.x + dx, pos.z + dz);
@@ -491,9 +497,9 @@ public final class IngestService {
         return neighbor == null ? null : neighbor.getNoiseBiome(quartX, quartY, quartZ);
     }
 
-    private static boolean neighborsLoaded(Level level, int chunkX, int chunkZ) {
-        for (int dz = -NEIGHBOR_REACH; dz <= NEIGHBOR_REACH; dz++) {
-            for (int dx = -NEIGHBOR_REACH; dx <= NEIGHBOR_REACH; dx++) {
+    private static boolean areNeighborsLoaded(Level level, int chunkX, int chunkZ) {
+        for (int dz = -NEIGHBOR_REACH_CHUNKS; dz <= NEIGHBOR_REACH_CHUNKS; dz++) {
+            for (int dx = -NEIGHBOR_REACH_CHUNKS; dx <= NEIGHBOR_REACH_CHUNKS; dx++) {
                 if (level.getChunkSource().getChunkNow(chunkX + dx, chunkZ + dz) == null) {
                     return false;
                 }
@@ -508,7 +514,7 @@ public final class IngestService {
     }
 
     private static int neighborIndex(int dx, int dz) {
-        return (dz + NEIGHBOR_REACH) * NEIGHBOR_SIDE + dx + NEIGHBOR_REACH;
+        return (dz + NEIGHBOR_REACH_CHUNKS) * NEIGHBOR_SIDE_CHUNKS + dx + NEIGHBOR_REACH_CHUNKS;
     }
 
 }

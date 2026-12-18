@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 final class ReferenceCheck {
     private static final String OBJECT = "java/lang/Object";
     private static final String ARRAY_PREFIX = "[";
-    private static final Set<String> OBJECT_METHODS = objectMethods();
+    private static final Set<String> OBJECT_METHODS = readObjectMethods();
 
     private final ClassFiles classFiles;
     private final List<String> modPackages;
@@ -103,7 +103,7 @@ final class ReferenceCheck {
 
     private void requireClass(String className, String type, Set<Refusal> refusals) {
         String element = elementOf(type);
-        if (element != null && inMod(element) && !this.classFiles.load(element).present()) {
+        if (element != null && isInMod(element) && !this.classFiles.load(element).isPresent()) {
             refusals.add(new Refusal(className, element, Reason.MISSING_CLASS));
         }
     }
@@ -115,57 +115,57 @@ final class ReferenceCheck {
             return;
         }
 
-        if (!inMod(owner)) {
+        if (!isInMod(owner)) {
             return;
         }
 
-        if (!this.classFiles.load(owner).present()) {
+        if (!this.classFiles.load(owner).isPresent()) {
             refusals.add(new Refusal(className, owner, Reason.MISSING_CLASS));
             return;
         }
 
-        boolean constructor = name.equals(MemberRef.CONSTRUCTOR);
-        Predicate<ClassNode> declares = model -> declaresMethod(model, name, descriptor);
-        boolean found = constructor ? declaredBy(owner, declares) : resolves(owner, declares,
+        boolean isConstructor = name.equals(MemberRef.CONSTRUCTOR);
+        Predicate<ClassNode> declares = model -> hasDeclaredMethod(model, name, descriptor);
+        boolean isFound = isConstructor ? isDeclaredBy(owner, declares) : canResolve(owner, declares,
                 OBJECT_METHODS.contains(name + descriptor));
-        if (!found) {
+        if (!isFound) {
             refusals.add(new Refusal(className, owner + "#" + name + descriptor, Reason.MISSING_METHOD));
         }
     }
 
     private void requireField(String className, String owner, String name, String descriptor,
             Set<Refusal> refusals) {
-        if (!inMod(owner)) {
+        if (!isInMod(owner)) {
             return;
         }
 
-        if (!this.classFiles.load(owner).present()) {
+        if (!this.classFiles.load(owner).isPresent()) {
             refusals.add(new Refusal(className, owner, Reason.MISSING_CLASS));
             return;
         }
 
-        if (!resolves(owner, model -> declaresField(model, name, descriptor), false)) {
+        if (!canResolve(owner, model -> hasDeclaredField(model, name, descriptor), false)) {
             refusals.add(new Refusal(className, owner + "#" + name + ":" + descriptor, Reason.MISSING_FIELD));
         }
     }
 
-    private boolean declaredBy(String owner, Predicate<ClassNode> declares) {
+    private boolean isDeclaredBy(String owner, Predicate<ClassNode> declares) {
         ClassNode model = this.classFiles.load(owner).model();
         return model == null || declares.test(model);
     }
 
     // A supertype outside the mod's packages is never loaded during mixin bootstrap, so what it may declare counts.
-    private boolean resolves(String owner, Predicate<ClassNode> declares, boolean onObject) {
+    private boolean canResolve(String owner, Predicate<ClassNode> declares, boolean isOnObject) {
         if (owner.equals(OBJECT)) {
-            return onObject;
+            return isOnObject;
         }
 
-        if (!inMod(owner)) {
+        if (!isInMod(owner)) {
             return true;
         }
 
         Loaded loaded = this.classFiles.load(owner);
-        if (!loaded.present()) {
+        if (!loaded.isPresent()) {
             return false;
         }
 
@@ -174,12 +174,12 @@ final class ReferenceCheck {
             return true;
         }
 
-        if (model.superName != null && resolves(model.superName, declares, onObject)) {
+        if (model.superName != null && canResolve(model.superName, declares, isOnObject)) {
             return true;
         }
 
         for (String type : model.interfaces) {
-            if (resolves(type, declares, false)) {
+            if (canResolve(type, declares, false)) {
                 return true;
             }
         }
@@ -187,7 +187,7 @@ final class ReferenceCheck {
         return false;
     }
 
-    private static boolean declaresMethod(ClassNode model, String name, String descriptor) {
+    private static boolean hasDeclaredMethod(ClassNode model, String name, String descriptor) {
         for (MethodNode method : model.methods) {
             if (method.name.equals(name) && method.desc.equals(descriptor)) {
                 return true;
@@ -197,7 +197,7 @@ final class ReferenceCheck {
         return false;
     }
 
-    private static boolean declaresField(ClassNode model, String name, String descriptor) {
+    private static boolean hasDeclaredField(ClassNode model, String name, String descriptor) {
         for (FieldNode field : model.fields) {
             if (field.name.equals(name) && field.desc.equals(descriptor)) {
                 return true;
@@ -207,7 +207,7 @@ final class ReferenceCheck {
         return false;
     }
 
-    private boolean inMod(String internalName) {
+    private boolean isInMod(String internalName) {
         for (String modPackage : this.modPackages) {
             if (internalName.startsWith(modPackage)) {
                 return true;
@@ -226,7 +226,7 @@ final class ReferenceCheck {
         return element.startsWith("L") && element.endsWith(";") ? MemberRef.unwrapDescriptor(element) : null;
     }
 
-    private static Set<String> objectMethods() {
+    private static Set<String> readObjectMethods() {
         Set<String> methods = new LinkedHashSet<>();
         for (Method method : Object.class.getDeclaredMethods()) {
             methods.add(method.getName()

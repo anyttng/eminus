@@ -21,11 +21,11 @@ public record GameTints(BlockColors colors, BlockModels models) implements Block
     private static final long SAMPLE_SEED = 0L;
 
     @Override
-    public List<TintSource> sources(BlockState state) {
+    public List<TintSource> getSources(BlockState state) {
         IntSortedSet layers = new IntRBTreeSet();
-        BlockModel model = models.model(state);
+        BlockModel model = models.getModel(state);
         collectLayers(model, layers);
-        for (Variant variant : model.variants()) {
+        for (Variant variant : model.getVariants()) {
             collectLayers(variant.model(), layers);
         }
 
@@ -46,7 +46,7 @@ public record GameTints(BlockColors colors, BlockModels models) implements Block
         List<ModelQuad> quads = new ArrayList<>();
         model.quads(RandomSource.create(SAMPLE_SEED), quads);
         for (ModelQuad quad : quads) {
-            if (quad.tinted()) {
+            if (quad.isTinted()) {
                 layers.add(quad.tintLayer());
             }
         }

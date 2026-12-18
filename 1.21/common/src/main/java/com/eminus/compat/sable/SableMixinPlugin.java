@@ -20,7 +20,7 @@ public final class SableMixinPlugin extends ModPresenceGatePlugin {
         super(SABLE);
     }
 
-    public static boolean sablePresent() {
-        return SABLE.admitted();
+    public static boolean isSablePresent() {
+        return SABLE.isAdmitted();
     }
 }

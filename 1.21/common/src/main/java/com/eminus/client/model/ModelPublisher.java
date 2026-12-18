@@ -17,7 +17,7 @@ public final class ModelPublisher implements AutoCloseable {
 
     private static final int GROWTH = 2;
     private static final long FRAME_BUDGET_NANOS = 500_000L;
-    private static final long NO_BUDGET = Long.MAX_VALUE;
+    private static final long NO_BUDGET_NANOS = Long.MAX_VALUE;
 
     private final Gpu gpu;
     private final ModelSource bakery;
@@ -29,12 +29,12 @@ public final class ModelPublisher implements AutoCloseable {
     private @Nullable ModelRecords nextRecords;
     private @Nullable ModelVariants nextVariants;
     private int[] variantStarts = new int[START_RECORDS];
-    private int published;
+    private int publishedCount;
     private int refilled;
-    private int variantEntries;
-    private int growths;
-    private int reuploaded;
-    private boolean atlasFull;
+    private int variantEntryCount;
+    private int growthCount;
+    private int reuploadCount;
+    private boolean isAtlasFull;
 
     private ModelPublisher(Gpu gpu, ModelSource bakery, MipBlend blend, ModelAtlas atlas, ModelRecords records,
             ModelVariants variants) {
@@ -53,36 +53,36 @@ public final class ModelPublisher implements AutoCloseable {
                 ModelRecords.create(gpu, START_RECORDS), ModelVariants.create(gpu, START_VARIANTS));
     }
 
-    public ModelAtlas atlas() {
+    public ModelAtlas getAtlas() {
         return atlas;
     }
 
-    public ModelRecords records() {
+    public ModelRecords getRecords() {
         return records;
     }
 
-    public ModelVariants variants() {
+    public ModelVariants getVariants() {
         return variants;
     }
 
-    public int published() {
-        return published;
+    public int getPublishedCount() {
+        return publishedCount;
     }
 
-    public int baked() {
-        return bakery.modelCount();
+    public int getBakedCount() {
+        return bakery.getModelCount();
     }
 
-    public boolean covers(int models) {
-        return published >= models || atlasFull;
+    public boolean isCovering(int modelCount) {
+        return publishedCount >= modelCount || isAtlasFull;
     }
 
-    public int growths() {
-        return growths;
+    public int getGrowthCount() {
+        return growthCount;
     }
 
-    public int reuploaded() {
-        return reuploaded;
+    public int getReuploadCount() {
+        return reuploadCount;
     }
 
     public void publish() {
@@ -90,22 +90,22 @@ public final class ModelPublisher implements AutoCloseable {
     }
 
     public void publishAll() {
-        run(NO_BUDGET);
+        run(NO_BUDGET_NANOS);
     }
 
     private void run(long budgetNanos) {
         gpu.assertRenderThread();
         long started = System.nanoTime();
-        while (step()) {
+        while (tryStep()) {
             if (System.nanoTime() - started >= budgetNanos) {
                 break;
             }
         }
     }
 
-    private boolean step() {
-        if (regrowing()) {
-            if (refilled < published) {
+    private boolean tryStep() {
+        if (isRegrowing()) {
+            if (refilled < publishedCount) {
                 refill(refilled);
                 refilled++;
             } else {
@@ -115,66 +115,66 @@ public final class ModelPublisher implements AutoCloseable {
             return true;
         }
 
-        if (atlasFull || published >= bakery.modelCount()) {
+        if (isAtlasFull || publishedCount >= bakery.getModelCount()) {
             return false;
         }
 
-        BakedModel model = bakery.model(published);
-        if (makeRoom(model)) {
-            return !atlasFull;
+        BakedModel model = bakery.getModel(publishedCount);
+        if (tryMakeRoom(model)) {
+            return !isAtlasFull;
         }
 
         write(model);
-        published++;
+        publishedCount++;
         return true;
     }
 
-    private boolean regrowing() {
+    private boolean isRegrowing() {
         return nextAtlas != null || nextRecords != null || nextVariants != null;
     }
 
-    private boolean makeRoom(BakedModel model) {
-        int baked = bakery.modelCount();
-        if (!atlas.fits(published)) {
+    private boolean tryMakeRoom(BakedModel model) {
+        int baked = bakery.getModelCount();
+        if (!atlas.canFit(publishedCount)) {
             ModelAtlas grown = atlas.grown(baked);
             if (grown == null) {
-                Eminus.LOGGER.error("The model atlas is full at {} models; the rest stay unpublished", published);
-                atlasFull = true;
+                Eminus.LOGGER.error("The model atlas is full at {} models; the rest stay unpublished", publishedCount);
+                isAtlasFull = true;
                 return true;
             }
 
             nextAtlas = grown;
         }
 
-        if (published >= records.capacity()) {
-            nextRecords = ModelRecords.create(gpu, grownCapacity(records.capacity(), baked));
+        if (publishedCount >= records.getCapacity()) {
+            nextRecords = ModelRecords.create(gpu, grownCapacity(records.getCapacity(), baked));
         }
 
-        int wanted = variantEntries + model.variantCount();
-        if (wanted > variants.capacity()) {
-            nextVariants = ModelVariants.create(gpu, grownCapacity(variants.capacity(), wanted));
+        int wanted = variantEntryCount + model.variantCount();
+        if (wanted > variants.getCapacity()) {
+            nextVariants = ModelVariants.create(gpu, grownCapacity(variants.getCapacity(), wanted));
         }
 
         refilled = 0;
-        return regrowing();
+        return isRegrowing();
     }
 
     private void write(BakedModel model) {
-        atlas.upload(published, model);
-        variantStarts[published] = variantEntries;
-        records.write(published, model, variantEntries);
+        atlas.upload(publishedCount, model);
+        variantStarts[publishedCount] = variantEntryCount;
+        records.write(publishedCount, model, variantEntryCount);
         if (model.variantCount() > 0) {
-            variants.write(variantEntries, model.variants());
-            variantEntries += model.variantCount();
+            variants.write(variantEntryCount, model.variants());
+            variantEntryCount += model.variantCount();
         }
     }
 
     private void refill(int modelId) {
-        BakedModel model = bakery.model(modelId);
+        BakedModel model = bakery.getModel(modelId);
         ModelAtlas grownAtlas = nextAtlas;
         if (grownAtlas != null) {
             grownAtlas.upload(modelId, model);
-            reuploaded++;
+            reuploadCount++;
         }
 
         ModelRecords grownRecords = nextRecords;
@@ -194,7 +194,7 @@ public final class ModelPublisher implements AutoCloseable {
             atlas.close();
             atlas = grownAtlas;
             nextAtlas = null;
-            growths++;
+            growthCount++;
         }
 
         ModelRecords grownRecords = nextRecords;
@@ -202,7 +202,7 @@ public final class ModelPublisher implements AutoCloseable {
             records.close();
             records = grownRecords;
             nextRecords = null;
-            variantStarts = Arrays.copyOf(variantStarts, grownRecords.capacity());
+            variantStarts = Arrays.copyOf(variantStarts, grownRecords.getCapacity());
         }
 
         ModelVariants grownVariants = nextVariants;
@@ -218,9 +218,9 @@ public final class ModelPublisher implements AutoCloseable {
         dropNext();
         atlas.close();
         atlas = ModelAtlas.create(gpu, START_ATLAS_CELLS_PER_SIDE, atlasFirstMip, blend);
-        atlasFull = false;
-        published = 0;
-        variantEntries = 0;
+        isAtlasFull = false;
+        publishedCount = 0;
+        variantEntryCount = 0;
         publishAll();
     }
 

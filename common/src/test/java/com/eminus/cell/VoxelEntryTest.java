@@ -34,8 +34,8 @@ class VoxelEntryTest {
                 VoxelEntry.light(VoxelEntry.MAX_LIGHT, VoxelEntry.MAX_LIGHT));
         long gapped = VoxelEntry.withGaps(entry, 15, 9);
 
-        assertEquals(15, VoxelEntry.lowGap(gapped));
-        assertEquals(9, VoxelEntry.highGap(gapped));
+        assertEquals(15, VoxelEntry.lowGapBlocks(gapped));
+        assertEquals(9, VoxelEntry.highGapBlocks(gapped));
         assertEquals(Integer.MAX_VALUE, VoxelEntry.state(gapped));
         assertEquals(VoxelEntry.MAX_BIOME_ID, VoxelEntry.biome(gapped));
         assertEquals(VoxelEntry.MAX_LIGHT, VoxelEntry.skyLight(gapped));

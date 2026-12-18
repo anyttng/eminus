@@ -1,0 +1,131 @@
+evaluationDependsOn(':common')
+
+ext {
+    mod_id = 'eminus'
+    mod_name = 'Eminus'
+    mod_version = eminus_version
+}
+
+version = mod_version
+group = mod_group_id
+
+def withBuildSuffix = { baseVersion ->
+    def buildSuffix = findProperty("${mod_id}_build")
+    buildSuffix ? "${baseVersion}-${buildSuffix}" : baseVersion
+}
+def modIngameVersion = withBuildSuffix(mod_version)
+def jarVersion = withBuildSuffix("${mod_version}+mc${minecraft_version}")
+
+base {
+    archivesName = mod_id
+}
+
+tasks.named('jar', Jar) {
+    archiveFileName = "${mod_id}-neoforge-${jarVersion}.jar"
+    from(project(':common').sourceSets.main.output)
+}
+
+tasks.named('assemble') {
+    dependsOn ':common:jar', ':common:apiJar'
+    dependsOn ':modJar'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+            sourceSet(project(':common').sourceSets.main)
+        }
+    }
+
+    unitTest {
+        enable()
+        testedMod = mods.eminus
+    }
+}
+
+dependencies {
+    implementation project(':common')
+
+    jarJar(implementation("org.xerial:sqlite-jdbc")) {
+        version {
+            require "[${sqlite_jdbc_version},)"
+            prefer "${sqlite_jdbc_version}"
+        }
+    }
+    jarJar(implementation("io.airlift:aircompressor")) {
+        version {
+            require "[${aircompressor_version},)"
+            prefer "${aircompressor_version}"
+        }
+    }
+
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+sourceSets.test.java.srcDir '../common/src/loaderTest/java'
+project(':common').lineSourceRoots.each { root ->
+    sourceSets.test.java.srcDir new File(root, 'loaderTest/java')
+}
+
+project(':common').lineSourceRoots.each { root ->
+    sourceSets.main.java.srcDir new File(root, 'neoforge/main/java')
+    sourceSets.main.resources.srcDir new File(root, 'neoforge/main/resources')
+    sourceSets.test.java.srcDir new File(root, 'neoforge/test/java')
+    sourceSets.test.resources.srcDir new File(root, 'neoforge/test/resources')
+}
+
+test {
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = false
+    }
+    systemProperty 'eminus.reports', layout.buildDirectory.dir('reports').get().asFile.absolutePath
+    dependsOn(':common:test')
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : modIngameVersion,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

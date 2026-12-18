@@ -13,10 +13,10 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings("ArrayRecordComponent")
 public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] slopes, float[] bounds, int metadata,
         int tintRow, int[] variants, int packId, FaceMip[] mips, int solidFaces, int shades, List<BakedModel> pieces,
-        @Nullable BakedModel overlay, boolean layer) {
+        @Nullable BakedModel overlay, boolean isLayer) {
     public static final int FACE_COUNT = 6;
-    public static final int FACE_SIDE = 16;
-    public static final int FACE_TEXELS = FACE_SIDE * FACE_SIDE;
+    public static final int FACE_SIDE_TEXELS = 16;
+    public static final int FACE_TEXELS = FACE_SIDE_TEXELS * FACE_SIDE_TEXELS;
 
     public static final int TINT_MASK_WORDS = FACE_COUNT * FACE_TEXELS / Long.SIZE;
 
@@ -28,7 +28,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
     public static final int MAX_Y = 4;
     public static final int MAX_Z = 5;
 
-    public static final float EMPTY_INSET = 1.0F;
+    public static final float EMPTY_INSET_VOXELS = 1.0F;
     public static final float BLOCK_BOTTOM = 0.0F;
     public static final float BLOCK_TOP = 1.0F;
 
@@ -67,7 +67,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
 
     public static BakedModel empty() {
         float[] insets = new float[FACE_COUNT];
-        Arrays.fill(insets, EMPTY_INSET);
+        Arrays.fill(insets, EMPTY_INSET_VOXELS);
         return new BakedModel(new int[FACE_COUNT * FACE_TEXELS], untintedMask(), insets,
                 new float[BOUNDS_LENGTH], 0, BiomeColors.NO_ROW, MEAN_MIPS);
     }
@@ -94,16 +94,16 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         return mask;
     }
 
-    public static void mark(long[] mask, int index, boolean tinted) {
+    public static void mark(long[] mask, int index, boolean isTinted) {
         long bit = 1L << index % Long.SIZE;
-        if (tinted) {
+        if (isTinted) {
             mask[index / Long.SIZE] |= bit;
         } else {
             mask[index / Long.SIZE] &= ~bit;
         }
     }
 
-    public static boolean tinted(long[] mask, int index) {
+    public static boolean isTinted(long[] mask, int index) {
         return (mask[index / Long.SIZE] & 1L << index % Long.SIZE) != 0;
     }
 
@@ -120,11 +120,11 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         return faces[face * FACE_TEXELS + texel];
     }
 
-    public float slopeAlongWidth(int face) {
+    public float getSlopeAlongWidth(int face) {
         return slopes[slopeIndex(face)];
     }
 
-    public float slopeAlongHeight(int face) {
+    public float getSlopeAlongHeight(int face) {
         return slopes[slopeIndex(face) + 1];
     }
 
@@ -132,33 +132,33 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         return face * SLOPES_PER_FACE;
     }
 
-    public boolean fillsHeight() {
+    public boolean isFillingHeight() {
         return bounds[MIN_Y] <= BLOCK_BOTTOM && bounds[MAX_Y] >= BLOCK_TOP;
     }
 
     public BakedModel withVariants(int[] table, int solid) {
         return new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, table, packId, mips, solid,
-                shades, pieces, overlay, layer);
+                shades, pieces, overlay, isLayer);
     }
 
     public BakedModel withMetadata(int word) {
         return new BakedModel(faces, tintMask, insets, slopes, bounds, word, tintRow, variants, packId, mips,
-                solidFaces, shades, pieces, overlay, layer);
+                solidFaces, shades, pieces, overlay, isLayer);
     }
 
     public BakedModel withPackId(int id) {
         return new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, variants, id, mips,
-                solidFaces, shades, pieces, overlay, layer);
+                solidFaces, shades, pieces, overlay, isLayer);
     }
 
     public BakedModel withPieces(List<BakedModel> models) {
         return new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, variants, packId, mips,
-                solidFaces, shades, List.copyOf(models), overlay, layer);
+                solidFaces, shades, List.copyOf(models), overlay, isLayer);
     }
 
     public BakedModel withOverlay(BakedModel layered) {
         return new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, variants, packId, mips,
-                solidFaces, shades, pieces, layered, layer);
+                solidFaces, shades, pieces, layered, isLayer);
     }
 
     public BakedModel asLayer() {
@@ -185,7 +185,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
                 NO_VARIANTS, packId, mips, solidFaces, shades, List.of(), null, false);
     }
 
-    public boolean sameGeometry(BakedModel other) {
+    public boolean hasSameGeometry(BakedModel other) {
         return metadata == other.metadata
                 && tintRow == other.tintRow
                 && shades == other.shades
@@ -206,7 +206,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
 
         int solid = FaceMask.NONE;
         for (int face = 0; face < FACE_COUNT; face++) {
-            if ((present & 1 << face) != 0 && opaqueAtEveryLevel(faces, face, mips[face])) {
+            if ((present & 1 << face) != 0 && isOpaqueAtEveryLevel(faces, face, mips[face])) {
                 solid |= 1 << face;
             }
         }
@@ -214,9 +214,9 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         return solid;
     }
 
-    private static boolean opaqueAtEveryLevel(int[] faces, int face, FaceMip mip) {
+    private static boolean isOpaqueAtEveryLevel(int[] faces, int face, FaceMip mip) {
         int[] texels = Arrays.copyOfRange(faces, face * FACE_TEXELS, (face + 1) * FACE_TEXELS);
-        for (int[] level : FaceMips.colorLevels(texels, FACE_SIDE, mip, false)) {
+        for (int[] level : FaceMips.colorLevels(texels, FACE_SIDE_TEXELS, mip, false)) {
             for (int texel : level) {
                 if ((texel & FULL_ALPHA) != FULL_ALPHA) {
                     return false;
@@ -227,8 +227,8 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         return true;
     }
 
-    public boolean tinted(int face, int texel) {
-        return tinted(tintMask, face * FACE_TEXELS + texel);
+    public boolean isTinted(int face, int texel) {
+        return isTinted(tintMask, face * FACE_TEXELS + texel);
     }
 
     @Override
@@ -247,7 +247,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
                 && shades == model.shades
                 && pieces.equals(model.pieces)
                 && Objects.equals(overlay, model.overlay)
-                && layer == model.layer;
+                && isLayer == model.isLayer;
     }
 
     @Override
@@ -264,7 +264,7 @@ public record BakedModel(int[] faces, long[] tintMask, float[] insets, float[] s
         hash = 31 * hash + shades;
         hash = 31 * hash + pieces.hashCode();
         hash = 31 * hash + Objects.hashCode(overlay);
-        hash = 31 * hash + Boolean.hashCode(layer);
+        hash = 31 * hash + Boolean.hashCode(isLayer);
         return 31 * hash + tintRow;
     }
 

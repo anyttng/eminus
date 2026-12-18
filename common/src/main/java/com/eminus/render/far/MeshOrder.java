@@ -21,37 +21,37 @@ public final class MeshOrder {
     private List<MeshSummary> seen = List.of();
     private long[] distances = new long[0];
     private long cameraCell;
-    private int sorts;
+    private int sortCount;
 
-    public List<MeshSummary> meshes() {
+    public List<MeshSummary> getMeshes() {
         return nearest;
     }
 
-    public List<MeshSummary> translucent() {
+    public List<MeshSummary> getTranslucent() {
         return translucent;
     }
 
-    public int takeSorts() {
-        int taken = sorts;
-        sorts = 0;
+    public int takeSortCount() {
+        int taken = sortCount;
+        sortCount = 0;
         return taken;
     }
 
     public void update(RenderList list, CellFrame frame, double cameraX, double cameraY, double cameraZ) {
         List<MeshSummary> meshes = list.meshes();
         long cell = frame.keyAt(DetailLevel.MIN, floor(cameraX), floor(cameraY), floor(cameraZ));
-        if (cell == cameraCell && sameMembers(meshes)) {
+        if (cell == cameraCell && hasSameMembers(meshes)) {
             return;
         }
 
         cameraCell = cell;
         seen = meshes;
         sort(meshes, frame, cameraX, cameraY, cameraZ);
-        sorts++;
+        sortCount++;
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private boolean sameMembers(List<MeshSummary> meshes) {
+    private boolean hasSameMembers(List<MeshSummary> meshes) {
         if (meshes == seen) {
             return true;
         }
@@ -76,7 +76,7 @@ public final class MeshOrder {
         }
 
         for (int index = 0; index < count; index++) {
-            float squared = distanceSquared(meshes.get(index).key(), frame, cameraX, cameraY, cameraZ);
+            float squared = distanceSquaredBlocks(meshes.get(index).key(), frame, cameraX, cameraY, cameraZ);
             distances[index] = (long) Float.floatToRawIntBits(squared) << INDEX_BITS | index;
         }
 
@@ -94,13 +94,13 @@ public final class MeshOrder {
         translucent.clear();
         for (int at = nearest.size() - 1; at >= 0; at--) {
             MeshSummary mesh = nearest.get(at);
-            if (mesh.translucentQuads() > 0) {
+            if (mesh.translucentQuadCount() > 0) {
                 translucent.add(mesh);
             }
         }
     }
 
-    private static float distanceSquared(long key, CellFrame frame, double cameraX, double cameraY, double cameraZ) {
+    private static float distanceSquaredBlocks(long key, CellFrame frame, double cameraX, double cameraY, double cameraZ) {
         float half = DetailLevel.blocksPerCell(CellKey.level(key)) * HALF;
         double dx = CellFrame.originXOf(key) + half - cameraX;
         double dy = frame.originYOf(key) + half - cameraY;

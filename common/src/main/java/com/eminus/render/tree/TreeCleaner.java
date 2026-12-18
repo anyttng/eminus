@@ -12,31 +12,31 @@ import com.eminus.settings.FarDistance;
 import org.jspecify.annotations.Nullable;
 
 final class TreeCleaner {
-    static final int PRESSURE_EVICTIONS = 64;
+    static final int PRESSURE_EVICTION_COUNT = 64;
 
     private static final Comparator<Candidate> OLDEST_FIRST = Comparator.comparingLong(Candidate::lastSeen)
-            .thenComparingDouble(Candidate::size)
-            .thenComparingLong(Candidate::key);
+            .thenComparingDouble(Candidate::sizePixels)
+            .thenComparingLong(Candidate::getKey);
     private static final Comparator<Candidate> FARTHEST_FIRST =
-            Comparator.comparingDouble(Candidate::reach).reversed().thenComparingLong(Candidate::key);
+            Comparator.comparingDouble(Candidate::reach).reversed().thenComparingLong(Candidate::getKey);
 
     private final List<Candidate> unwanted = new ArrayList<>();
     private final List<Candidate> far = new ArrayList<>();
     private final List<TreeNode> picked = new ArrayList<>();
     private final CellBox box = new CellBox();
 
-    private int unwantedPicked;
+    private int unwantedPickedCount;
 
-    private record Candidate(TreeNode parent, long lastSeen, float size, double reach) {
-        long key() {
-            return parent.key();
+    private record Candidate(TreeNode parent, long lastSeen, float sizePixels, double reach) {
+        long getKey() {
+            return parent.getKey();
         }
     }
 
     List<TreeNode> pick(Collection<TreeNode> all, CameraFrame camera, CellFrame frame, TreeHorizon horizon) {
         picked.clear();
-        unwantedPicked = 0;
-        if (!camera.pressure()) {
+        unwantedPickedCount = 0;
+        if (!camera.isUnderPressure()) {
             return List.of();
         }
 
@@ -51,37 +51,37 @@ final class TreeCleaner {
         far.sort(FARTHEST_FIRST);
 
         take(unwanted, null);
-        unwantedPicked = picked.size();
+        unwantedPickedCount = picked.size();
         take(far, horizon);
 
         return List.copyOf(picked);
     }
 
-    int unwantedPicked() {
-        return unwantedPicked;
+    int getUnwantedPickedCount() {
+        return unwantedPickedCount;
     }
 
     private void classify(TreeNode parent, CameraFrame camera, CellFrame frame, TreeHorizon horizon,
             double farBlocks) {
         long lastSeen = 0;
-        boolean meshed = false;
+        boolean isMeshed = false;
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
-            TreeNode child = parent.child(octant);
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
+            TreeNode child = parent.getChild(octant);
             if (child != null) {
-                lastSeen = Math.max(lastSeen, child.lastSeen());
-                meshed |= child.mesh() != null;
+                lastSeen = Math.max(lastSeen, child.getLastSeen());
+                isMeshed |= child.getMesh() != null;
             }
         }
 
-        if (!meshed) {
+        if (!isMeshed) {
             return;
         }
 
-        float size = ProjectedSize.of(box.set(frame, parent.key(), camera), camera.pixelsPerBlock());
-        double reach = TreeHorizon.key(box.horizontalDistance(), parent.level());
-        Candidate candidate = new Candidate(parent, lastSeen, size, reach);
-        if (ChildDemand.wants(box, size, camera.subdivisionPixels(), farBlocks, horizon)) {
+        float sizePixels = ProjectedSize.of(box.set(frame, parent.getKey(), camera), camera.pixelsPerBlock());
+        double reach = TreeHorizon.key(box.horizontalDistanceBlocks(), parent.getLevel());
+        Candidate candidate = new Candidate(parent, lastSeen, sizePixels, reach);
+        if (ChildDemand.isWanted(box, sizePixels, camera.subdivisionPixels(), farBlocks, horizon)) {
             far.add(candidate);
         } else {
             unwanted.add(candidate);
@@ -91,15 +91,15 @@ final class TreeCleaner {
     private void take(List<Candidate> candidates, @Nullable TreeHorizon lowered) {
         int taken = 0;
 
-        while (taken < candidates.size() && picked.size() < PRESSURE_EVICTIONS) {
+        while (taken < candidates.size() && picked.size() < PRESSURE_EVICTION_COUNT) {
             Candidate candidate = candidates.get(taken++);
             if (lowered != null) {
                 lowered.lower(candidate.reach());
             }
 
             TreeNode parent = candidate.parent();
-            for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
-                TreeNode child = parent.child(octant);
+            for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
+                TreeNode child = parent.getChild(octant);
                 if (child != null) {
                     picked.add(child);
                 }

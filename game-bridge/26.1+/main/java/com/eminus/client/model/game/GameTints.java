@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 public record GameTints(BlockColors colors) implements BlockTints {
     @Override
-    public List<TintSource> sources(BlockState state) {
+    public List<TintSource> getSources(BlockState state) {
         return colors.getTintSources(state).stream().<TintSource>map(GameTintSource::new).toList();
     }
 

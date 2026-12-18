@@ -30,7 +30,7 @@ public final class ContractFile {
                 ContractDeclarations.of(PropertiesPreprocessor.preprocessSource(source, options, defines));
         Eminus.LOGGER.info("Shader pack declares moved blocks {} in {}", declared.moved(),
                 PackContract.PROPERTIES_FILE);
-        if (declared.packCuts()) {
+        if (declared.isPackCutting()) {
             Eminus.LOGGER.info("Shader pack cuts its own LOD fragments in {}", PackContract.PROPERTIES_FILE);
         }
         return declared;

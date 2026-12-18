@@ -18,8 +18,8 @@ public final class DhPackFiles {
     private DhPackFiles() {
     }
 
-    public static boolean takesDhPath(Path root, boolean chosen, boolean distantHorizonsLoaded) {
-        if (!chosen || distantHorizonsLoaded) {
+    public static boolean shouldTakeDhPath(Path root, boolean isChosen, boolean isDistantHorizonsLoaded) {
+        if (!isChosen || isDistantHorizonsLoaded) {
             return false;
         }
 
@@ -31,15 +31,15 @@ public final class DhPackFiles {
             return false;
         }
 
-        return folders.stream().noneMatch(DhPackFiles::carriesContract)
-                && folders.stream().anyMatch(DhPackFiles::carriesTerrain);
+        return folders.stream().noneMatch(DhPackFiles::hasContractFiles)
+                && folders.stream().anyMatch(DhPackFiles::hasTerrainFiles);
     }
 
-    private static boolean carriesContract(Path folder) {
+    private static boolean hasContractFiles(Path folder) {
         return PackContract.FILES.stream().anyMatch(file -> Files.exists(folder.resolve(file)));
     }
 
-    private static boolean carriesTerrain(Path folder) {
+    private static boolean hasTerrainFiles(Path folder) {
         return TERRAIN_FILES.stream().allMatch(file -> Files.exists(folder.resolve(file)));
     }
 }

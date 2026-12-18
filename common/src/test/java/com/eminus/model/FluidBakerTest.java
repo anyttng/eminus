@@ -77,8 +77,8 @@ class FluidBakerTest {
         int[] faces = new int[BakedModel.FACE_COUNT * BakedModel.FACE_TEXELS];
         Arrays.fill(faces, texel);
         float[] bounds = FluidBaker.surfaceBounds(EIGHT_NINTHS);
-        boolean seeThrough = ModelMetadata.has(flags, ModelMetadata.TRANSLUCENT);
-        int metadata = ModelMetadata.pack(FaceMask.ALL, FluidBaker.occluding(bounds, seeThrough),
+        boolean isSeeThrough = ModelMetadata.has(flags, ModelMetadata.TRANSLUCENT);
+        int metadata = ModelMetadata.pack(FaceMask.ALL, FluidBaker.occluding(bounds, isSeeThrough),
                 FluidBaker.occludable(bounds), ModelMetadata.MAX_EMISSION, flags);
         return new BakedModel(faces, BakedModel.untintedMask(), FluidBaker.surfaceInsets(EIGHT_NINTHS), bounds,
                 metadata, TINT_ROW);

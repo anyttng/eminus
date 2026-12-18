@@ -31,7 +31,7 @@ public final class SaveImports {
     private static volatile @Nullable ServerLevel savedLevel;
     private static @Nullable DimensionRuntime importedInto;
 
-    public static @Nullable SaveImport current() {
+    public static @Nullable SaveImport getCurrent() {
         return current;
     }
 
@@ -51,8 +51,8 @@ public final class SaveImports {
     @SuppressWarnings("ReferenceEquality")
     static void tick(Minecraft minecraft, EminusInstance instance, @Nullable DimensionRuntime runtime,
             @Nullable ClientLevel level) {
-        Settings settings = SettingsService.get().settings();
-        DimensionRuntime importing = settings.ingestion() ? runtime : null;
+        Settings settings = SettingsService.get().getSettings();
+        DimensionRuntime importing = settings.isIngestionOn() ? runtime : null;
         if (importing != importedInto) {
             stop();
             importedInto = importing;
@@ -89,7 +89,7 @@ public final class SaveImports {
 
         long seed = ((BiomeManagerAccessor) level.getBiomeManager()).eminus$biomeZoomSeed();
         savedLevel = saved;
-        return new SaveImport(new ServerSave(saved), runtime.ingest(), runtime.coverage(), instance.imports(), seed);
+        return new SaveImport(new ServerSave(saved), runtime.getIngest(), runtime.getCoverage(), instance.getImports(), seed);
     }
 
     private SaveImports() {

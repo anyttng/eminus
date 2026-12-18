@@ -13,11 +13,11 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 
-public record GameBlockModels(BlockStateModelSet models, boolean seeThroughLeaves) implements BlockModels {
-    private static final boolean OPAQUE_LEAVES = false;
+public record GameBlockModels(BlockStateModelSet models, boolean areLeavesSeeThrough) implements BlockModels {
+    private static final boolean ARE_LEAVES_OPAQUE = false;
 
     @Override
-    public BlockModel model(BlockState state) {
+    public BlockModel getModel(BlockState state) {
         return new GameBlockModel(models.get(state));
     }
 
@@ -33,17 +33,17 @@ public record GameBlockModels(BlockStateModelSet models, boolean seeThroughLeave
     }
 
     @Override
-    public boolean forceOpaque(BlockState state) {
-        return ModelBlockRenderer.forceOpaque(seeThroughLeaves, state);
+    public boolean shouldForceOpaque(BlockState state) {
+        return ModelBlockRenderer.forceOpaque(areLeavesSeeThrough, state);
     }
 
     @Override
-    public boolean forceOpaqueWithOpaqueLeaves(BlockState state) {
-        return ModelBlockRenderer.forceOpaque(OPAQUE_LEAVES, state);
+    public boolean shouldForceOpaqueWithOpaqueLeaves(BlockState state) {
+        return ModelBlockRenderer.forceOpaque(ARE_LEAVES_OPAQUE, state);
     }
 
     @Override
-    public VariantDraw variantDraw() {
+    public VariantDraw getVariantDraw() {
         return GameBlockModel.VARIANT_DRAW;
     }
 }

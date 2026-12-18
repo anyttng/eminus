@@ -69,7 +69,7 @@ final class ShadowProgramSources {
                 edits.add(new Edit(token.start(), token.end(), renamed));
             } else if (token.is(BLOCK_ID_INPUT) || ZERO_INPUTS.contains(token.text())) {
                 input(tokens, index, edits, declarations, assignments);
-            } else if (albedo(tokens, index) && !declaration(tokens, index)) {
+            } else if (isAlbedo(tokens, index) && !isDeclaration(tokens, index)) {
                 throw new IllegalArgumentException("The shadow program samples " + token.text()
                         + " in its vertex stage");
             }
@@ -86,7 +86,7 @@ final class ShadowProgramSources {
             if (token.is(TEXTURE_MATRIX)) {
                 edits.add(new Edit(token.start(), token.end(), TEXTURE_MATRIX_INPUT));
             }
-            if (!albedo(tokens, index) || declaration(tokens, index)) {
+            if (!isAlbedo(tokens, index) || isDeclaration(tokens, index)) {
                 continue;
             }
 
@@ -137,12 +137,12 @@ final class ShadowProgramSources {
         throw new IllegalArgumentException("The shadow program declares " + name + " as " + type);
     }
 
-    private static boolean albedo(List<Token> tokens, int index) {
+    private static boolean isAlbedo(List<Token> tokens, int index) {
         return ALBEDO.contains(tokens.get(index).text())
                 && (index + 1 >= tokens.size() || !tokens.get(index + 1).is(OPEN));
     }
 
-    private static boolean declaration(List<Token> tokens, int index) {
+    private static boolean isDeclaration(List<Token> tokens, int index) {
         return tokens.get(afterLayout(tokens, statementStart(tokens, index))).is(UNIFORM);
     }
 
@@ -178,15 +178,15 @@ final class ShadowProgramSources {
     private static List<Token> tokens(String source) {
         List<Token> tokens = new ArrayList<>();
         int index = 0;
-        boolean lineStart = true;
+        boolean isLineStart = true;
         while (index < source.length()) {
             char current = source.charAt(index);
             if (current == '\n') {
-                lineStart = true;
+                isLineStart = true;
                 index++;
             } else if (Character.isWhitespace(current)) {
                 index++;
-            } else if (lineStart && current == '#') {
+            } else if (isLineStart && current == '#') {
                 index = lineEnd(source, index);
             } else if (source.startsWith("//", index)) {
                 index = lineEnd(source, index);
@@ -194,8 +194,8 @@ final class ShadowProgramSources {
                 int close = source.indexOf("*/", index + 2);
                 index = close < 0 ? source.length() : close + 2;
             } else {
-                lineStart = false;
-                int end = word(current) ? wordEnd(source, index + 1) : index + 1;
+                isLineStart = false;
+                int end = isWordCharacter(current) ? wordEnd(source, index + 1) : index + 1;
                 tokens.add(new Token(index, end, source.substring(index, end)));
                 index = end;
             }
@@ -203,13 +203,13 @@ final class ShadowProgramSources {
         return tokens;
     }
 
-    private static boolean word(char character) {
+    private static boolean isWordCharacter(char character) {
         return Character.isLetterOrDigit(character) || character == '_';
     }
 
     private static int wordEnd(String source, int from) {
         int end = from;
-        while (end < source.length() && word(source.charAt(end))) {
+        while (end < source.length() && isWordCharacter(source.charAt(end))) {
             end++;
         }
         return end;

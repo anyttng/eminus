@@ -44,15 +44,15 @@ class TreeManagerUrgencyTest {
             roots.put(call.key(), call.request());
         }
 
-        assertFalse(builds.urgent());
+        assertFalse(builds.isUrgent());
         manager.meshed(TestMeshes.of(KEY, ONE_OCTANT), roots.get(KEY));
         manager.frame(close(EYE + ONE_BLOCK));
         FakeBuilds.Call child = builds.take();
-        await(builds::urgent);
+        await(builds::isUrgent);
 
         manager.meshed(TestMeshes.of(child.key(), ONE_OCTANT), child.request());
         manager.frame(close(EYE + 2 * ONE_BLOCK));
-        await(() -> !builds.urgent());
+        await(() -> !builds.isUrgent());
     }
 
     private static CameraFrame close(double x) {
@@ -60,8 +60,8 @@ class TreeManagerUrgencyTest {
     }
 
     private static void await(BooleanSupplier condition) {
-        long deadline = System.currentTimeMillis() + AWAIT_MILLIS;
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadlineMillis) {
             try {
                 Thread.sleep(POLL_MILLIS);
             } catch (InterruptedException interrupted) {

@@ -109,9 +109,38 @@ void eminus_vertex() {
 #endif
 }
 
+#ifdef EMINUS_SCREEN_PROBE
+const int EMINUS_PROBE_CORNERS = 3;
+const int EMINUS_PROBE_FACE = 0;
+const float EMINUS_PROBE_DEPTH = 0.5;
+const float EMINUS_PROBE_BOTTOM = -1.0;
+const float EMINUS_PROBE_TOP = 3.0;
+
+flat out float eminus_probeValue;
+
+void eminus_screenProbe() {
+    int texel = gl_VertexIndex / EMINUS_PROBE_CORNERS;
+    int corner = gl_VertexIndex % EMINUS_PROBE_CORNERS;
+    vec4 point = inverse(EminusProjView) * vec4(eminus_probePoint(texel / EMINUS_PROBE_AXES), EMINUS_PROBE_DEPTH, 1.0);
+    EminusVertex hooked = EminusVertex(point.xyz / point.w, EMINUS_NO_BLOCK_ID, EMINUS_PROBE_FACE, false, false,
+            vec2(EMINUS_LIGHT_CENTER / EMINUS_LIGHT_LEVELS), EMINUS_ANIMATED_LEVEL, EMINUS_SHADOW_PASS);
+    vec4 clipPosition = eminus_vertexPosition(hooked);
+    vec2 placed = clipPosition.xy / clipPosition.w;
+    eminus_probeValue = eminus_probeEncode(texel % EMINUS_PROBE_AXES == 0 ? placed.x : placed.y);
+    float width = 2.0 / float(EMINUS_PROBE_TEXELS);
+    float left = width * float(texel) - 1.0;
+    gl_Position = vec4(corner == 1 ? left + width : left, corner == 2 ? EMINUS_PROBE_TOP : EMINUS_PROBE_BOTTOM,
+            0.0, 1.0);
+}
+#endif
+
 #if !defined DH_PROGRAM
 void main() {
+#ifdef EMINUS_SCREEN_PROBE
+    eminus_screenProbe();
+#else
     eminus_vertex();
+#endif
 }
 #endif
 

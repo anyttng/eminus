@@ -5,7 +5,7 @@ import com.eminus.cell.VoxelEntry;
 import net.minecraft.core.Direction;
 
 final class FaceSide {
-    final int edge;
+    final int edgePlane;
 
     @SuppressWarnings("NullAway.Init")
     Direction towards;
@@ -16,23 +16,23 @@ final class FaceSide {
     int z;
     int model;
     int drawn;
-    boolean face;
-    boolean border;
+    boolean isFace;
+    boolean isBorder;
 
-    FaceSide(int edge) {
-        this.edge = edge;
+    FaceSide(int edgePlane) {
+        this.edgePlane = edgePlane;
     }
 
     void at(CellVoxels voxels, int atX, int atY, int atZ) {
         x = atX;
         y = atY;
         z = atZ;
-        entry = voxels.entry(atX, atY, atZ);
+        entry = voxels.getEntry(atX, atY, atZ);
         facing = entry;
     }
 
-    void part(boolean liquid, MeshModels models, int voxelBlocks) {
-        facing = liquid || VoxelEntry.isAir(entry) ? entry
-                : LayerParts.block(entry, models.layerBlocks(VoxelEntry.state(entry)), voxelBlocks);
+    void part(boolean isLiquid, MeshModels models, int voxelBlocks) {
+        facing = isLiquid || VoxelEntry.isAir(entry) ? entry
+                : LayerParts.block(entry, models.getLayerBlocks(VoxelEntry.state(entry)), voxelBlocks);
     }
 }

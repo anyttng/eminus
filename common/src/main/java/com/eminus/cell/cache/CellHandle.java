@@ -25,12 +25,12 @@ public final class CellHandle {
 
     private @Nullable Cell cell;
     private @Nullable Throwable loadFailure;
-    private int references;
-    private volatile boolean dirty;
-    private long changes;
-    private volatile long dirtySince;
-    private boolean queued;
-    private long retryAt = NO_RETRY;
+    private int referenceCount;
+    private volatile boolean isDirty;
+    private long changeCount;
+    private volatile long dirtySinceMillis;
+    private boolean isQueued;
+    private long retryAtMillis = NO_RETRY;
 
     CellHandle(long key, LongSupplier clock, WriteLatch latch) {
         this.key = key;
@@ -38,7 +38,7 @@ public final class CellHandle {
         this.latch = latch;
     }
 
-    public long key() {
+    public long getKey() {
         return key;
     }
 
@@ -54,17 +54,17 @@ public final class CellHandle {
     }
 
     public synchronized void markDirty() {
-        changes++;
-        if (dirty) {
+        changeCount++;
+        if (isDirty) {
             return;
         }
 
-        dirty = true;
-        dirtySince = clock.getAsLong();
+        isDirty = true;
+        dirtySinceMillis = clock.getAsLong();
     }
 
-    public boolean dirty() {
-        return dirty;
+    public boolean isDirty() {
+        return isDirty;
     }
 
     public void save(CellStore store) {
@@ -74,15 +74,15 @@ public final class CellHandle {
             Cell loaded;
             long encoded;
             synchronized (this) {
-                if (!dirty || cell == null) {
+                if (!isDirty || cell == null) {
                     return;
                 }
 
                 loaded = cell;
-                encoded = changes;
+                encoded = changeCount;
             }
 
-            if (!latch.claimWrite()) {
+            if (!latch.tryClaimWrite()) {
                 return;
             }
 
@@ -106,7 +106,7 @@ public final class CellHandle {
 
         cellLock.lock();
         try {
-            occupancy = loaded.occupancy();
+            occupancy = loaded.getOccupancy();
             record = CellRecord.encode(loaded);
         } finally {
             cellLock.unlock();
@@ -116,28 +116,28 @@ public final class CellHandle {
     }
 
     private synchronized void saved(long encoded) {
-        retryAt = NO_RETRY;
-        if (changes == encoded) {
-            dirty = false;
+        retryAtMillis = NO_RETRY;
+        if (changeCount == encoded) {
+            isDirty = false;
         } else {
-            dirtySince = clock.getAsLong();
+            dirtySinceMillis = clock.getAsLong();
         }
     }
 
     private synchronized void failed() {
-        retryAt = clock.getAsLong() + RETRY_MILLIS;
+        retryAtMillis = clock.getAsLong() + RETRY_MILLIS;
     }
 
     synchronized void discard() {
-        dirty = false;
+        isDirty = false;
     }
 
-    long dirtySince() {
-        return dirtySince;
+    long getDirtySinceMillis() {
+        return dirtySinceMillis;
     }
 
     private synchronized void unqueue() {
-        queued = false;
+        isQueued = false;
     }
 
     synchronized void publish(Cell loaded) {
@@ -167,43 +167,43 @@ public final class CellHandle {
         return cell;
     }
 
-    synchronized boolean claimQueue() {
-        if (queued || !dirty) {
+    synchronized boolean tryClaimQueue() {
+        if (isQueued || !isDirty) {
             return false;
         }
 
-        queued = true;
+        isQueued = true;
         return true;
     }
 
-    synchronized boolean claimDue() {
-        if (queued || !dirty) {
+    synchronized boolean tryClaimDue() {
+        if (isQueued || !isDirty) {
             return false;
         }
 
         long now = clock.getAsLong();
-        boolean due = retryAt == NO_RETRY ? now - dirtySince >= DIRTY_CAP_MILLIS : now >= retryAt;
-        if (!due) {
+        boolean isDue = retryAtMillis == NO_RETRY ? now - dirtySinceMillis >= DIRTY_CAP_MILLIS : now >= retryAtMillis;
+        if (!isDue) {
             return false;
         }
 
-        queued = true;
+        isQueued = true;
         return true;
     }
 
-    int references() {
-        return references;
+    int getReferenceCount() {
+        return referenceCount;
     }
 
     void acquire() {
-        references++;
+        referenceCount++;
     }
 
     int release() {
-        if (references == 0) {
+        if (referenceCount == 0) {
             throw new IllegalStateException("Cell " + key + " was released more often than opened.");
         }
 
-        return --references;
+        return --referenceCount;
     }
 }

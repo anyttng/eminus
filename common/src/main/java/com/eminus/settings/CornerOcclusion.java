@@ -13,7 +13,7 @@ public enum CornerOcclusion {
         this.key = key;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 

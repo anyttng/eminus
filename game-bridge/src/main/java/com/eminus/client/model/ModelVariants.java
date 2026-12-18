@@ -37,11 +37,11 @@ public final class ModelVariants implements AutoCloseable {
         return new ModelVariants(gpu, gpu.buffer(LABEL, USAGE, (long) capacity * BYTES), capacity);
     }
 
-    public TexelView texels() {
+    public TexelView getTexels() {
         return texels;
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 

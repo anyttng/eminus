@@ -44,7 +44,7 @@ public final class CompositePass implements AutoCloseable {
     private static final Std140.Member FADE_START = BLOCK.add(Std140.Type.FLOAT, "FadeStart");
     private static final Std140.Member FADE_END = BLOCK.add(Std140.Type.FLOAT, "FadeEnd");
     private static final Std140.Member BIAS = BLOCK.add(Std140.Type.FLOAT, "DepthBias");
-    private static final int SIZE = BLOCK.size();
+    private static final int SIZE_BYTES = BLOCK.sealSizeBytes();
 
     private static final Location PIPELINE = new Location(Eminus.MODID, "far_composite");
     private static final String PASS_LABEL = "eminus-far-composite";
@@ -53,7 +53,7 @@ public final class CompositePass implements AutoCloseable {
     private static final String FAR_DEPTH = "FarDepth";
     private static final Set<BufferUsage> UNIFORM_USAGE = EnumSet.of(BufferUsage.UNIFORM, BufferUsage.COPY_DST);
     private static final long START_OF_BUFFER = 0L;
-    private static final int VERTICES = 3;
+    private static final int VERTEX_COUNT = 3;
 
     private final Gpu gpu;
     private final Pipeline pipeline;
@@ -69,11 +69,11 @@ public final class CompositePass implements AutoCloseable {
 
     public static CompositePass create(Gpu gpu, DepthConvention depth) {
         gpu.assertRenderThread();
-        return new CompositePass(gpu, gpu.pipeline(pipeline(depth, gpu.mainColor().format())),
-                gpu.buffer(UNIFORM_LABEL, UNIFORM_USAGE, SIZE));
+        return new CompositePass(gpu, gpu.pipeline(pipeline(depth, gpu.getMainColor().getFormat())),
+                gpu.buffer(UNIFORM_LABEL, UNIFORM_USAGE, SIZE_BYTES));
     }
 
-    public Pipeline pipeline() {
+    public Pipeline getPipeline() {
         return pipeline;
     }
 
@@ -85,10 +85,10 @@ public final class CompositePass implements AutoCloseable {
         try (Pass pass = gpu.pass(PassSpec.of(PASS_LABEL, gameColor, null)
                 .withDepth(gameDepth, OptionalDouble.empty()))) {
             pass.pipeline(pipeline);
-            pass.bind(BLOCK.name(), uniform);
-            pass.bind(FAR_COLOR, far.color(), Sampler.NEAREST);
-            pass.bind(FAR_DEPTH, far.depth(), Sampler.NEAREST);
-            pass.draw(VERTICES);
+            pass.bind(BLOCK.getName(), uniform);
+            pass.bind(FAR_COLOR, far.getColor(), Sampler.NEAREST);
+            pass.bind(FAR_DEPTH, far.getDepth(), Sampler.NEAREST);
+            pass.draw(VERTEX_COUNT);
         }
     }
 
@@ -102,17 +102,17 @@ public final class CompositePass implements AutoCloseable {
         FarProjection.reproject(gameViewProjection, farViewProjection, farInverse, reproject);
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer written = BLOCK.into(stack.malloc(SIZE))
+            ByteBuffer written = BLOCK.into(stack.malloc(SIZE_BYTES))
                     .putMat4(REPROJECT, reproject)
                     .putMat4(FAR_INVERSE, farInverse)
                     .putVec4(FOG_COLOR, fogColor)
-                    .putFloat(GAME_FOG_START, fog.gameFogStart())
-                    .putFloat(GAME_FOG_END, fog.gameFogEnd())
-                    .putFloat(FOG_REACH, fog.reach())
-                    .putFloat(FOG_START, fog.fogStart())
-                    .putFloat(FOG_END, fog.fogEnd())
-                    .putFloat(FADE_START, fog.fadeStart())
-                    .putFloat(FADE_END, fog.fadeEnd())
+                    .putFloat(GAME_FOG_START, fog.gameFogStartBlocks())
+                    .putFloat(GAME_FOG_END, fog.gameFogEndBlocks())
+                    .putFloat(FOG_REACH, fog.reachBlocks())
+                    .putFloat(FOG_START, fog.fogStartBlocks())
+                    .putFloat(FOG_END, fog.fogEndBlocks())
+                    .putFloat(FADE_START, fog.fadeStartBlocks())
+                    .putFloat(FADE_END, fog.fadeEndBlocks())
                     .putFloat(BIAS, DEPTH_BIAS)
                     .get();
             gpu.write(uniform, START_OF_BUFFER, written);
@@ -121,7 +121,7 @@ public final class CompositePass implements AutoCloseable {
 
     private static PipelineSpec pipeline(DepthConvention depth, Format colorFormat) {
         return depth.define(PipelineSpec.builder(PIPELINE, FULL_SCREEN_SHADER, FULL_SCREEN_SHADER)
-                        .withBinding(Binding.uniform(BLOCK.name()))
+                        .withBinding(Binding.uniform(BLOCK.getName()))
                         .withBinding(Binding.sampled(FAR_COLOR))
                         .withBinding(Binding.sampled(FAR_DEPTH)))
                 .withColorTarget(colorFormat, Blend.TRANSLUCENT_PREMULTIPLIED, true)

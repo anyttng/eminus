@@ -25,7 +25,7 @@ class PyramidDownsamplerTest {
 
     private static final int BIOME = 7;
     private static final int TOP_BIOME = 9;
-    private static final int HALF_SECTION = SectionPyramid.SECTION_SIDE / 2;
+    private static final int HALF_SECTION = SectionPyramid.SECTION_SIDE_BLOCKS / 2;
     private static final int SNOW_Y = 3;
     private static final int SEA_Y = 14;
 
@@ -33,13 +33,13 @@ class PyramidDownsamplerTest {
     private final FakeLayers layers = new FakeLayers(state -> state == WATER);
     private final StateOpacity opacities = new StateOpacity() {
         @Override
-        public int opacity(int stateId) {
-            return OPACITY[layers.layerBlock(stateId)];
+        public int getOpacity(int stateId) {
+            return OPACITY[layers.getLayerBlock(stateId)];
         }
 
         @Override
-        public boolean cover(int stateId) {
-            return layers.layerBlock(stateId) == SNOW;
+        public boolean isCover(int stateId) {
+            return layers.getLayerBlock(stateId) == SNOW;
         }
     };
 
@@ -81,13 +81,13 @@ class PyramidDownsamplerTest {
     @Test
     void leavesOverATrunkSurviveToTheTopLevel() {
         fill(VoxelEntry.AIR);
-        int corner = SectionPyramid.SECTION_SIDE - 1;
+        int corner = SectionPyramid.SECTION_SIDE_BLOCKS - 1;
 
         for (int y = 0; y < HALF_SECTION; y++) {
             set(corner, y, corner, entry(TRUNK));
         }
 
-        for (int y = HALF_SECTION; y < SectionPyramid.SECTION_SIDE; y++) {
+        for (int y = HALF_SECTION; y < SectionPyramid.SECTION_SIDE_BLOCKS; y++) {
             set(corner, y, corner, entry(LEAVES));
         }
 
@@ -106,9 +106,9 @@ class PyramidDownsamplerTest {
         PyramidDownsampler.build(pyramid, opacities, layers);
 
         long coarsest = at(DetailLevel.MAX, 0, 0, 0);
-        assertEquals(0, VoxelEntry.lowGap(coarsest));
-        assertEquals(SectionPyramid.SECTION_SIDE - 3, VoxelEntry.highGap(coarsest));
-        assertEquals(1, VoxelEntry.highGap(at(DetailLevel.MIN + 1, 0, 1, 0)));
+        assertEquals(0, VoxelEntry.lowGapBlocks(coarsest));
+        assertEquals(SectionPyramid.SECTION_SIDE_BLOCKS - 3, VoxelEntry.highGapBlocks(coarsest));
+        assertEquals(1, VoxelEntry.highGapBlocks(at(DetailLevel.MIN + 1, 0, 1, 0)));
     }
 
     @Test
@@ -119,15 +119,15 @@ class PyramidDownsamplerTest {
         PyramidDownsampler.build(pyramid, opacities, layers);
 
         long coarsest = at(DetailLevel.MAX, 0, 0, 0);
-        assertEquals(5, VoxelEntry.lowGap(coarsest));
-        assertEquals(SectionPyramid.SECTION_SIDE - 6, VoxelEntry.highGap(coarsest));
+        assertEquals(5, VoxelEntry.lowGapBlocks(coarsest));
+        assertEquals(SectionPyramid.SECTION_SIDE_BLOCKS - 6, VoxelEntry.highGapBlocks(coarsest));
     }
 
     @Test
     void aFlowerAboveTheGroundDoesNotLiftTheTop() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 set(x, 0, z, entry(STONE));
                 set(x, 1, z, entry(FLOWER));
             }
@@ -137,14 +137,14 @@ class PyramidDownsamplerTest {
 
         long coarsest = at(DetailLevel.MAX, 0, 0, 0);
         assertEquals(STONE, VoxelEntry.state(coarsest));
-        assertEquals(SectionPyramid.SECTION_SIDE - 1, VoxelEntry.highGap(coarsest));
+        assertEquals(SectionPyramid.SECTION_SIDE_BLOCKS - 1, VoxelEntry.highGapBlocks(coarsest));
     }
 
     @Test
     void waterAboveTheSeabedLiftsTheTopToItsSurface() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 set(x, 0, z, entry(STONE));
                 for (int y = 1; y < 7; y++) {
                     set(x, y, z, entry(WATER));
@@ -156,8 +156,8 @@ class PyramidDownsamplerTest {
 
         long coarsest = at(DetailLevel.MAX, 0, 0, 0);
         assertEquals(STONE, VoxelEntry.state(coarsest));
-        assertEquals(0, VoxelEntry.lowGap(coarsest));
-        assertEquals(SectionPyramid.SECTION_SIDE - 7, VoxelEntry.highGap(coarsest));
+        assertEquals(0, VoxelEntry.lowGapBlocks(coarsest));
+        assertEquals(SectionPyramid.SECTION_SIDE_BLOCKS - 7, VoxelEntry.highGapBlocks(coarsest));
     }
 
     @Test
@@ -169,15 +169,15 @@ class PyramidDownsamplerTest {
 
         long coarsest = at(DetailLevel.MAX, 0, 0, 0);
         assertEquals(FLOWER, VoxelEntry.state(coarsest));
-        assertEquals(7, VoxelEntry.lowGap(coarsest));
-        assertEquals(SectionPyramid.SECTION_SIDE - 8, VoxelEntry.highGap(coarsest));
+        assertEquals(7, VoxelEntry.lowGapBlocks(coarsest));
+        assertEquals(SectionPyramid.SECTION_SIDE_BLOCKS - 8, VoxelEntry.highGapBlocks(coarsest));
     }
 
     @Test
     void snowOnTheGroundWinsEveryLevelAtTheGroundsHeight() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 for (int y = 0; y < SNOW_Y; y++) {
                     set(x, y, z, entry(STONE));
                 }
@@ -194,8 +194,8 @@ class PyramidDownsamplerTest {
         for (int level = DetailLevel.MIN + 2; level <= DetailLevel.MAX; level++) {
             long coarse = at(level, 0, 0, 0);
             assertEquals(SNOW, VoxelEntry.state(coarse));
-            assertEquals(0, VoxelEntry.lowGap(coarse));
-            assertEquals(DetailLevel.blocksPerVoxel(level) - SNOW_Y - 1, VoxelEntry.highGap(coarse));
+            assertEquals(0, VoxelEntry.lowGapBlocks(coarse));
+            assertEquals(DetailLevel.blocksPerVoxel(level) - SNOW_Y - 1, VoxelEntry.highGapBlocks(coarse));
         }
     }
 
@@ -225,15 +225,15 @@ class PyramidDownsamplerTest {
 
         long merged = at(DetailLevel.MIN + 1, 0, 0, 0);
         assertEquals(SNOW, VoxelEntry.state(merged));
-        assertEquals(1, VoxelEntry.lowGap(merged));
-        assertEquals(0, VoxelEntry.highGap(merged));
+        assertEquals(1, VoxelEntry.lowGapBlocks(merged));
+        assertEquals(0, VoxelEntry.highGapBlocks(merged));
     }
 
     @Test
     void iceOverWaterStaysOneBlockOverTheWaterAtEveryCoarseLevel() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 sea(x, z);
                 set(x, SEA_Y, z, entry(ICE));
             }
@@ -244,16 +244,16 @@ class PyramidDownsamplerTest {
         for (int level = DetailLevel.MIN + 2; level <= DetailLevel.MAX; level++) {
             long coarse = at(level, 0, SectionPyramid.sideOf(level) - 1, 0);
             assertLayered(coarse, ICE, 1);
-            assertEquals(0, VoxelEntry.lowGap(coarse));
-            assertEquals(1, VoxelEntry.highGap(coarse));
+            assertEquals(0, VoxelEntry.lowGapBlocks(coarse));
+            assertEquals(1, VoxelEntry.highGapBlocks(coarse));
         }
     }
 
     @Test
     void iceAtTheEdgeOfItsFieldLayersOverTheOpenWaterBesideIt() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 sea(x, z);
                 set(x, SEA_Y, z, entry(WATER));
             }
@@ -268,8 +268,8 @@ class PyramidDownsamplerTest {
     @Test
     void snowOnIceOverWaterStandsOnTheIceOverTheWater() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 for (int y = 0; y < SEA_Y - 1; y++) {
                     set(x, y, z, entry(WATER));
                 }
@@ -283,15 +283,15 @@ class PyramidDownsamplerTest {
         for (int level = DetailLevel.MIN + 2; level <= DetailLevel.MAX; level++) {
             long coarse = at(level, 0, SectionPyramid.sideOf(level) - 1, 0);
             assertLayered(coarse, SNOW, 2);
-            assertEquals(1, VoxelEntry.highGap(coarse));
+            assertEquals(1, VoxelEntry.highGapBlocks(coarse));
         }
     }
 
     @Test
     void groundUnderTheWaterLeavesTheVoxelUnlayered() {
         fill(VoxelEntry.AIR);
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 set(x, SEA_Y - 2, z, entry(STONE));
                 set(x, SEA_Y - 1, z, entry(WATER));
                 set(x, SEA_Y, z, entry(ICE));
@@ -307,8 +307,8 @@ class PyramidDownsamplerTest {
     @Test
     void aVoxelWithGapsCarriesTheLightOfItsEmptyPart() {
         fill(VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, VoxelEntry.light(VoxelEntry.MAX_LIGHT, 6)));
-        for (int z = 0; z < SectionPyramid.SECTION_SIDE; z++) {
-            for (int x = 0; x < SectionPyramid.SECTION_SIDE; x++) {
+        for (int z = 0; z < SectionPyramid.SECTION_SIDE_BLOCKS; z++) {
+            for (int x = 0; x < SectionPyramid.SECTION_SIDE_BLOCKS; x++) {
                 set(x, 0, z, VoxelEntry.pack(STONE, BIOME, VoxelEntry.light(0, 0)));
             }
         }
@@ -345,9 +345,9 @@ class PyramidDownsamplerTest {
 
     private void assertLayered(long entry, int block, int blocks) {
         int state = VoxelEntry.state(entry);
-        assertEquals(blocks, layers.layerBlocks(state));
-        assertEquals(block, layers.layerBlock(state));
-        assertEquals(WATER, layers.layerFluid(state));
+        assertEquals(blocks, layers.getLayerBlocks(state));
+        assertEquals(block, layers.getLayerBlock(state));
+        assertEquals(WATER, layers.getLayerFluid(state));
     }
 
     private void sea(int x, int z) {
@@ -357,15 +357,15 @@ class PyramidDownsamplerTest {
     }
 
     private void fill(long entry) {
-        Arrays.fill(pyramid.level(DetailLevel.MIN), entry);
+        Arrays.fill(pyramid.getLevel(DetailLevel.MIN), entry);
     }
 
     private void set(int x, int y, int z, long entry) {
-        pyramid.level(DetailLevel.MIN)[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE, x, y, z)] = entry;
+        pyramid.getLevel(DetailLevel.MIN)[SectionPyramid.indexAt(SectionPyramid.SECTION_SIDE_BLOCKS, x, y, z)] = entry;
     }
 
     private long at(int level, int x, int y, int z) {
-        return pyramid.level(level)[SectionPyramid.indexAt(SectionPyramid.sideOf(level), x, y, z)];
+        return pyramid.getLevel(level)[SectionPyramid.indexAt(SectionPyramid.sideOf(level), x, y, z)];
     }
 
     private static long entry(int state) {

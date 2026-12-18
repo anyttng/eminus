@@ -1,19 +1,19 @@
 package com.eminus.handoff;
 
 public final class NearFieldOverride {
-    private static boolean applied;
+    private static boolean isApplied;
 
     public static void apply() {
-        applied = true;
+        isApplied = true;
     }
 
     public static void skip() {
-        applied = false;
+        isApplied = false;
     }
 
     // The last extract's decision, because work inside the next extract runs before the override is written again.
-    public static boolean applied() {
-        return applied;
+    public static boolean isApplied() {
+        return isApplied;
     }
 
     private NearFieldOverride() {

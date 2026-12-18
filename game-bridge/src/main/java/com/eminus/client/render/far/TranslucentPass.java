@@ -63,7 +63,7 @@ public final class TranslucentPass {
 
     public static TranslucentPass create(Gpu gpu, DepthConvention depth, VariantDraw variantDraw) {
         gpu.assertRenderThread();
-        Capabilities capabilities = gpu.capabilities();
+        Capabilities capabilities = gpu.getCapabilities();
         return new TranslucentPass(gpu, depth,
                 gpu.pipeline(FarQuads.inFrontOfOpaque(
                                 depthPipeline(FRONT_DEPTH_PIPELINE, depth, capabilities, variantDraw))
@@ -101,26 +101,26 @@ public final class TranslucentPass {
         }
 
         Draw draw = new Draw(arena, models, lightmap, atlas, commands, firstCommand, drawCount, frame, nearSections);
-        draw(FRONT_DEPTH_PASS_LABEL, frontDepth, target, target.frontDepth(), OptionalDouble.of(depth.farthest()),
+        draw(FRONT_DEPTH_PASS_LABEL, frontDepth, target, target.getFrontDepth(), OptionalDouble.of(depth.farthest()),
                 draw, pass -> {
                     bindDepth(pass, draw);
-                    FarQuads.bindOpaqueDepth(pass, target.depth());
+                    FarQuads.bindOpaqueDepth(pass, target.getDepth());
                 });
-        draw(SECOND_DEPTH_PASS_LABEL, secondDepth, target, target.secondDepth(),
+        draw(SECOND_DEPTH_PASS_LABEL, secondDepth, target, target.getSecondDepth(),
                 OptionalDouble.of(depth.farthest()), draw, pass -> {
                     bindDepth(pass, draw);
-                    FarQuads.bindOpaqueDepth(pass, target.depth());
-                    FarQuads.bindFrontDepth(pass, target.frontDepth());
+                    FarQuads.bindOpaqueDepth(pass, target.getDepth());
+                    FarQuads.bindFrontDepth(pass, target.getFrontDepth());
                 });
-        draw(BEHIND_PASS_LABEL, behind, target, target.depth(), OptionalDouble.empty(), draw, pass -> {
+        draw(BEHIND_PASS_LABEL, behind, target, target.getDepth(), OptionalDouble.empty(), draw, pass -> {
             bindColor(pass, draw);
-            FarQuads.bindFrontDepth(pass, target.secondDepth());
+            FarQuads.bindFrontDepth(pass, target.getSecondDepth());
         });
-        draw(SECOND_PASS_LABEL, front, target, target.secondDepth(), OptionalDouble.empty(), draw,
+        draw(SECOND_PASS_LABEL, front, target, target.getSecondDepth(), OptionalDouble.empty(), draw,
                 pass -> bindColor(pass, draw));
-        draw(FRONT_PASS_LABEL, front, target, target.frontDepth(), OptionalDouble.empty(), draw,
+        draw(FRONT_PASS_LABEL, front, target, target.getFrontDepth(), OptionalDouble.empty(), draw,
                 pass -> bindColor(pass, draw));
-        draw(DEPTH_PASS_LABEL, finalDepth, target, target.depth(), OptionalDouble.empty(), draw,
+        draw(DEPTH_PASS_LABEL, finalDepth, target, target.getDepth(), OptionalDouble.empty(), draw,
                 pass -> bindDepth(pass, draw));
     }
 
@@ -136,7 +136,7 @@ public final class TranslucentPass {
 
     private void draw(String label, Pipeline pipeline, FarTarget target, Texture depthAttachment,
             OptionalDouble clearDepth, Draw draw, Consumer<Pass> bind) {
-        try (Pass pass = gpu.pass(PassSpec.of(label, target.color(), null).withDepth(depthAttachment, clearDepth))) {
+        try (Pass pass = gpu.pass(PassSpec.of(label, target.getColor(), null).withDepth(depthAttachment, clearDepth))) {
             pass.pipeline(pipeline);
             bind.accept(pass);
             pass.drawIndexedIndirect(draw.commands(), draw.firstCommand(), draw.drawCount());

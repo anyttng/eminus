@@ -3,7 +3,7 @@ package com.eminus.client.beam;
 import com.eminus.beam.BeamWatch;
 
 public interface BeaconScan {
-    int eminus$lastCheckY();
+    int eminus$getLastCheckY();
 
-    BeamWatch eminus$beamWatch();
+    BeamWatch eminus$getBeamWatch();
 }

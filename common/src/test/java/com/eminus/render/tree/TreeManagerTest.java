@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
 class TreeManagerTest {
-    private static final int WORKER_THREADS = 2;
+    private static final int WORKER_THREAD_COUNT = 2;
     private static final long AWAIT_MILLIS = 10_000L;
     private static final int CELL_X = 1;
     private static final int CELL_Z = 3;
@@ -60,17 +60,17 @@ class TreeManagerTest {
     private static final int ONE_OCTANT = 0b1;
     private static final int ALL_OCTANTS = 0xFF;
     private static final int LOWEST_BELOW_TOP = DetailLevel.MAX - 1;
-    private static final int OLDER_QUADS = 2;
-    private static final int NEWER_QUADS = 3;
-    private static final int QUEUED_ROOTS = 800;
+    private static final int OLDER_QUAD_COUNT = 2;
+    private static final int NEWER_QUAD_COUNT = 3;
+    private static final int QUEUED_ROOT_COUNT = 800;
     private static final List<long[]> NO_ROWS = List.of();
-    private static final int COLLECTION_ATTEMPTS = 20;
+    private static final int COLLECTION_ATTEMPT_COUNT = 20;
     private static final long COLLECTION_PAUSE_MILLIS = 25L;
     private static final int BOUNDARY_CHUNK_X = CELL_X * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL / FarDistance.BLOCKS_PER_CHUNK;
     private static final int INTERIOR_CHUNK_Z = (int) EYE_Z / FarDistance.BLOCKS_PER_CHUNK;
 
     private final FakeCellStore store = new FakeCellStore();
-    private final WorkerHarness harness = new WorkerHarness(WORKER_THREADS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final Map<Long, Long> rootRequests = new HashMap<>();
@@ -95,7 +95,7 @@ class TreeManagerTest {
         FakeBuilds.Call first = builds.take();
         assertEquals(KEY, first.key());
         assertSame(handle, first.handle());
-        assertEquals(1, first.references());
+        assertEquals(1, first.referenceCount());
 
         change(open(KEY), FaceMask.NONE, EdgeMask.NONE);
         change(open(KEY), FaceMask.NONE, EdgeMask.NONE);
@@ -104,8 +104,8 @@ class TreeManagerTest {
         FakeBuilds.Call rebuilt = builds.take();
         assertEquals(KEY, rebuilt.key());
         assertSame(handle, rebuilt.handle());
-        assertEquals(2, rebuilt.references());
-        assertTrue(builds.idle());
+        assertEquals(2, rebuilt.referenceCount());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -118,8 +118,8 @@ class TreeManagerTest {
         manager.meshed(CellMesh.empty(KEY), first.request());
         FakeBuilds.Call rebuilt = builds.take();
 
-        CellMesh late = TestMeshes.of(KEY, OccupancyMask.EMPTY, OLDER_QUADS);
-        CellMesh newest = TestMeshes.of(KEY, OccupancyMask.EMPTY, NEWER_QUADS);
+        CellMesh late = TestMeshes.of(KEY, OccupancyMask.EMPTY, OLDER_QUAD_COUNT);
+        CellMesh newest = TestMeshes.of(KEY, OccupancyMask.EMPTY, NEWER_QUAD_COUNT);
         manager.meshed(late, first.request());
         manager.meshed(newest, rebuilt.request());
 
@@ -139,16 +139,16 @@ class TreeManagerTest {
 
         TreeBatch batch = awaitBatch(taken -> !taken.meshes().isEmpty());
         assertEquals(List.of(mesh), batch.meshes());
-        assertNull(manager.batches().take());
-        assertTrue(builds.idle());
+        assertNull(manager.getBatches().take());
+        assertTrue(builds.isIdle());
     }
 
     @Test
     void theRenderListCarriesEveryMeshedNodeOnceWithItsNewestMesh() {
         startRing();
 
-        CellMesh first = TestMeshes.of(KEY, OccupancyMask.EMPTY, OLDER_QUADS);
-        CellMesh second = TestMeshes.of(KEY, OccupancyMask.EMPTY, NEWER_QUADS);
+        CellMesh first = TestMeshes.of(KEY, OccupancyMask.EMPTY, OLDER_QUAD_COUNT);
+        CellMesh second = TestMeshes.of(KEY, OccupancyMask.EMPTY, NEWER_QUAD_COUNT);
         manager.meshed(first, rootRequests.get(KEY));
         manager.meshed(second, rootRequests.get(KEY));
         List<MeshSummary> listed = awaitRenderList(frame(EYE_X, EYE_Z),
@@ -181,7 +181,7 @@ class TreeManagerTest {
     @Test
     void aFullQueueOfRootBuildsStillLetsTheNodeUnderTheCameraRequestItsChildren() {
         startRing();
-        builds.backlog(QUEUED_ROOTS);
+        builds.backlog(QUEUED_ROOT_COUNT);
         manager.meshed(TestMeshes.of(KEY, ONE_OCTANT), rootRequests.get(KEY));
         manager.frame(close(EYE_X, EYE_Z));
 
@@ -212,8 +212,8 @@ class TreeManagerTest {
         FakeBuilds.Call neighbor = builds.take();
         assertEquals(WEST, neighbor.key());
         assertNull(neighbor.handle());
-        assertEquals(0, neighbor.references());
-        assertTrue(builds.idle());
+        assertEquals(0, neighbor.referenceCount());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -225,7 +225,7 @@ class TreeManagerTest {
 
         assertEquals(KEY, builds.take().key());
         assertEquals(WEST, builds.take().key());
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -241,7 +241,7 @@ class TreeManagerTest {
         FakeBuilds.Call neighbor = builds.take();
         assertEquals(KEY, neighbor.key());
         assertNull(neighbor.handle());
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -255,7 +255,7 @@ class TreeManagerTest {
         FakeBuilds.Call above = builds.take();
         assertEquals(KEY, above.key());
         assertNull(above.handle());
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -267,7 +267,7 @@ class TreeManagerTest {
 
         assertSame(handle, builds.takeRelease().handle());
         syncMessages();
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -279,7 +279,7 @@ class TreeManagerTest {
         long first = builds.take().key();
         long second = builds.take().key();
         assertEquals(Set.of(KEY, WEST), Set.of(first, second));
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -289,8 +289,8 @@ class TreeManagerTest {
 
         FakeBuilds.Release released = builds.takeRelease();
         assertSame(handle, released.handle());
-        assertEquals(1, released.references());
-        assertTrue(builds.idle());
+        assertEquals(1, released.referenceCount());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -307,7 +307,7 @@ class TreeManagerTest {
         harness.run(() -> {
             cache.release(Objects.requireNonNull(building.handle()));
             for (FakeBuilds.Release release : builds.drainReleases()) {
-                for (int reference = 0; reference < release.references(); reference++) {
+                for (int reference = 0; reference < release.referenceCount(); reference++) {
                     cache.release(release.handle());
                 }
             }
@@ -324,7 +324,7 @@ class TreeManagerTest {
 
         FakeBuilds.Release released = builds.takeRelease();
         assertSame(handle, released.handle());
-        assertEquals(1, released.references());
+        assertEquals(1, released.referenceCount());
     }
 
     @Test
@@ -337,7 +337,7 @@ class TreeManagerTest {
 
         manager.frame(frame(EYE_X, EYE_Z));
         syncMessages();
-        assertEquals(2, manager.walks());
+        assertEquals(2, manager.getWalkCount());
 
         manager.frame(frame(EYE_X + ONE_BLOCK, EYE_Z));
         awaitWalks(3);
@@ -354,7 +354,7 @@ class TreeManagerTest {
         manager.meshed(TestMeshes.of(WEST, ONE_OCTANT), rootRequests.get(WEST));
         manager.frame(east(EYE_X + ONE_BLOCK));
         awaitWalks(2);
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
 
         manager.frame(east(EYE_X + ONE_BLOCK));
         FakeBuilds.Call request = builds.take();
@@ -364,11 +364,11 @@ class TreeManagerTest {
         manager.meshed(CellMesh.empty(request.key()), request.request());
         manager.frame(east(EYE_X + ONE_BLOCK));
         awaitWalks(4);
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
 
         manager.frame(east(EYE_X + ONE_BLOCK));
         syncMessages();
-        assertEquals(4, manager.walks());
+        assertEquals(4, manager.getWalkCount());
     }
 
     @Test
@@ -380,7 +380,7 @@ class TreeManagerTest {
         awaitWalks(2);
 
         manager.frame(east(EYE_X + ONE_BLOCK));
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             FakeBuilds.Call child = builds.take();
             manager.meshed(TestMeshes.of(child.key(), ALL_OCTANTS), child.request());
         }
@@ -392,14 +392,14 @@ class TreeManagerTest {
 
         manager.meshed(TestMeshes.of(KEY, ALL_OCTANTS), rootRequests.get(KEY));
         manager.frame(east(EYE_X + ONE_BLOCK));
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             FakeBuilds.Call inView = builds.take();
             assertEquals(KEY, CellKey.parent(inView.key()));
             assertEquals(ProjectedSize.CONTAINS_CAMERA, inView.priority());
         }
 
         syncMessages();
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     @Test
@@ -409,7 +409,7 @@ class TreeManagerTest {
         manager.meshed(TestMeshes.of(WEST, ONE_OCTANT), rootRequests.get(WEST));
         manager.frame(FakeCameras.underPressure(east(EYE_X + ONE_BLOCK)));
         awaitWalks(2);
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
 
         manager.frame(east(EYE_X + ONE_BLOCK));
         assertEquals(CellKey.child(WEST, 0), builds.take().key());
@@ -433,8 +433,8 @@ class TreeManagerTest {
         TreeState state = manager.snapshot().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
         Map<String, Long> churn = manager.churn().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
 
-        assertEquals(1L, state.pressureEvictions());
-        assertTrue(builds.idle());
+        assertEquals(1L, state.pressureEvictionCount());
+        assertTrue(builds.isIdle());
         assertEquals(0L, churn.get(TreeChurn.REQUESTED_AGAIN));
         assertEquals(1L, churn.get(TreeChurn.EVICTED_FAR));
         assertEquals(0L, churn.get(TreeChurn.HORIZON));
@@ -452,15 +452,15 @@ class TreeManagerTest {
         awaitRenderList(close(EYE_X + ONE_BLOCK, EYE_Z), list -> list.meshes().contains(child.summary()),
                 meshes -> { });
         manager.snapshot().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
-        assertFalse(manager.horizonBounded());
+        assertFalse(manager.isHorizonBounded());
 
         manager.frame(FakeCameras.underPressure(close(EYE_X + 2 * ONE_BLOCK, EYE_Z)));
         manager.snapshot().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
         manager.frame(close(EYE_X + 2 * ONE_BLOCK, EYE_Z));
         TreeState state = manager.snapshot().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
 
-        assertEquals(1L, state.pressureEvictions());
-        assertTrue(manager.horizonBounded());
+        assertEquals(1L, state.pressureEvictionCount());
+        assertTrue(manager.isHorizonBounded());
     }
 
     @Test
@@ -469,7 +469,7 @@ class TreeManagerTest {
         manager.meshed(TestMeshes.of(KEY, ONE_OCTANT), rootRequests.get(KEY));
         manager.frame(FakeCameras.underPressure(close(EYE_X, EYE_Z)));
         awaitWalks(2);
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
 
         manager.frame(close(EYE_X, EYE_Z));
         assertEquals(KEY, CellKey.parent(builds.take().key()));
@@ -480,7 +480,7 @@ class TreeManagerTest {
     void aTableFilledOutOfViewGivesWayToTheNodesInView() throws Exception {
         manager.stop();
         manager = TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN),
-                RING_COLUMNS + OccupancyMask.OCTANTS);
+                RING_COLUMNS + OccupancyMask.OCTANT_COUNT);
         startRing();
         manager.meshed(CellMesh.empty(KEY), rootRequests.get(KEY));
         manager.meshed(TestMeshes.of(WEST, ALL_OCTANTS), rootRequests.get(WEST));
@@ -488,7 +488,7 @@ class TreeManagerTest {
         awaitWalks(2);
 
         manager.frame(east(EYE_X + ONE_BLOCK));
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             FakeBuilds.Call behind = builds.take();
             assertEquals(WEST, CellKey.parent(behind.key()));
             manager.meshed(TestMeshes.of(behind.key(), OccupancyMask.EMPTY), behind.request());
@@ -499,12 +499,12 @@ class TreeManagerTest {
         syncMessages();
         manager.frame(east(EYE_X + ONE_BLOCK));
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             assertEquals(KEY, CellKey.parent(builds.take().key()));
         }
 
         TreeState state = manager.snapshot().get(AWAIT_MILLIS, TimeUnit.MILLISECONDS);
-        assertEquals(OccupancyMask.OCTANTS, state.pressureEvictions());
+        assertEquals(OccupancyMask.OCTANT_COUNT, state.pressureEvictionCount());
     }
 
     @Test
@@ -516,7 +516,7 @@ class TreeManagerTest {
 
         manager.frame(frame(EYE_X + TELEPORT, EYE_Z));
 
-        awaitBatch(taken -> taken.evicted().contains(KEY));
+        awaitBatch(taken -> taken.getEvicted().contains(KEY));
     }
 
     @Test
@@ -537,7 +537,7 @@ class TreeManagerTest {
     }
 
     private static void assertCleared(WeakReference<CellMesh> mesh) {
-        for (int attempt = 0; attempt < COLLECTION_ATTEMPTS; attempt++) {
+        for (int attempt = 0; attempt < COLLECTION_ATTEMPT_COUNT; attempt++) {
             System.gc();
             if (mesh.refersTo(null)) {
                 return;
@@ -571,7 +571,7 @@ class TreeManagerTest {
 
         assertTrue(rootRequests.containsKey(KEY));
         assertTrue(rootRequests.containsKey(WEST));
-        assertTrue(builds.idle());
+        assertTrue(builds.isIdle());
     }
 
     private void settleRing() {
@@ -582,9 +582,9 @@ class TreeManagerTest {
         builds.takeRelease();
     }
 
-    private void settleRingReadingBelow(boolean readsBelow) {
+    private void settleRingReadingBelow(boolean isReadingBelow) {
         startRing();
-        manager.meshed(CellMesh.empty(KEY).readingBelow(readsBelow), rootRequests.get(KEY));
+        manager.meshed(CellMesh.empty(KEY).readingBelow(isReadingBelow), rootRequests.get(KEY));
         manager.meshed(CellMesh.empty(WEST), rootRequests.get(WEST));
         syncMessages();
     }
@@ -614,18 +614,18 @@ class TreeManagerTest {
         return harness.call(() -> cache.open(key));
     }
 
-    private void awaitWalks(long walks) {
-        await(() -> manager.walks() >= walks, "The tree did not reach walk " + walks);
-        assertEquals(walks, manager.walks());
+    private void awaitWalks(long walkCount) {
+        await(() -> manager.getWalkCount() >= walkCount, "The tree did not reach walk " + walkCount);
+        assertEquals(walkCount, manager.getWalkCount());
     }
 
     // A batch the tree built while the slot was full is offered only after its next message, and describing no rows changes nothing else.
     @SuppressWarnings("FutureReturnValueIgnored")
     private TreeBatch awaitBatch(Predicate<TreeBatch> ready) {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
 
-        while (System.nanoTime() < deadline) {
-            TreeBatch batch = manager.batches().take();
+        while (System.nanoTime() < deadlineNanos) {
+            TreeBatch batch = manager.getBatches().take();
             if (batch != null) {
                 if (ready.test(batch)) {
                     return batch;
@@ -643,14 +643,14 @@ class TreeManagerTest {
     // Frames keep coming while the render thread waits, and each one lets the tree re-offer a held batch.
     private RenderList awaitRenderList(CameraFrame frame, Predicate<RenderList> ready,
             Consumer<List<CellMesh>> uploaded) {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
 
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadlineNanos) {
             manager.frame(frame);
-            TreeBatch batch = manager.batches().take();
+            TreeBatch batch = manager.getBatches().take();
             if (batch != null) {
                 uploaded.accept(batch.meshes());
-                RenderList list = batch.renderList();
+                RenderList list = batch.getRenderList();
                 if (list != null && ready.test(list)) {
                     return list;
                 }
@@ -663,10 +663,10 @@ class TreeManagerTest {
     }
 
     private static void await(BooleanSupplier ready, String failure) {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_MILLIS);
 
         while (!ready.getAsBoolean()) {
-            if (System.nanoTime() >= deadline) {
+            if (System.nanoTime() >= deadlineNanos) {
                 throw new IllegalStateException(failure + " within " + AWAIT_MILLIS + " ms.");
             }
 

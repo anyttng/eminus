@@ -24,7 +24,7 @@ class GameQuadsTest {
     private static final int VERTEX_INTS = 8;
     private static final int UV_INT = 4;
     private static final int TINT_LAYER = 2;
-    private static final int SIDES = 7;
+    private static final int SIDE_COUNT = 7;
     private static final long SEED = 42L;
     private static final float[][] CORNERS = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 0.0F},
             {0.0F, 1.0F, 0.0F}};
@@ -41,16 +41,16 @@ class GameQuadsTest {
 
         ModelQuad quad = GameQuads.of(new LayeredQuad(game, true, true, true));
 
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
             float[] position = CORNERS[corner];
-            assertEquals(new Vector3f(position[0], position[1], position[2]), quad.corner(corner), "corner " + corner);
-            assertEquals(UVS[corner * 2], quad.u(corner), "u " + corner);
-            assertEquals(UVS[corner * 2 + 1], quad.v(corner), "v " + corner);
+            assertEquals(new Vector3f(position[0], position[1], position[2]), quad.getCorner(corner), "corner " + corner);
+            assertEquals(UVS[corner * 2], quad.getU(corner), "u " + corner);
+            assertEquals(UVS[corner * 2 + 1], quad.getV(corner), "v " + corner);
         }
 
         assertEquals(TINT_LAYER, quad.tintLayer());
-        assertTrue(quad.tinted());
-        assertTrue(quad.translucent());
+        assertTrue(quad.isTinted());
+        assertTrue(quad.isTranslucent());
         assertEquals(0, quad.emission());
         assertSame(Direction.EAST, quad.face());
         assertEquals(new GameSprite(null, true), quad.sprite());
@@ -61,8 +61,8 @@ class GameQuadsTest {
         ModelQuad quad = GameQuads.of(new LayeredQuad(quad(Direction.UP, ModelQuad.NO_TINT), false, true, true));
 
         assertEquals(ModelQuad.NO_TINT, quad.tintLayer());
-        assertFalse(quad.tinted());
-        assertFalse(quad.translucent());
+        assertFalse(quad.isTinted());
+        assertFalse(quad.isTranslucent());
     }
 
     @Test
@@ -107,15 +107,15 @@ class GameQuadsTest {
         }, new ArrayList<>());
 
         long expected = RandomSource.create(SEED).nextLong();
-        assertEquals(SIDES, draws.size());
+        assertEquals(SIDE_COUNT, draws.size());
         for (long draw : draws) {
             assertEquals(expected, draw);
         }
     }
 
     private static BakedQuad quad(Direction face, int tintLayer) {
-        int[] vertices = new int[ModelQuad.CORNERS * VERTEX_INTS];
-        for (int corner = 0; corner < ModelQuad.CORNERS; corner++) {
+        int[] vertices = new int[ModelQuad.CORNER_COUNT * VERTEX_INTS];
+        for (int corner = 0; corner < ModelQuad.CORNER_COUNT; corner++) {
             int base = corner * VERTEX_INTS;
             for (int axis = 0; axis < CORNERS[corner].length; axis++) {
                 vertices[base + axis] = Float.floatToRawIntBits(CORNERS[corner][axis]);

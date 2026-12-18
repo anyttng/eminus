@@ -24,49 +24,49 @@ import com.eminus.model.ModelSource;
 import org.junit.jupiter.api.Test;
 
 class ModelPublisherTest {
-    private static final int MODELS = 3000;
-    private static final int MAX_TEXTURE_SIDE = 16384;
+    private static final int MODEL_COUNT = 3000;
+    private static final int MAX_TEXTURE_SIDE_TEXELS = 16384;
     private static final int OPAQUE = 0xFF00_0000;
     private static final int CALL_CEILING = 1_000_000;
     private static final int START_CELLS = ModelPublisher.START_ATLAS_CELLS_PER_SIDE;
-    private static final int START_MODELS = START_CELLS * START_CELLS / BakedModel.FACE_COUNT;
+    private static final int START_MODEL_COUNT = START_CELLS * START_CELLS / BakedModel.FACE_COUNT;
 
     @Test
     void oneFrameLeavesWorkForTheNext() {
         RecordingGpu recording = new RecordingGpu();
-        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODELS), 0);
+        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODEL_COUNT), 0);
 
         publisher.publish();
 
-        assertTrue(publisher.published() < MODELS);
-        assertFalse(publisher.covers(MODELS));
+        assertTrue(publisher.getPublishedCount() < MODEL_COUNT);
+        assertFalse(publisher.isCovering(MODEL_COUNT));
     }
 
     @Test
     void everyPublishedModelIsInTheAtlasAfterEveryFrame() {
         RecordingGpu recording = new RecordingGpu();
-        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODELS), 0);
+        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODEL_COUNT), 0);
 
-        int calls = 0;
-        while (!publisher.covers(MODELS) && calls < CALL_CEILING) {
+        int callCount = 0;
+        while (!publisher.isCovering(MODEL_COUNT) && callCount < CALL_CEILING) {
             publisher.publish();
-            calls++;
+            callCount++;
             assertAtlasHolds(recording, publisher);
         }
 
-        assertEquals(MODELS, publisher.published());
+        assertEquals(MODEL_COUNT, publisher.getPublishedCount());
     }
 
     @Test
     void theAtlasGrowsOnceToFitWhatIsBaked() {
         RecordingGpu recording = new RecordingGpu();
-        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODELS), 0);
+        ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODEL_COUNT), 0);
 
         publisher.publishAll();
 
-        assertEquals(MODELS, publisher.published());
-        assertEquals(1, publisher.growths());
-        assertEquals(START_MODELS, publisher.reuploaded());
+        assertEquals(MODEL_COUNT, publisher.getPublishedCount());
+        assertEquals(1, publisher.getGrowthCount());
+        assertEquals(START_MODEL_COUNT, publisher.getReuploadCount());
         assertAtlasHolds(recording, publisher);
     }
 
@@ -75,26 +75,26 @@ class ModelPublisherTest {
         RecordingGpu recording = new RecordingGpu();
         List<BakedModel> baked = new ArrayList<>();
         ModelPublisher publisher = ModelPublisher.start(recording.gpu(), source(baked), 0);
-        int first = START_MODELS;
+        int first = START_MODEL_COUNT;
         addModels(baked, first);
         publisher.publishAll();
-        Texture small = publisher.atlas().color();
+        Texture small = publisher.getAtlas().getColor();
 
         addModels(baked, 1);
         publisher.publishAll();
 
-        assertEquals(first + 1, publisher.published());
-        assertEquals(first, publisher.reuploaded());
-        assertTrue(recording.closed(small));
+        assertEquals(first + 1, publisher.getPublishedCount());
+        assertEquals(first, publisher.getReuploadCount());
+        assertTrue(recording.isClosed(small));
         assertAtlasHolds(recording, publisher);
     }
 
     private static void assertAtlasHolds(RecordingGpu recording, ModelPublisher publisher) {
-        Texture color = publisher.atlas().color();
-        assertFalse(recording.closed(color));
+        Texture color = publisher.getAtlas().getColor();
+        assertFalse(recording.isClosed(color));
         Set<Integer> cells = recording.cells(color);
-        for (int cell = 0; cell < publisher.published() * BakedModel.FACE_COUNT; cell++) {
-            assertTrue(cells.contains(cell), "cell " + cell + " of " + publisher.published() + " published models");
+        for (int cell = 0; cell < publisher.getPublishedCount() * BakedModel.FACE_COUNT; cell++) {
+            assertTrue(cells.contains(cell), "cell " + cell + " of " + publisher.getPublishedCount() + " published models");
         }
     }
 
@@ -113,12 +113,12 @@ class ModelPublisherTest {
     private static ModelSource source(List<BakedModel> baked) {
         return new ModelSource() {
             @Override
-            public int modelCount() {
+            public int getModelCount() {
                 return baked.size();
             }
 
             @Override
-            public BakedModel model(int modelId) {
+            public BakedModel getModel(int modelId) {
                 return baked.get(modelId);
             }
         };
@@ -137,22 +137,22 @@ class ModelPublisherTest {
             return cells.getOrDefault(texture, Set.of());
         }
 
-        boolean closed(Texture texture) {
+        boolean isClosed(Texture texture) {
             return closed.contains(texture);
         }
 
         private Object answer(Method method, Object[] arguments) {
             return switch (method.getName()) {
                 case "assertRenderThread" -> null;
-                case "maxTextureSide" -> MAX_TEXTURE_SIDE;
+                case "getMaxTextureSideTexels" -> MAX_TEXTURE_SIDE_TEXELS;
                 case "buffer" -> stub(Buffer.class);
                 case "texelView" -> stub(TexelView.class);
                 case "texture" -> new RecordedTexture((Format) arguments[2], (int) arguments[3]);
                 case "write" -> {
                     if (arguments[0] instanceof Texture texture && (int) arguments[1] == 0) {
-                        int cellsPerSide = texture.width() / BakedModel.FACE_SIDE;
-                        int cell = (int) arguments[3] / BakedModel.FACE_SIDE * cellsPerSide
-                                + (int) arguments[2] / BakedModel.FACE_SIDE;
+                        int cellsPerSide = texture.getWidthTexels() / BakedModel.FACE_SIDE_TEXELS;
+                        int cell = (int) arguments[3] / BakedModel.FACE_SIDE_TEXELS * cellsPerSide
+                                + (int) arguments[2] / BakedModel.FACE_SIDE_TEXELS;
                         cells.computeIfAbsent(texture, written -> new HashSet<>()).add(cell);
                     }
 
@@ -169,25 +169,25 @@ class ModelPublisherTest {
 
         private final class RecordedTexture implements Texture {
             private final Format format;
-            private final int side;
+            private final int sideTexels;
 
-            private RecordedTexture(Format format, int side) {
+            private RecordedTexture(Format format, int sideTexels) {
                 this.format = format;
-                this.side = side;
+                this.sideTexels = sideTexels;
             }
 
             @Override
-            public int width() {
-                return side;
+            public int getWidthTexels() {
+                return sideTexels;
             }
 
             @Override
-            public int height() {
-                return side;
+            public int getHeightTexels() {
+                return sideTexels;
             }
 
             @Override
-            public Format format() {
+            public Format getFormat() {
                 return format;
             }
 

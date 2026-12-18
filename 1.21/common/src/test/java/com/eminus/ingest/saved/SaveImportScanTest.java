@@ -12,6 +12,7 @@ import com.eminus.VanillaBootstrap;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateTable;
 import com.eminus.cell.cache.CellCache;
 import com.eminus.ingest.CellMerger;
@@ -35,7 +36,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class SaveImportScanTest {
-    private static final int WORKERS = 2;
+    private static final int WORKER_COUNT = 2;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int RADIUS_CHUNKS = 64;
@@ -45,7 +46,7 @@ class SaveImportScanTest {
     private static final long SCAN_REACHES_COVERAGE_MILLIS = 300L;
     private static final long TICK_BUDGET_SECONDS = 2L;
 
-    private final WorkerHarness harness = new WorkerHarness(WORKERS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_COUNT);
     private final CountDownLatch regionsListed = new CountDownLatch(1);
     private final CountDownLatch coverageHeld = new CountDownLatch(1);
     private final CountDownLatch releaseCoverage = new CountDownLatch(1);
@@ -79,12 +80,12 @@ class SaveImportScanTest {
         }, "game-thread-stand-in");
         game.setDaemon(true);
         game.start();
-        boolean returned = ticked.await(TICK_BUDGET_SECONDS, TimeUnit.SECONDS);
+        boolean hasReturned = ticked.await(TICK_BUDGET_SECONDS, TimeUnit.SECONDS);
 
         releaseCoverage.countDown();
         holder.join(TimeUnit.SECONDS.toMillis(AWAIT_SECONDS));
         importer.stop();
-        assertTrue(returned, "tick waited for the scan while the scan stood inside a coverage read");
+        assertTrue(hasReturned, "tick waited for the scan while the scan stood inside a coverage read");
     }
 
     private Thread holdCoverage(ColumnCoverage coverage) throws InterruptedException {
@@ -107,7 +108,7 @@ class SaveImportScanTest {
     private static IngestService ingest(WorkService<SectionPyramid> service, ColumnCoverage coverage) {
         AtomicLong clock = new AtomicLong();
         CellCache cells = new CellCache(new FakeCellStore(), handle -> { }, clock::get);
-        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL,
+        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL, NoBurial.RULE,
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
         return new IngestService(service, new StateTable(new Dictionary<>((id, value) -> { })),
                 new Dictionary<>((id, value) -> { }), merger, coverage,
@@ -116,7 +117,7 @@ class SaveImportScanTest {
 
     private final class OneRegion implements SaveSource {
         @Override
-        public LongSet regions() {
+        public LongSet listRegions() {
             regionsListed.countDown();
             return new LongOpenHashSet(new long[] {ChunkPos.asLong(0, 0)});
         }

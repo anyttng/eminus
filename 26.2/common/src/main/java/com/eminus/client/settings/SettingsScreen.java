@@ -39,8 +39,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends DraftOptionsScreen {
-    private static final boolean APPLY_ON_RELEASE = false;
-    private static final boolean STEPPED = true;
+    private static final boolean SHOULD_APPLY_ON_RELEASE = false;
+    private static final boolean IS_STEPPED = true;
 
     private final OptionInstance<Boolean> ingestion;
     private final OptionInstance<LodChoice> lodChoice;
@@ -53,51 +53,51 @@ public final class SettingsScreen extends DraftOptionsScreen {
     private final OptionInstance<Boolean> lodAnimations;
 
     public SettingsScreen(Screen lastScreen) {
-        super(lastScreen, Component.translatable(TITLE_KEY), SettingsDraft.of(SettingsService.get()), HOLDS_DRAFT,
+        super(lastScreen, Component.translatable(TITLE_KEY), SettingsDraft.of(SettingsService.get()), IS_HOLDING_DRAFT,
                 DraftOptionsScreen::open);
 
-        Settings settings = this.draft.settings();
+        Settings settings = this.draft.getSettings();
 
         this.ingestion = OptionInstance.createBoolean(INGESTION_KEY, tooltip(SettingsText.toggleHint(INGESTION_KEY)),
-                settings.ingestion(), value -> this.editFromOptions());
+                settings.isIngestionOn(), isOn -> this.editFromOptions());
         this.lodChoice = new OptionInstance<>(LOD_QUALITY_KEY,
                 tooltip(SettingsText.withCost(SettingsText.lodChoiceHint(), OptionCost.LOD_QUALITY)),
-                (caption, value) -> Options.genericValueLabel(caption, SettingsText.lodChoice(value)),
-                coarseToFine(SliderPositions.LAST_LOD_CHOICE, SliderPositions::lodChoice,
+                (caption, isOn) -> Options.genericValueLabel(caption, SettingsText.lodChoice(isOn)),
+                coarseToFine(SliderPositions.LAST_LOD_CHOICE, SliderPositions::getLodChoice,
                         SliderPositions::lodChoicePosition),
-                settings.lodChoice(), value -> this.editFromOptions());
+                settings.lodChoice(), isOn -> this.editFromOptions());
         this.farRenderCells = new OptionInstance<>(FAR_RENDER_CELLS_KEY,
                 tooltip(SettingsText.withCost(SettingsText.hint(FAR_RENDER_CELLS_KEY), OptionCost.LOD_DISTANCE)),
-                (caption, value) -> Options.genericValueLabel(caption, SettingsText.farRenderDistance(value)),
+                (caption, isOn) -> Options.genericValueLabel(caption, SettingsText.farRenderDistance(isOn)),
                 new OptionInstance.IntRange(Settings.MIN_FAR_RENDER_CELLS, Settings.MAX_FAR_RENDER_CELLS,
-                        APPLY_ON_RELEASE),
-                settings.farRenderCells(), value -> this.editFromOptions());
+                        SHOULD_APPLY_ON_RELEASE),
+                settings.farRenderCells(), isOn -> this.editFromOptions());
         this.workerThreads = new OptionInstance<>(WORKER_THREADS_KEY, tooltip(WORKER_THREADS_KEY),
-                (caption, value) -> Options.genericValueLabel(caption, value),
-                new OptionInstance.IntRange(Settings.MIN_WORKER_THREADS, Settings.MAX_WORKER_THREADS,
-                        APPLY_ON_RELEASE),
-                settings.workerThreads(), value -> this.editFromOptions());
+                (caption, isOn) -> Options.genericValueLabel(caption, isOn),
+                new OptionInstance.IntRange(Settings.MIN_WORKER_THREAD_COUNT, Settings.MAX_WORKER_THREAD_COUNT,
+                        SHOULD_APPLY_ON_RELEASE),
+                settings.workerThreadCount(), isOn -> this.editFromOptions());
         this.detailDistance = new OptionInstance<>(DETAIL_DISTANCE_KEY,
-                value -> Tooltip.create(SettingsText.detailDistanceHint()),
-                (caption, value) -> Options.genericValueLabel(caption, SettingsText.detailDistance(value)),
-                coarseToFine(SliderPositions.LAST_DETAIL_DISTANCE, SliderPositions::detailDistance,
+                isOn -> Tooltip.create(SettingsText.detailDistanceHint()),
+                (caption, isOn) -> Options.genericValueLabel(caption, SettingsText.detailDistance(isOn)),
+                coarseToFine(SliderPositions.LAST_DETAIL_DISTANCE, SliderPositions::getDetailDistance,
                         SliderPositions::detailDistancePosition),
-                settings.detailDistance(), value -> this.editFromOptions());
-        this.fog = OptionInstance.createBoolean(FOG_KEY, tooltip(SettingsText.toggleHint(FOG_KEY)), settings.fog(),
-                value -> this.editFromOptions());
-        this.fade = OptionInstance.createBoolean(FADE_KEY, tooltip(SettingsText.toggleHint(FADE_KEY)), settings.fade(),
-                value -> this.editFromOptions());
+                settings.detailDistance(), isOn -> this.editFromOptions());
+        this.fog = OptionInstance.createBoolean(FOG_KEY, tooltip(SettingsText.toggleHint(FOG_KEY)), settings.hasFog(),
+                isOn -> this.editFromOptions());
+        this.fade = OptionInstance.createBoolean(FADE_KEY, tooltip(SettingsText.toggleHint(FADE_KEY)), settings.hasFade(),
+                isOn -> this.editFromOptions());
         this.shaderPackLod = new OptionInstance<>(SHADER_PACK_LOD_KEY,
                 tooltip(SettingsText.withCost(SettingsText.shaderPackLodHint(), OptionCost.SHADER_PACK_LOD)),
-                (caption, value) -> SettingsText.shaderPackLod(value),
+                (caption, isOn) -> SettingsText.shaderPackLod(isOn),
                 new OptionInstance.Enum<>(List.of(ShaderPackLod.values()),
                         Codec.STRING.xmap(key -> ShaderPackLod.fromKey(key).orElse(Settings.DEFAULT_SHADER_PACK_LOD),
-                                ShaderPackLod::key)),
-                settings.shaderPackLod(), value -> this.editFromOptions());
+                                ShaderPackLod::getKey)),
+                settings.shaderPackLod(), isOn -> this.editFromOptions());
         this.lodAnimations = OptionInstance.createBoolean(LOD_ANIMATIONS_KEY,
                 tooltip(SettingsText.withCost(SettingsText.toggleHint(LOD_ANIMATIONS_KEY), OptionCost.LOD_ANIMATIONS)),
-                settings.lodAnimations(),
-                value -> this.editFromOptions());
+                settings.areLodAnimationsOn(),
+                isOn -> this.editFromOptions());
     }
 
     @Override
@@ -116,7 +116,7 @@ public final class SettingsScreen extends DraftOptionsScreen {
         this.optionsList().addBig(this.fade);
         this.addHeader(BUILDING_CATEGORY_KEY);
         this.optionsList().addBig(this.workerThreads);
-        if (IrisShaderPack.installed()) {
+        if (IrisShaderPack.isInstalled()) {
             this.addHeader(SHADER_PACKS_CATEGORY_KEY);
             this.optionsList().addBig(this.shaderPackLod);
             this.optionsList().addBig(this.lodAnimations);
@@ -126,7 +126,7 @@ public final class SettingsScreen extends DraftOptionsScreen {
     @Override
     protected void draftChanged() {
         super.draftChanged();
-        LodChoice choice = this.draft.settings().lodChoice();
+        LodChoice choice = this.draft.getSettings().lodChoice();
         if (this.lodChoice.get() != choice) {
             this.lodChoice.set(choice);
             this.resetOption(this.lodChoice);
@@ -147,10 +147,10 @@ public final class SettingsScreen extends DraftOptionsScreen {
                 this.lodAnimations.get()));
     }
 
-    private static <T> OptionInstance.SliderableValueSet<T> coarseToFine(int lastPosition, IntFunction<T> value,
+    private static <T> OptionInstance.SliderableValueSet<T> coarseToFine(int lastPosition, IntFunction<T> isOn,
             ToIntFunction<T> position) {
-        return new AppliedOnRelease<>(new OptionInstance.IntRange(SliderPositions.FIRST, lastPosition, APPLY_ON_RELEASE)
-                .xmap(value, position, STEPPED));
+        return new AppliedOnRelease<>(new OptionInstance.IntRange(SliderPositions.FIRST, lastPosition, SHOULD_APPLY_ON_RELEASE)
+                .xmap(isOn, position, IS_STEPPED));
     }
 
     // Vanilla's xmap drops the range's apply-on-release and applies every step while the slider is dragged.
@@ -188,7 +188,7 @@ public final class SettingsScreen extends DraftOptionsScreen {
 
         @Override
         public boolean applyValueImmediately() {
-            return APPLY_ON_RELEASE;
+            return SHOULD_APPLY_ON_RELEASE;
         }
     }
 }

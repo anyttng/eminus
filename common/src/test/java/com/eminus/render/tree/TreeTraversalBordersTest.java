@@ -41,59 +41,59 @@ class TreeTraversalBordersTest {
     @Test
     void aCellIsMarkedTowardsANeighborWithNoNodeYetUntilItLands() {
         TreeNode root = meshedRoot(rootKey, WEST_AND_EAST_OCTANTS);
-        leaves.walk(nodes.roots(), inside(), ONE_REQUEST, 0, WALK);
-        TreeNode west = root.child(WEST_OCTANT);
-        west.meshed(TestMeshes.summary(west.key(), LEAF_OCCUPANCY));
+        leaves.walk(nodes.getRoots(), inside(), ONE_REQUEST, 0, WALK);
+        TreeNode west = root.getChild(WEST_OCTANT);
+        west.meshed(TestMeshes.summary(west.getKey(), LEAF_OCCUPANCY));
 
-        RenderList waiting = listed(nodes.roots(), ONE_REQUEST, WALK + 1);
-        assertEquals(EAST, waiting.borderFaces(west.key()));
+        RenderList waiting = listed(nodes.getRoots(), ONE_REQUEST, WALK + 1);
+        assertEquals(EAST, waiting.borderFaces(west.getKey()));
 
-        TreeNode east = root.child(EAST_OCTANT);
-        east.meshed(TestMeshes.summary(east.key(), LEAF_OCCUPANCY));
-        RenderList landed = listed(nodes.roots(), ONE_REQUEST, WALK + 2);
-        assertEquals(RenderList.NO_BORDER_FACES, landed.borderFaces(west.key()));
-        assertEquals(RenderList.NO_BORDER_FACES, landed.borderFaces(east.key()));
+        TreeNode east = root.getChild(EAST_OCTANT);
+        east.meshed(TestMeshes.summary(east.getKey(), LEAF_OCCUPANCY));
+        RenderList landed = listed(nodes.getRoots(), ONE_REQUEST, WALK + 2);
+        assertEquals(RenderList.NO_BORDER_FACES, landed.borderFaces(west.getKey()));
+        assertEquals(RenderList.NO_BORDER_FACES, landed.borderFaces(east.getKey()));
     }
 
     @Test
     void aCellIsMarkedTowardsANeighborNodeWithoutAMesh() {
         TreeNode root = meshedRoot(rootKey, WEST_AND_EAST_OCTANTS);
-        leaves.walk(nodes.roots(), inside(), TWO_REQUESTS, 0, WALK);
-        TreeNode west = root.child(WEST_OCTANT);
-        west.meshed(TestMeshes.summary(west.key(), LEAF_OCCUPANCY));
+        leaves.walk(nodes.getRoots(), inside(), TWO_REQUESTS, 0, WALK);
+        TreeNode west = root.getChild(WEST_OCTANT);
+        west.meshed(TestMeshes.summary(west.getKey(), LEAF_OCCUPANCY));
 
-        RenderList list = listed(nodes.roots(), TWO_REQUESTS, WALK + 1);
+        RenderList list = listed(nodes.getRoots(), TWO_REQUESTS, WALK + 1);
 
-        assertEquals(EAST, list.borderFaces(west.key()));
+        assertEquals(EAST, list.borderFaces(west.getKey()));
     }
 
     @Test
     void aCellIsMarkedTowardsANeighborHiddenUnderAPlaceWaiting() {
         TreeNode root = meshedRoot(rootKey, SIDE_BY_SIDE_AND_ABOVE_WEST);
-        leaves.walk(nodes.roots(), inside(), TWO_REQUESTS, 0, WALK);
-        TreeNode west = root.child(WEST_OCTANT);
-        TreeNode east = root.child(EAST_OCTANT);
-        west.meshed(TestMeshes.summary(west.key(), LEAF_OCCUPANCY));
-        east.meshed(TestMeshes.summary(east.key(), LEAF_OCCUPANCY));
+        leaves.walk(nodes.getRoots(), inside(), TWO_REQUESTS, 0, WALK);
+        TreeNode west = root.getChild(WEST_OCTANT);
+        TreeNode east = root.getChild(EAST_OCTANT);
+        west.meshed(TestMeshes.summary(west.getKey(), LEAF_OCCUPANCY));
+        east.meshed(TestMeshes.summary(east.getKey(), LEAF_OCCUPANCY));
 
-        RenderList list = listed(nodes.roots(), 0, WALK + 1);
+        RenderList list = listed(nodes.getRoots(), 0, WALK + 1);
 
-        assertFalse(list.meshes().contains(west.mesh()));
-        assertEquals(WEST, list.borderFaces(east.key()));
+        assertFalse(list.meshes().contains(west.getMesh()));
+        assertEquals(WEST, list.borderFaces(east.getKey()));
     }
 
     @Test
     void aCellIsMarkedTowardsANeighborHeldBehindTheArrivalFront() {
         TreeNode near = meshedRoot(rootKey, OccupancyMask.EMPTY);
         TreeNode shown = meshedRoot(CellKey.pack(DetailLevel.MAX, NEXT_CELL, 0, 0), OccupancyMask.EMPTY);
-        listed(nodes.roots(), 0, WALK);
+        listed(nodes.getRoots(), 0, WALK);
 
         TreeNode arriving = meshedRoot(CellKey.pack(DetailLevel.MAX, SECOND_CELL, 0, 0), OccupancyMask.EMPTY);
         near.meshed(TestMeshes.summary(rootKey, LEAF_OCCUPANCY));
-        RenderList list = listed(nodes.roots(), 0, WALK + 1);
+        RenderList list = listed(nodes.getRoots(), 0, WALK + 1);
 
-        assertFalse(list.meshes().contains(arriving.mesh()));
-        assertEquals(WEST | EAST, list.borderFaces(shown.key()));
+        assertFalse(list.meshes().contains(arriving.getMesh()));
+        assertEquals(WEST | EAST, list.borderFaces(shown.getKey()));
     }
 
     @Test
@@ -103,10 +103,10 @@ class TreeTraversalBordersTest {
         CameraFrame camera = FakeCameras.everything(INSIDE, INSIDE, INSIDE, ONE_CELL,
                 FakeCameras.FAR_PIXELS_PER_BLOCK);
 
-        leaves.walk(nodes.roots(), camera, 0, 0, WALK);
+        leaves.walk(nodes.getRoots(), camera, 0, 0, WALK);
         RenderList list = leaves.list(camera);
 
-        assertEquals(RenderList.NO_BORDER_FACES, list.borderFaces(edge.key()));
+        assertEquals(RenderList.NO_BORDER_FACES, list.borderFaces(edge.getKey()));
     }
 
     private RenderList listed(Collection<TreeNode> roots, int budget, long walk) {

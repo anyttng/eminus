@@ -158,4 +158,12 @@ vec4 eminus_albedoGrad(sampler2D packTexture, vec2 faceUV, vec2 dx, vec2 dy) {
 }
 #endif
 
+#ifdef EMINUS_SCREEN_PROBE
+flat in float eminus_probeValue;
+
+void main() {
+    gl_FragDepth = eminus_probeValue;
+}
+#endif
+
 #endif

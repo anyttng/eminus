@@ -1,5 +1,5 @@
 package com.eminus.client.gpu.opengl;
 
 public interface RenderTargetGeneration {
-    int eminus$generation();
+    int eminus$getGeneration();
 }

@@ -27,7 +27,7 @@ public final class NeoForgeModels implements LoaderModels {
     }
 
     @Override
-    public TextureAtlasSprite stillSprite(FluidState fluid) {
+    public TextureAtlasSprite getStillSprite(FluidState fluid) {
         return FluidSpriteCache.getSprite(IClientFluidTypeExtensions.of(fluid).getStillTexture());
     }
 
