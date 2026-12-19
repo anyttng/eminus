@@ -65,4 +65,6 @@ public interface MeshModels {
     boolean isSolid(int stateId);
 
     int getShade(int stateId);
+
+    int getModelCount();
 }

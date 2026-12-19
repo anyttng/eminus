@@ -69,12 +69,8 @@ public final class ModelPublisher implements AutoCloseable {
         return publishedCount;
     }
 
-    public int getBakedCount() {
-        return bakery.getModelCount();
-    }
-
-    public boolean isCovering(int modelCount) {
-        return publishedCount >= modelCount || isAtlasFull;
+    public int getCoveredModelCount() {
+        return isAtlasFull ? Integer.MAX_VALUE : publishedCount;
     }
 
     public int getGrowthCount() {

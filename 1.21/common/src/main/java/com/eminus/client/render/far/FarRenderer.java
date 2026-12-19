@@ -68,6 +68,7 @@ public final class FarRenderer implements AutoCloseable {
     public static final String ARENA_CAP_PROPERTY = "eminus.arena.maxMiB";
     public static final String ARENA_FLOOR_PROPERTY = "eminus.arena.minMiB";
     public static final String ATLAS_FIRST_MIP_PROPERTY = "eminus.atlas.firstMip";
+    private static final int NO_MODELS_SENT = -1;
 
     private final Gpu gpu;
     private final DepthConvention depth;
@@ -109,8 +110,7 @@ public final class FarRenderer implements AutoCloseable {
     private volatile MeshService meshes;
     private RenderList renderList = RenderList.EMPTY;
     private @Nullable TreeBatch uploading;
-    private @Nullable TreeBatch awaited;
-    private int awaitedModelCount;
+    private int sentModelCount = NO_MODELS_SENT;
     private @Nullable GameFrame game;
     private @Nullable MergedDepthPass merge;
     private final AlphaCuts own = AlphaCuts.own(GameFrames.leafCutout());
@@ -408,19 +408,18 @@ public final class FarRenderer implements AutoCloseable {
 
     private void uploadBatch() {
         models.publish();
+        sendCoveredModels();
         TreeBatch batch = tree.getBatches().getPublished();
-        if (batch == null) {
-            awaited = null;
-            return;
-        }
-
-        if (batch != awaited) {
-            awaited = batch;
-            awaitedModelCount = models.getBakedCount();
-        }
-
-        if (models.isCovering(awaitedModelCount)) {
+        if (batch != null) {
             upload(batch);
+        }
+    }
+
+    private void sendCoveredModels() {
+        int covered = models.getCoveredModelCount();
+        if (covered != sentModelCount) {
+            sentModelCount = covered;
+            tree.modelsCovered(covered);
         }
     }
 

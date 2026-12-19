@@ -15,6 +15,9 @@ public sealed interface TreeMessage {
     record CellMeshed(CellMesh mesh, long request) implements TreeMessage {
     }
 
+    record ModelsCovered(int count) implements TreeMessage {
+    }
+
     record CellFailed(long key, long request) implements TreeMessage {
     }
 

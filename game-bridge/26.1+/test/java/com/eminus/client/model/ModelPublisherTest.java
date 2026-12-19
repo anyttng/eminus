@@ -39,7 +39,7 @@ class ModelPublisherTest {
         publisher.publish();
 
         assertTrue(publisher.getPublishedCount() < MODEL_COUNT);
-        assertFalse(publisher.isCovering(MODEL_COUNT));
+        assertEquals(publisher.getPublishedCount(), publisher.getCoveredModelCount());
     }
 
     @Test
@@ -48,7 +48,7 @@ class ModelPublisherTest {
         ModelPublisher publisher = ModelPublisher.start(recording.gpu(), models(MODEL_COUNT), 0);
 
         int callCount = 0;
-        while (!publisher.isCovering(MODEL_COUNT) && callCount < CALL_CEILING) {
+        while (publisher.getCoveredModelCount() < MODEL_COUNT && callCount < CALL_CEILING) {
             publisher.publish();
             callCount++;
             assertAtlasHolds(recording, publisher);

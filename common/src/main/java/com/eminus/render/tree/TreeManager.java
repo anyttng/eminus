@@ -51,6 +51,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private final TreeBatches batches = new TreeBatches();
     private final FailedBuilds failed = new FailedBuilds();
     private final RefusedMeshes refused = new RefusedMeshes();
+    private final ModelWaits modelWaits = new ModelWaits();
     private final Matrix4f lastViewProjection = new Matrix4f();
     private final Set<Class<? extends TreeMessage>> thrownKinds = new HashSet<>();
     private final Thread thread = new Thread(this::serve, THREAD_NAME);
@@ -123,6 +124,10 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     @Override
     public void failed(long key, long request) {
         messages.add(new TreeMessage.CellFailed(key, request));
+    }
+
+    public void modelsCovered(int count) {
+        messages.add(new TreeMessage.ModelsCovered(count));
     }
 
     public void refused(long key, long request, boolean isKept) {
@@ -250,7 +255,8 @@ public final class TreeManager implements CellChangeListener, MeshListener {
                     hasTreeChanged = true;
                 }
             }
-            case TreeMessage.CellMeshed meshed -> applyMesh(meshed.mesh(), meshed.request());
+            case TreeMessage.CellMeshed meshed -> landMesh(meshed.mesh(), meshed.request());
+            case TreeMessage.ModelsCovered covered -> coverModels(covered.count());
             case TreeMessage.CellFailed failure -> applyFailure(failure.key(), failure.request());
             case TreeMessage.CellRefused refusal -> applyRefusal(refusal.key(), refusal.request(), refusal.isKept());
             case TreeMessage.ColumnCovered covered -> changes.covered(covered.chunkX(), covered.chunkZ(), camera);
@@ -321,6 +327,21 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private boolean isSettled(int changingBuilds, boolean isChangeWaiting) {
         return changingBuilds == 0 && failed.isEmpty() && !hasTreeChanged && lastRequested == 0 && !isLastWalkStarved
                 && !isChangeWaiting && horizon.isSettled();
+    }
+
+    private void landMesh(CellMesh mesh, long request) {
+        if (modelWaits.isCovered(mesh)) {
+            applyMesh(mesh, request);
+            return;
+        }
+
+        modelWaits.park(mesh, request);
+    }
+
+    private void coverModels(int count) {
+        for (ModelWaits.Waiting released : modelWaits.cover(count)) {
+            applyMesh(released.mesh(), released.request());
+        }
     }
 
     private void applyMesh(CellMesh mesh, long request) {

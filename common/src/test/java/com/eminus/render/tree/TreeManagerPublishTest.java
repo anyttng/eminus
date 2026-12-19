@@ -1,5 +1,6 @@
 package com.eminus.render.tree;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,6 +34,7 @@ class TreeManagerPublishTest {
     private static final int QUEUED_DESCRIBE_COUNT = 64;
     private static final long AWAIT_MILLIS = 3_000L;
     private static final long POLL_MILLIS = 5L;
+    private static final int MODEL_COUNT = 40;
 
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
@@ -68,6 +70,48 @@ class TreeManagerPublishTest {
             flooding.set(false);
             flood.join();
         }
+    }
+
+    @Test
+    void aMeshWaitsUntilItsModelsAreCovered() {
+        manager.frame(FakeCameras.everything(EYE, EYE_Y, EYE, ONE_CELL, FakeCameras.CLOSE_PIXELS_PER_BLOCK));
+        Map<Long, Long> roots = new HashMap<>();
+        for (int column = 0; column < RING_COLUMNS; column++) {
+            FakeBuilds.Call call = builds.take();
+            roots.put(call.key(), call.request());
+        }
+
+        assertNotNull(await(), "The first walk's batch was not published.");
+        manager.getBatches().take();
+
+        manager.meshed(TestMeshes.of(KEY, ONE_OCTANT).withModelCount(MODEL_COUNT), roots.get(KEY));
+        manager.modelsCovered(MODEL_COUNT - 1);
+        manager.snapshot().join();
+        TreeBatch early = manager.getBatches().getPublished();
+        assertFalse(early != null && isCarrying(early, KEY), "A mesh naming model " + (MODEL_COUNT - 1)
+                + " was published while only " + (MODEL_COUNT - 1) + " models were covered.");
+
+        manager.modelsCovered(MODEL_COUNT);
+        assertTrue(awaitCarrying(KEY), "The mesh did not land within " + AWAIT_MILLIS + " ms once its "
+                + MODEL_COUNT + " models were covered.");
+    }
+
+    private boolean awaitCarrying(long key) {
+        long deadlineMillis = System.currentTimeMillis() + AWAIT_MILLIS;
+        while (System.currentTimeMillis() < deadlineMillis) {
+            TreeBatch published = await();
+            if (published != null && isCarrying(published, key)) {
+                return true;
+            }
+
+            manager.getBatches().take();
+        }
+
+        return false;
+    }
+
+    private static boolean isCarrying(TreeBatch batch, long key) {
+        return batch.meshes().stream().anyMatch(mesh -> mesh.key() == key);
     }
 
     private void keepQueued(AtomicBoolean flooding, CountDownLatch filled) {
