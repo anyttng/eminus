@@ -17,7 +17,8 @@ public final class ModelVariants implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.RG32_UINT;
 
     private static final String LABEL = "eminus-model-variants";
-    private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
+    private static final Set<BufferUsage> USAGE =
+            EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_SRC, BufferUsage.COPY_DST);
 
     private final Gpu gpu;
     private final Buffer buffer;
@@ -35,6 +36,15 @@ public final class ModelVariants implements AutoCloseable {
     public static ModelVariants create(Gpu gpu, int capacity) {
         gpu.assertRenderThread();
         return new ModelVariants(gpu, gpu.buffer(LABEL, USAGE, (long) capacity * BYTES), capacity);
+    }
+
+    public ModelVariants grown(int grownCapacity, int entryCount) {
+        ModelVariants grown = create(gpu, grownCapacity);
+        if (entryCount > 0) {
+            gpu.copy(buffer, 0L, grown.buffer, 0L, (long) entryCount * BYTES);
+        }
+
+        return grown;
     }
 
     public TexelView getTexels() {

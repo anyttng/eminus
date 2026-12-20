@@ -144,9 +144,4 @@ public record BakeryModels(ModelIndex index, ModelSource models) implements Mesh
     public int getShade(int stateId) {
         return StateShade.of(index.state(stateId));
     }
-
-    @Override
-    public int getModelCount() {
-        return models.getModelCount();
-    }
 }

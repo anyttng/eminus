@@ -121,8 +121,7 @@ public final class MeshService {
             CellMesh mesh = mesh(task, scratch, occupancy);
             if (mesh != null) {
                 CellMesh masked = mesh.withGrandchildren(grandchildren[0])
-                        .readingBelow(scratch.getVoxels().isBelowLoaded())
-                        .withModelCount(models.getModelCount());
+                        .readingBelow(scratch.getVoxels().isBelowLoaded());
                 listener.meshed(coverage.hasMissingColumns(task.key()) ? masked.lackingColumns() : masked,
                         task.request());
             }

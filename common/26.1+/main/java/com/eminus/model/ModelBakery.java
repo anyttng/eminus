@@ -45,7 +45,8 @@ public final class ModelBakery implements ModelSource {
 
     private final StateBaker baker;
     private final PackBlocks packBlocks;
-    private final Dictionary<BakedModel> models = new Dictionary<>((id, model) -> { });
+    private final Map<Integer, AtlasFaces> atlasFaces = new ConcurrentHashMap<>();
+    private final Dictionary<BakedModel> models = new Dictionary<>(this::prepareAtlasFaces);
     private final Map<BlockState, Integer> idByState = new ConcurrentHashMap<>();
     private final Map<BlockState, Integer> fluidIdByState = new ConcurrentHashMap<>();
     private final Set<BlockState> positionalStates = ConcurrentHashMap.newKeySet();
@@ -138,6 +139,16 @@ public final class ModelBakery implements ModelSource {
     @Override
     public int getModelCount() {
         return models.getSize();
+    }
+
+    @Override
+    public AtlasFaces takeAtlasFaces(int modelId) {
+        AtlasFaces prepared = atlasFaces.remove(modelId);
+        return prepared != null ? prepared : AtlasFaces.of(getModel(modelId));
+    }
+
+    private void prepareAtlasFaces(int modelId, BakedModel model) {
+        atlasFaces.put(modelId, AtlasFaces.of(model));
     }
 
     public int request(BlockState state, Runnable whenBaked) {

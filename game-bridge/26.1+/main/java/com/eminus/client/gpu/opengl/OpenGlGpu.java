@@ -60,7 +60,10 @@ public final class OpenGlGpu implements Gpu, Foreign {
     private static final String SAMPLER_LABEL = "eminus-sampler-";
     private static final String FRAMEBUFFER_LABEL = "eminus-framebuffer-";
     private static final String TEXEL_LABEL = "eminus-texels-";
+    private static final String COPY_READ_LABEL = "eminus-framebuffer-copy-read";
+    private static final String COPY_DRAW_LABEL = "eminus-framebuffer-copy-draw";
     private static final int NO_TEXTURE = 0;
+    private static final int NO_FRAMEBUFFER = 0;
     private static final int NO_BUFFER = 0;
     private static final int UNBOUND = 0;
     private static final int BASE_MIP = 0;
@@ -88,6 +91,8 @@ public final class OpenGlGpu implements Gpu, Foreign {
     private int quadIndices = NO_BUFFER;
     private int quadIndexCapacity;
     private int texelViewCount;
+    private int copyRead = NO_FRAMEBUFFER;
+    private int copyDraw = NO_FRAMEBUFFER;
 
     private OpenGlGpu(Capabilities capabilities) {
         this.capabilities = capabilities;
@@ -172,6 +177,34 @@ public final class OpenGlGpu implements Gpu, Foreign {
     @Override
     public void write(Texture target, int mip, int x, int y, int widthTexels, int heightTexels, ByteBuffer data) {
         ((OpenGlTexture) target).write(mip, x, y, widthTexels, heightTexels, data);
+    }
+
+    @Override
+    public void copy(Texture source, Texture target, int mip, int sourceX, int sourceY, int targetX, int targetY,
+            int widthTexels, int heightTexels) {
+        if (copyRead == NO_FRAMEBUFFER) {
+            copyRead = createCopyFramebuffer(COPY_READ_LABEL);
+            copyDraw = createCopyFramebuffer(COPY_DRAW_LABEL);
+        }
+
+        GameHandles.bindFramebuffers(copyRead, copyDraw);
+        attachCopy(GL30C.GL_READ_FRAMEBUFFER, ((OpenGlTexture) source).getId(), mip);
+        attachCopy(GL30C.GL_DRAW_FRAMEBUFFER, ((OpenGlTexture) target).getId(), mip);
+        GL30C.glBlitFramebuffer(sourceX, sourceY, sourceX + widthTexels, sourceY + heightTexels, targetX, targetY,
+                targetX + widthTexels, targetY + heightTexels, GL11C.GL_COLOR_BUFFER_BIT, GL11C.GL_NEAREST);
+        attachCopy(GL30C.GL_READ_FRAMEBUFFER, NO_TEXTURE, BASE_MIP);
+        attachCopy(GL30C.GL_DRAW_FRAMEBUFFER, NO_TEXTURE, BASE_MIP);
+        GameHandles.bindFramebuffer(UNBOUND);
+    }
+
+    private int createCopyFramebuffer(String label) {
+        int id = GL30C.glGenFramebuffers();
+        objects.created(OpenGlObjects.Kind.FRAMEBUFFER, id, label);
+        return id;
+    }
+
+    private static void attachCopy(int binding, int texture, int mip) {
+        GL30C.glFramebufferTexture2D(binding, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, texture, mip);
     }
 
     @Override
@@ -435,6 +468,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
             objects.deleted(OpenGlObjects.Kind.FRAMEBUFFER);
         }
         framebuffers.clear();
+        deleteCopyFramebuffers();
         borrowed.clear();
         if (quadIndices != NO_BUFFER) {
             GL15C.glDeleteBuffers(quadIndices);
@@ -444,5 +478,18 @@ public final class OpenGlGpu implements Gpu, Foreign {
         GL30C.glDeleteVertexArrays(vertexArray);
         objects.deleted(OpenGlObjects.Kind.VERTEX_ARRAY);
         Eminus.LOGGER.info("[eminus/gl] objects live={}{}", objects.liveTotal(), objects.report());
+    }
+
+    private void deleteCopyFramebuffers() {
+        if (copyRead == NO_FRAMEBUFFER) {
+            return;
+        }
+
+        GameHandles.deleteFramebuffer(copyRead);
+        GameHandles.deleteFramebuffer(copyDraw);
+        objects.deleted(OpenGlObjects.Kind.FRAMEBUFFER);
+        objects.deleted(OpenGlObjects.Kind.FRAMEBUFFER);
+        copyRead = NO_FRAMEBUFFER;
+        copyDraw = NO_FRAMEBUFFER;
     }
 }

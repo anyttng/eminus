@@ -345,9 +345,4 @@ final class FakeModels implements MeshModels {
     public int getShade(int stateId) {
         return shades.getOrDefault(stateId, StateShade.PERMEABLE);
     }
-
-    @Override
-    public int getModelCount() {
-        return nextDerived;
-    }
 }

@@ -144,6 +144,13 @@ public final class GameGpu implements Gpu {
     }
 
     @Override
+    public void copy(Texture source, Texture target, int mip, int sourceX, int sourceY, int targetX, int targetY,
+            int widthTexels, int heightTexels) {
+        device.createCommandEncoder().copyTextureToTexture(((GameTexture) source).getTexture(),
+                ((GameTexture) target).getTexture(), mip, targetX, targetY, sourceX, sourceY, widthTexels, heightTexels);
+    }
+
+    @Override
     public Texture getMainColor() {
         return GameTexture.borrowed(Objects.requireNonNull(
                 Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(), MAIN_COLOR));

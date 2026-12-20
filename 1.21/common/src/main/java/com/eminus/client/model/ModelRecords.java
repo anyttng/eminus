@@ -30,7 +30,8 @@ public final class ModelRecords implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.RGBA32_FLOAT;
 
     private static final String LABEL = "eminus-model-records";
-    private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
+    private static final Set<BufferUsage> USAGE =
+            EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_SRC, BufferUsage.COPY_DST);
 
     private final Gpu gpu;
     private final Buffer buffer;
@@ -48,6 +49,15 @@ public final class ModelRecords implements AutoCloseable {
     public static ModelRecords create(Gpu gpu, int capacity) {
         gpu.assertRenderThread();
         return new ModelRecords(gpu, gpu.buffer(LABEL, USAGE, (long) capacity * BYTES), capacity);
+    }
+
+    public ModelRecords grown(int grownCapacity, int modelCount) {
+        ModelRecords grown = create(gpu, grownCapacity);
+        if (modelCount > 0) {
+            gpu.copy(buffer, 0L, grown.buffer, 0L, (long) modelCount * BYTES);
+        }
+
+        return grown;
     }
 
     public TexelView getTexels() {

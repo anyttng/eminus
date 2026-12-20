@@ -54,7 +54,7 @@ class TreeManagerStaleTest {
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
+            TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
     private CellMesh child;
     private long sequence;
 

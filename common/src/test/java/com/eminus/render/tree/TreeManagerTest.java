@@ -76,7 +76,7 @@ class TreeManagerTest {
     private final Map<Long, Long> rootRequests = new HashMap<>();
     private final Map<Long, Float> rootPriorities = new HashMap<>();
     private TreeManager manager =
-            TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN));
+            TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN));
     private long sequence;
 
     @AfterEach
@@ -479,7 +479,7 @@ class TreeManagerTest {
     @Test
     void aTableFilledOutOfViewGivesWayToTheNodesInView() throws Exception {
         manager.stop();
-        manager = TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN),
+        manager = TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MIN),
                 RING_COLUMNS + OccupancyMask.OCTANT_COUNT);
         startRing();
         manager.meshed(CellMesh.empty(KEY), rootRequests.get(KEY));
@@ -556,7 +556,7 @@ class TreeManagerTest {
 
     private void restartOverLeafChildren() {
         manager.stop();
-        manager = TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, LOWEST_BELOW_TOP));
+        manager = TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, LOWEST_BELOW_TOP));
     }
 
     private void startRing() {

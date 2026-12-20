@@ -46,7 +46,7 @@ class TreeManagerGiveUpTest {
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TreeManager.start(builds, new TreeExtent(new CellFrame(0), HEIGHT_CELLS, DetailLevel.MAX - 1));
+            TestTrees.start(builds, new TreeExtent(new CellFrame(0), HEIGHT_CELLS, DetailLevel.MAX - 1));
     private final List<MeshSummary> roots = new ArrayList<>();
     private long sequence;
 

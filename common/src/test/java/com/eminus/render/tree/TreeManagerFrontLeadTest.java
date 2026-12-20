@@ -24,7 +24,7 @@ class TreeManagerFrontLeadTest {
 
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
+            TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
 
     @AfterEach
     void stopEverything() {

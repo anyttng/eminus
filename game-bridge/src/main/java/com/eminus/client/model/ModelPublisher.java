@@ -7,8 +7,6 @@ import com.eminus.gpu.Gpu;
 import com.eminus.model.BakedModel;
 import com.eminus.model.ModelSource;
 
-import org.jspecify.annotations.Nullable;
-
 public final class ModelPublisher implements AutoCloseable {
     public static final int START_ATLAS_CELLS_PER_SIDE = 4;
     public static final int START_RECORDS = 1024;
@@ -23,15 +21,10 @@ public final class ModelPublisher implements AutoCloseable {
     private ModelAtlas atlas;
     private ModelRecords records;
     private ModelVariants variants;
-    private @Nullable ModelAtlas nextAtlas;
-    private @Nullable ModelRecords nextRecords;
-    private @Nullable ModelVariants nextVariants;
     private int[] variantStarts = new int[START_RECORDS];
     private int publishedCount;
-    private int refilled;
     private int variantEntryCount;
     private int growthCount;
-    private int reuploadCount;
     private boolean isAtlasFull;
 
     private ModelPublisher(Gpu gpu, ModelSource bakery, ModelAtlas atlas, ModelRecords records,
@@ -73,10 +66,6 @@ public final class ModelPublisher implements AutoCloseable {
         return growthCount;
     }
 
-    public int getReuploadCount() {
-        return reuploadCount;
-    }
-
     public void publish() {
         run(FRAME_BUDGET_NANOS);
     }
@@ -96,24 +85,13 @@ public final class ModelPublisher implements AutoCloseable {
     }
 
     private boolean tryStep() {
-        if (isRegrowing()) {
-            if (refilled < publishedCount) {
-                refill(refilled);
-                refilled++;
-            } else {
-                swap();
-            }
-
-            return true;
-        }
-
         if (isAtlasFull || publishedCount >= bakery.getModelCount()) {
             return false;
         }
 
         BakedModel model = bakery.getModel(publishedCount);
-        if (tryMakeRoom(model)) {
-            return !isAtlasFull;
+        if (!tryMakeRoom(model)) {
+            return false;
         }
 
         write(model);
@@ -121,38 +99,45 @@ public final class ModelPublisher implements AutoCloseable {
         return true;
     }
 
-    private boolean isRegrowing() {
-        return nextAtlas != null || nextRecords != null || nextVariants != null;
-    }
-
     private boolean tryMakeRoom(BakedModel model) {
         int baked = bakery.getModelCount();
-        if (!atlas.canFit(publishedCount)) {
-            ModelAtlas grown = atlas.grown(baked);
-            if (grown == null) {
-                Eminus.LOGGER.error("The model atlas is full at {} models; the rest stay unpublished", publishedCount);
-                isAtlasFull = true;
-                return true;
-            }
-
-            nextAtlas = grown;
+        if (!atlas.canFit(publishedCount) && !tryGrowAtlas(baked)) {
+            return false;
         }
 
         if (publishedCount >= records.getCapacity()) {
-            nextRecords = ModelRecords.create(gpu, grownCapacity(records.getCapacity(), baked));
+            ModelRecords grown = records.grown(grownCapacity(records.getCapacity(), baked), publishedCount);
+            records.close();
+            records = grown;
+            variantStarts = Arrays.copyOf(variantStarts, grown.getCapacity());
         }
 
         int wanted = variantEntryCount + model.variantCount();
         if (wanted > variants.getCapacity()) {
-            nextVariants = ModelVariants.create(gpu, grownCapacity(variants.getCapacity(), wanted));
+            ModelVariants grown = variants.grown(grownCapacity(variants.getCapacity(), wanted), variantEntryCount);
+            variants.close();
+            variants = grown;
         }
 
-        refilled = 0;
-        return isRegrowing();
+        return true;
+    }
+
+    private boolean tryGrowAtlas(int bakedCount) {
+        ModelAtlas grown = atlas.grown(bakedCount, publishedCount);
+        if (grown == null) {
+            Eminus.LOGGER.error("The model atlas is full at {} models; the rest stay unpublished", publishedCount);
+            isAtlasFull = true;
+            return false;
+        }
+
+        atlas.close();
+        atlas = grown;
+        growthCount++;
+        return true;
     }
 
     private void write(BakedModel model) {
-        atlas.upload(publishedCount, model);
+        atlas.upload(publishedCount, bakery.takeAtlasFaces(publishedCount));
         variantStarts[publishedCount] = variantEntryCount;
         records.write(publishedCount, model, variantEntryCount);
         if (model.variantCount() > 0) {
@@ -161,53 +146,8 @@ public final class ModelPublisher implements AutoCloseable {
         }
     }
 
-    private void refill(int modelId) {
-        BakedModel model = bakery.getModel(modelId);
-        ModelAtlas grownAtlas = nextAtlas;
-        if (grownAtlas != null) {
-            grownAtlas.upload(modelId, model);
-            reuploadCount++;
-        }
-
-        ModelRecords grownRecords = nextRecords;
-        if (grownRecords != null) {
-            grownRecords.write(modelId, model, variantStarts[modelId]);
-        }
-
-        ModelVariants grownVariants = nextVariants;
-        if (grownVariants != null && model.variantCount() > 0) {
-            grownVariants.write(variantStarts[modelId], model.variants());
-        }
-    }
-
-    private void swap() {
-        ModelAtlas grownAtlas = nextAtlas;
-        if (grownAtlas != null) {
-            atlas.close();
-            atlas = grownAtlas;
-            nextAtlas = null;
-            growthCount++;
-        }
-
-        ModelRecords grownRecords = nextRecords;
-        if (grownRecords != null) {
-            records.close();
-            records = grownRecords;
-            nextRecords = null;
-            variantStarts = Arrays.copyOf(variantStarts, grownRecords.getCapacity());
-        }
-
-        ModelVariants grownVariants = nextVariants;
-        if (grownVariants != null) {
-            variants.close();
-            variants = grownVariants;
-            nextVariants = null;
-        }
-    }
-
     public void retexture(int atlasFirstMip) {
         gpu.assertRenderThread();
-        dropNext();
         atlas.close();
         atlas = ModelAtlas.create(gpu, START_ATLAS_CELLS_PER_SIDE, atlasFirstMip);
         isAtlasFull = false;
@@ -218,30 +158,9 @@ public final class ModelPublisher implements AutoCloseable {
 
     @Override
     public void close() {
-        dropNext();
         variants.close();
         records.close();
         atlas.close();
-    }
-
-    private void dropNext() {
-        ModelAtlas grownAtlas = nextAtlas;
-        if (grownAtlas != null) {
-            grownAtlas.close();
-            nextAtlas = null;
-        }
-
-        ModelRecords grownRecords = nextRecords;
-        if (grownRecords != null) {
-            grownRecords.close();
-            nextRecords = null;
-        }
-
-        ModelVariants grownVariants = nextVariants;
-        if (grownVariants != null) {
-            grownVariants.close();
-            nextVariants = null;
-        }
     }
 
     private static int grownCapacity(int capacity, int wanted) {

@@ -41,6 +41,9 @@ public interface Gpu extends AutoCloseable {
 
     void write(Texture target, int mip, int x, int y, int widthTexels, int heightTexels, ByteBuffer data);
 
+    void copy(Texture source, Texture target, int mip, int sourceX, int sourceY, int targetX, int targetY,
+            int widthTexels, int heightTexels);
+
     Texture getMainColor();
 
     Texture getMainDepth();

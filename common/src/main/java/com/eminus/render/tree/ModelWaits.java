@@ -13,7 +13,7 @@ final class ModelWaits {
     private int coveredCount = CellMesh.NO_MODELS;
 
     boolean isCovered(CellMesh mesh) {
-        return mesh.modelCount() <= coveredCount;
+        return mesh.neededModelCount() <= coveredCount;
     }
 
     void park(CellMesh mesh, long request) {

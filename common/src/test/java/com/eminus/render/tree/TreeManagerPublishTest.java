@@ -38,7 +38,7 @@ class TreeManagerPublishTest {
 
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TreeManager.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
+            TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
 
     @AfterEach
     void stopEverything() {
@@ -84,8 +84,8 @@ class TreeManagerPublishTest {
         assertNotNull(await(), "The first walk's batch was not published.");
         manager.getBatches().take();
 
-        manager.meshed(TestMeshes.of(KEY, ONE_OCTANT).withModelCount(MODEL_COUNT), roots.get(KEY));
         manager.modelsCovered(MODEL_COUNT - 1);
+        manager.meshed(TestMeshes.naming(KEY, ONE_OCTANT, MODEL_COUNT - 1), roots.get(KEY));
         manager.snapshot().join();
         TreeBatch early = manager.getBatches().getPublished();
         assertFalse(early != null && isCarrying(early, KEY), "A mesh naming model " + (MODEL_COUNT - 1)

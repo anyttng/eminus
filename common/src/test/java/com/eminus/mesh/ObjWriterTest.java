@@ -13,6 +13,7 @@ import com.eminus.cell.CellKey;
 import com.eminus.cell.FaceMask;
 import com.eminus.cell.OccupancyMask;
 import com.eminus.cell.VoxelEntry;
+import com.eminus.model.AtlasFaces;
 import com.eminus.model.BakedModel;
 import com.eminus.model.ModelMetadata;
 import com.eminus.model.ModelSource;
@@ -186,6 +187,11 @@ class ObjWriterTest {
             @Override
             public BakedModel getModel(int modelId) {
                 return models.get(modelId);
+            }
+
+            @Override
+            public AtlasFaces takeAtlasFaces(int modelId) {
+                throw new UnsupportedOperationException("the OBJ writer reads models, never atlas faces");
             }
         };
     }

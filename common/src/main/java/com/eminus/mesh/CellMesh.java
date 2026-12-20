@@ -5,7 +5,7 @@ import com.eminus.cell.OccupancyMask;
 @SuppressWarnings("ArrayRecordComponent")
 public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, int[] groupStart, int[] groupCount,
         int[] groupSolid, long[] colors, boolean hasMissingColumns, long grandchildren, boolean isReadingBelow,
-        int modelCount) {
+        int neededModelCount) {
     public static final int NO_MODELS = 0;
 
     public CellMesh(long key, int occupancy, long[] quads, int[] groupStart, int[] groupCount, long[] colors) {
@@ -15,7 +15,16 @@ public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, 
     public CellMesh(long key, int occupancy, long[] quads, long[] occlusion, int[] groupStart, int[] groupCount,
             int[] groupSolid, long[] colors) {
         this(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors, false,
-                OccupancyMask.NO_GRANDCHILDREN, false, NO_MODELS);
+                OccupancyMask.NO_GRANDCHILDREN, false, neededModelCountOf(quads));
+    }
+
+    private static int neededModelCountOf(long[] quads) {
+        int count = NO_MODELS;
+        for (long quad : quads) {
+            count = Math.max(count, Quad.modelId(quad) + 1);
+        }
+
+        return count;
     }
 
     public static CellMesh empty(long key) {
@@ -38,23 +47,17 @@ public record CellMesh(long key, int occupancy, long[] quads, long[] occlusion, 
 
     public CellMesh lackingColumns() {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors, true,
-                grandchildren, isReadingBelow, modelCount);
+                grandchildren, isReadingBelow, neededModelCount);
     }
 
     public CellMesh withGrandchildren(long mask) {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors,
-                hasMissingColumns, mask, isReadingBelow, modelCount);
+                hasMissingColumns, mask, isReadingBelow, neededModelCount);
     }
 
     public CellMesh readingBelow(boolean isReadingBelow) {
         return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors,
-                hasMissingColumns, grandchildren, isReadingBelow, modelCount);
-    }
-
-    // Read once the mesh is built: a count read earlier lets the mesh land before a model it names is published.
-    public CellMesh withModelCount(int count) {
-        return new CellMesh(key, occupancy, quads, occlusion, groupStart, groupCount, groupSolid, colors,
-                hasMissingColumns, grandchildren, isReadingBelow, count);
+                hasMissingColumns, grandchildren, isReadingBelow, neededModelCount);
     }
 
     public int getSlotCount() {

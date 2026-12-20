@@ -32,16 +32,15 @@ public final class ModelReading {
     public static final int TINT_ROWS = 2;
     public static final int UPLOADED = 3;
     public static final int GROWTHS = 4;
-    public static final int REUPLOADED = 5;
-    public static final int CELLS_FROM = 6;
-    public static final int CELLS_TO = 7;
-    public static final int SIDE = 8;
-    public static final int CELL_SIDE = 9;
-    public static final int BYTES = 10;
-    public static final int LOW_SIDE = 11;
-    public static final int LOW_CELL_SIDE = 12;
-    public static final int LOW_BYTES = 13;
-    private static final int FIELD_COUNT = 14;
+    public static final int CELLS_FROM = 5;
+    public static final int CELLS_TO = 6;
+    public static final int SIDE = 7;
+    public static final int CELL_SIDE = 8;
+    public static final int BYTES = 9;
+    public static final int LOW_SIDE = 10;
+    public static final int LOW_CELL_SIDE = 11;
+    public static final int LOW_BYTES = 12;
+    private static final int FIELD_COUNT = 13;
 
     public static final int MODEL_ID = 0;
     public static final int PRESENT = 1;
@@ -139,7 +138,6 @@ public final class ModelReading {
             publisher.publishAll();
             summary[UPLOADED] = publisher.getPublishedCount();
             summary[GROWTHS] = publisher.getGrowthCount();
-            summary[REUPLOADED] = publisher.getReuploadCount();
             summary[CELLS_TO] = publisher.getAtlas().getCellsPerSide();
             summary[SIDE] = publisher.getAtlas().getSideTexels();
             summary[CELL_SIDE] = publisher.getAtlas().getCellSideTexels();
