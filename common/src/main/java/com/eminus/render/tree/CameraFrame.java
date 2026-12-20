@@ -15,6 +15,7 @@ public record CameraFrame(
         int farCells,
         int subdivisionPixels,
         boolean isUnderPressure,
+        boolean isPastLowWater,
         long frame,
         Quaternionfc rotation,
         float turnMarginRadians,
@@ -29,6 +30,11 @@ public record CameraFrame(
 
     CameraFrame underPressure() {
         return new CameraFrame(eyeX, eyeY, eyeZ, viewProjection, pixelsPerBlock, inViewPixelsPerBlock, farCells,
-                subdivisionPixels, true, frame, rotation, turnMarginRadians, nearField);
+                subdivisionPixels, true, isPastLowWater, frame, rotation, turnMarginRadians, nearField);
+    }
+
+    CameraFrame pastLowWater() {
+        return new CameraFrame(eyeX, eyeY, eyeZ, viewProjection, pixelsPerBlock, inViewPixelsPerBlock, farCells,
+                subdivisionPixels, isUnderPressure, true, frame, rotation, turnMarginRadians, nearField);
     }
 }

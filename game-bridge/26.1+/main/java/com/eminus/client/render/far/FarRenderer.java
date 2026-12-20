@@ -443,7 +443,8 @@ public final class FarRenderer implements AutoCloseable {
         tree.frame(new CameraFrame(game.eyeX(), game.eyeY(), game.eyeZ(), walkViewProjection,
                 FarProjection.focalPixels(client.options.fov().get(), main.getHeightTexels()),
                 FarProjection.focalPixels(game.fovDegrees(), main.getHeightTexels()), settings.farRenderCells(),
-                settings.detailDistance().getSubdivisionPixels(), arena.isUnderPressure(), frameCount, rotation, marginRadians,
+                settings.detailDistance().getSubdivisionPixels(), arena.isUnderPressure(), arena.isPastLowWater(),
+                frameCount, rotation, marginRadians,
                 NearFields.read(level, game.eyeX(), game.eyeY(), game.eyeZ(), game.renderDistanceChunks())));
     }
 

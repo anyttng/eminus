@@ -61,6 +61,10 @@ public final class NodeTable {
         return pressure.isHolding();
     }
 
+    boolean isPastLowWater() {
+        return pressure.isPastLowWater();
+    }
+
     @Nullable TreeNode get(long key) {
         return nodes.get(key);
     }

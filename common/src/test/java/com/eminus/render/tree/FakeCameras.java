@@ -27,13 +27,14 @@ final class FakeCameras {
 
     static CameraFrame everything(double x, double y, double z, int farCells, float pixelsPerBlock) {
         return new CameraFrame(x, y, z, EVERYTHING, pixelsPerBlock, pixelsPerBlock, farCells, THRESHOLD_PIXELS,
-                false, FIRST_FRAME, FORWARD, NO_TURN, NearField.NONE);
+                false, false, FIRST_FRAME, FORWARD, NO_TURN, NearField.NONE);
     }
 
     static CameraFrame withNearField(CameraFrame frame, NearField field) {
         return new CameraFrame(frame.eyeX(), frame.eyeY(), frame.eyeZ(), frame.viewProjection(),
                 frame.pixelsPerBlock(), frame.inViewPixelsPerBlock(), frame.farCells(), frame.subdivisionPixels(),
-                frame.isUnderPressure(), frame.frame(), frame.rotation(), frame.turnMarginRadians(), field);
+                frame.isUnderPressure(), frame.isPastLowWater(), frame.frame(), frame.rotation(),
+                frame.turnMarginRadians(), field);
     }
 
     static CameraFrame looking(double x, double y, double z, float dirX, float dirY, float dirZ, int farCells,
@@ -42,17 +43,22 @@ final class FakeCameras {
                 .perspective(FOV_RADIANS, ASPECT, NEAR, FAR)
                 .lookAlong(dirX, dirY, dirZ, 0.0F, 1.0F, 0.0F);
         return new CameraFrame(x, y, z, viewProjection, pixelsPerBlock, pixelsPerBlock, farCells, THRESHOLD_PIXELS,
-                false, FIRST_FRAME, FORWARD, NO_TURN, NearField.NONE);
+                false, false, FIRST_FRAME, FORWARD, NO_TURN, NearField.NONE);
     }
 
     static CameraFrame zoomed(CameraFrame frame, float inViewPixelsPerBlock) {
         return new CameraFrame(frame.eyeX(), frame.eyeY(), frame.eyeZ(), frame.viewProjection(),
                 frame.pixelsPerBlock(), inViewPixelsPerBlock, frame.farCells(), frame.subdivisionPixels(),
-                frame.isUnderPressure(), frame.frame(), frame.rotation(), frame.turnMarginRadians(), frame.nearField());
+                frame.isUnderPressure(), frame.isPastLowWater(), frame.frame(), frame.rotation(),
+                frame.turnMarginRadians(), frame.nearField());
     }
 
     static CameraFrame underPressure(CameraFrame frame) {
         return frame.underPressure();
+    }
+
+    static CameraFrame pastLowWater(CameraFrame frame) {
+        return frame.pastLowWater();
     }
 
     private FakeCameras() {

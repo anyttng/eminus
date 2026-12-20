@@ -36,7 +36,7 @@ final class TreeCleaner {
     List<TreeNode> pick(Collection<TreeNode> all, CameraFrame camera, CellFrame frame, TreeHorizon horizon) {
         picked.clear();
         unwantedPickedCount = 0;
-        if (!camera.isUnderPressure()) {
+        if (!camera.isUnderPressure() && !camera.isPastLowWater()) {
             return List.of();
         }
 
@@ -48,11 +48,12 @@ final class TreeCleaner {
         }
 
         unwanted.sort(OLDEST_FIRST);
-        far.sort(FARTHEST_FIRST);
-
         take(unwanted, null);
         unwantedPickedCount = picked.size();
-        take(far, horizon);
+        if (camera.isUnderPressure()) {
+            far.sort(FARTHEST_FIRST);
+            take(far, horizon);
+        }
 
         return List.copyOf(picked);
     }

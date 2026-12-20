@@ -72,6 +72,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private boolean isOutOfViewDue;
     private boolean isLastTableUnderPressure;
     private boolean isLastArenaUnderPressure;
+    private boolean isLastPastLowWater;
     private boolean isUrgent;
     private @Nullable CameraFrame camera;
     private double lastEyeX;
@@ -493,7 +494,14 @@ public final class TreeManager implements CellChangeListener, MeshListener {
                     isTableUnderPressure ? PRESSURE_ON : PRESSURE_OFF, nodes.getSize(), nodes.getCapacity(), walkCount);
         }
 
-        CameraFrame camera = isTableUnderPressure && !posted.isUnderPressure() ? posted.underPressure() : posted;
+        boolean isPastLowWater = posted.isPastLowWater() || nodes.isPastLowWater();
+        if (isPastLowWater != isLastPastLowWater) {
+            isLastPastLowWater = isPastLowWater;
+            hasTreeChanged = true;
+        }
+
+        CameraFrame pressed = isTableUnderPressure && !posted.isUnderPressure() ? posted.underPressure() : posted;
+        CameraFrame camera = isPastLowWater && !pressed.isPastLowWater() ? pressed.pastLowWater() : pressed;
         this.camera = camera;
         dispatch.frame(camera.nearField());
         churn.moved(camera.eyeX(), camera.eyeZ());
@@ -511,7 +519,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             if (nodes.get(node.getKey()) == node) {
                 churn.evicted(index < cleaner.getUnwantedPickedCount());
                 evict(node, true);
-                pressureEvictionCount++;
+                pressureEvictionCount += camera.isUnderPressure() ? 1 : 0;
             }
         }
 
@@ -611,9 +619,9 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         evict(node, false);
     }
 
-    private void evict(TreeNode node, boolean isUnderPressure) {
+    private void evict(TreeNode node, boolean isCleanerEviction) {
         nodes.remove(node, removed -> {
-            if (isUnderPressure) {
+            if (isCleanerEviction) {
                 churn.removed(removed);
             }
 

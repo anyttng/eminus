@@ -1,6 +1,7 @@
 package com.eminus.render.tree;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -51,6 +52,18 @@ class TreeCleanerTest {
 
         assertTrue(cleaner.pick(nodes.getAll(), FakeCameras.everything(INSIDE, INSIDE, INSIDE, MANY_FAR_CELLS,
                 ONE_PIXEL_PER_BLOCK), frame, horizon).isEmpty());
+    }
+
+    @Test
+    void pastTheLowWaterMarkOnlyTheUnwantedSetsGoWithoutPressure() {
+        List<TreeNode> unwanted = children(root(FIRST_FAR_CELL), WHOLE_SET, OLD);
+        children(root(0), WHOLE_SET, OLD);
+
+        List<TreeNode> picked = cleaner.pick(nodes.getAll(), FakeCameras.pastLowWater(FakeCameras.everything(INSIDE,
+                INSIDE, INSIDE, MANY_FAR_CELLS, ONE_PIXEL_PER_BLOCK)), frame, horizon);
+
+        assertEquals(unwanted, picked);
+        assertFalse(horizon.isBounded());
     }
 
     @Test

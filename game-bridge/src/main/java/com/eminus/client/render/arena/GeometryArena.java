@@ -135,6 +135,10 @@ public final class GeometryArena implements MeshSlots, AutoCloseable {
         return pressure.isHolding();
     }
 
+    public boolean isPastLowWater() {
+        return pressure.isPastLowWater();
+    }
+
     @Override
     public @Nullable MeshSlot getSlot(long key) {
         return held.get(key);

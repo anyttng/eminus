@@ -52,6 +52,16 @@ class ArenaPressureTest {
     }
 
     @Test
+    void theLowWaterMarkIsPastFromItsOwnSegmentWithoutAHold() {
+        pressure.tryUpdate(BELOW_LOW, SEGMENTS, false);
+        assertFalse(pressure.isPastLowWater());
+
+        pressure.tryUpdate(LOW, SEGMENTS, false);
+        assertTrue(pressure.isPastLowWater());
+        assertFalse(pressure.isHolding());
+    }
+
+    @Test
     void onlyTheUpdateThatStartsTheHoldReportsIt() {
         assertFalse(pressure.tryUpdate(HIGH - 1, SEGMENTS, false));
 
