@@ -1,11 +1,15 @@
 package com.eminus.mesh;
 
 import java.util.Arrays;
+import java.util.function.IntConsumer;
 
 import com.eminus.cell.Cell;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.VoxelEntry;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 
 public final class CellVoxels {
     public static final int APRON_VOXELS = 2;
@@ -20,6 +24,7 @@ public final class CellVoxels {
     private final boolean[] covered = new boolean[ColumnCoverage.GRID_SIDE_VOXELS * ColumnCoverage.GRID_SIDE_VOXELS];
     private final int[] biomes = new int[BIOME_WINDOW_VOXELS * BIOME_WINDOW_VOXELS * SIDE_VOXELS];
     private final long[] below = new long[DetailLevel.VOXELS_PER_CELL];
+    private final IntArrayList paletteStates = new IntArrayList();
 
     private boolean isBelowLoaded;
 
@@ -29,6 +34,7 @@ public final class CellVoxels {
 
     public void load(Cell cell) {
         cell.expand(interior);
+        loadPaletteStates(cell);
         isBelowLoaded = false;
         Arrays.fill(biomes, VoxelEntry.UNKNOWN_BIOME);
         Arrays.fill(padded, VoxelEntry.AIR);
@@ -111,6 +117,39 @@ public final class CellVoxels {
 
     public long getEntry(int x, int y, int z) {
         return padded[index(x, y, z)];
+    }
+
+    public IntList getPaletteStates() {
+        return paletteStates;
+    }
+
+    public void forEachFacingState(IntConsumer action) {
+        for (int u = 0; u < SIDE_VOXELS; u++) {
+            for (int v = 0; v < SIDE_VOXELS; v++) {
+                acceptState(action, getEntry(-1, u, v));
+                acceptState(action, getEntry(SIDE_VOXELS, u, v));
+                acceptState(action, getEntry(u, -1, v));
+                acceptState(action, getEntry(u, SIDE_VOXELS, v));
+                acceptState(action, getEntry(u, v, -1));
+                acceptState(action, getEntry(u, v, SIDE_VOXELS));
+            }
+        }
+    }
+
+    private void loadPaletteStates(Cell cell) {
+        paletteStates.clear();
+        for (int index = 0; index < cell.getPaletteEntryCount(); index++) {
+            long entry = cell.getPaletteEntry(index);
+            if (!VoxelEntry.isAir(entry)) {
+                paletteStates.add(VoxelEntry.state(entry));
+            }
+        }
+    }
+
+    private static void acceptState(IntConsumer action, long entry) {
+        if (!VoxelEntry.isAir(entry)) {
+            action.accept(VoxelEntry.state(entry));
+        }
     }
 
     private static int from(int step) {

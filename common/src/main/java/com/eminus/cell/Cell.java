@@ -75,6 +75,10 @@ public final class Cell {
         return paletteEntryCount;
     }
 
+    public long getPaletteEntry(int index) {
+        return palette[index];
+    }
+
     public long[] copyPalette() {
         return Arrays.copyOf(palette, paletteEntryCount);
     }

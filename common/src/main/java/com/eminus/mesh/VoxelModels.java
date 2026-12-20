@@ -47,6 +47,19 @@ public final class VoxelModels {
         return isCoarse ? models.getCoarseModelId(modelId) : modelId;
     }
 
+    public boolean tryResolve(MeshModels models, int stateId, Runnable whenBaked) {
+        if (missingStates.contains(stateId)) {
+            return false;
+        }
+
+        if (models.modelId(stateId, whenBaked) != MeshModels.MISSING) {
+            return true;
+        }
+
+        missed(stateId);
+        return false;
+    }
+
     public int fluid(MeshModels models, int stateId, Runnable whenBaked) {
         if (missingStates.contains(stateId)) {
             return MeshModels.MISSING;

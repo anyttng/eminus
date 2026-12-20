@@ -10,6 +10,8 @@ import net.minecraft.core.Direction;
 
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.IntList;
+
 public final class CellMesher implements FacePasses.Sink, GreedyMerger.Emitter {
     private static final int UNMERGED = ModelMetadata.SLOPED | ModelMetadata.MOVED;
     private static final int COARSE_UNMERGED = ModelMetadata.SLOPED;
@@ -35,6 +37,11 @@ public final class CellMesher implements FacePasses.Sink, GreedyMerger.Emitter {
             MeshBlades blades, Runnable whenBaked) {
         level = CellKey.level(key);
         isCoarse = level > DetailLevel.MIN;
+        if (!tryResolveModels(whenBaked)) {
+            scratch.reset();
+            return null;
+        }
+
         FacePasses passes = new FacePasses(scratch, opacity, models, level, occlusion.getCorners(level),
                 occlusion.isWaterShadedAt(level), light, whenBaked, this);
         BladePass bladePass = new BladePass(scratch, models, key, occlusion.getCorners(level), blades, light,
@@ -52,6 +59,22 @@ public final class CellMesher implements FacePasses.Sink, GreedyMerger.Emitter {
         }
 
         return scratch.getBuffer().freeze(key, occupancy);
+    }
+
+    private boolean tryResolveModels(Runnable whenBaked) {
+        VoxelModels voxelModels = scratch.getVoxelModels();
+        IntList states = scratch.getVoxels().getPaletteStates();
+        boolean isResolved = true;
+        for (int at = 0; at < states.size(); at++) {
+            isResolved &= voxelModels.tryResolve(models, states.getInt(at), whenBaked);
+        }
+
+        if (isResolved) {
+            return true;
+        }
+
+        scratch.getVoxels().forEachFacingState(state -> voxelModels.tryResolve(models, state, whenBaked));
+        return false;
     }
 
     @Override
