@@ -17,8 +17,9 @@ final class FarBuilds implements TreeBuilds {
 
     @Override
     public void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
-            boolean isFirstMesh, long waitingSinceNanos) {
-        meshes.get().request(key, handle, referenceCount, request, priority, isFirstMesh, waitingSinceNanos);
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
+        meshes.get().request(key, handle, referenceCount, request, priority, isFirstMesh, waitingSinceNanos,
+                isDrawnByGame);
     }
 
     @Override

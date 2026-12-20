@@ -1,6 +1,7 @@
 package com.eminus.render.tree;
 
 import com.eminus.cell.cache.CellHandle;
+import com.eminus.handoff.NearField;
 
 import org.jspecify.annotations.Nullable;
 
@@ -9,6 +10,7 @@ final class TreeDispatch {
     private final TreeExtent extent;
     private final CellBox box = new CellBox();
 
+    private NearField nearField = NearField.NONE;
     private long requestCount;
     private int refinementCount;
     private int outOfViewRefinementCount;
@@ -16,6 +18,10 @@ final class TreeDispatch {
     TreeDispatch(TreeBuilds builds, TreeExtent extent) {
         this.builds = builds;
         this.extent = extent;
+    }
+
+    void frame(NearField field) {
+        nearField = field;
     }
 
     int budget(int free) {
@@ -65,7 +71,8 @@ final class TreeDispatch {
         node.clearPending();
         node.startBuild(request, isOutOfView, isCounted);
         builds.build(node.getKey(), handle, referenceCount, request, priority, isFirstMesh,
-                isFirstMesh ? node.getEmptySinceNanos() : System.nanoTime());
+                isFirstMesh ? node.getEmptySinceNanos() : System.nanoTime(),
+                NearFieldCells.isDrawing(nearField, extent.frame(), node.getKey()));
     }
 
     void settle(TreeNode node) {

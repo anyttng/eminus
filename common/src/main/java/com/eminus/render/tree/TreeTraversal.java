@@ -21,11 +21,12 @@ import org.jspecify.annotations.Nullable;
 final class TreeTraversal {
     private static final Comparator<Candidate> LARGEST_FIRST =
             (first, second) -> Float.compare(second.sizePixels(), first.sizePixels());
-    private static final Comparator<Candidate> NEAREST_COLUMN_FIRST =
-            ((Comparator<Candidate>) (first, second) -> Float.compare(second.columnSizePixels(), first.columnSizePixels()))
-                    .thenComparing(LARGEST_FIRST);
-    private static final Comparator<Candidate> CENTER_FIRST =
-            Comparator.comparingDouble(Candidate::angleRadians).thenComparing(LARGEST_FIRST);
+    private static final Comparator<Candidate> UNDRAWN_FIRST = Comparator.comparing(Candidate::isDrawnByGame);
+    private static final Comparator<Candidate> NEAREST_COLUMN_FIRST = UNDRAWN_FIRST
+            .thenComparing((first, second) -> Float.compare(second.columnSizePixels(), first.columnSizePixels()))
+            .thenComparing(LARGEST_FIRST);
+    private static final Comparator<Candidate> CENTER_FIRST = UNDRAWN_FIRST
+            .thenComparingDouble(Candidate::angleRadians).thenComparing(LARGEST_FIRST);
     private static final float SCREEN_CENTER = 0.5F;
     private static final int UNSERVED = -1;
 
@@ -66,7 +67,8 @@ final class TreeTraversal {
     private int hiddenUnder;
     private int hiddenUnderOutOfView;
 
-    private record Candidate(TreeNode node, float sizePixels, float angleRadians, float columnSizePixels) {
+    private record Candidate(TreeNode node, float sizePixels, float angleRadians, float columnSizePixels,
+            boolean isDrawnByGame) {
     }
 
     private enum Hiding {
@@ -113,7 +115,7 @@ final class TreeTraversal {
         pending.clear();
         pendingOutOfView.clear();
         front.begin(camera.eyeX(), camera.eyeZ(), (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL
-                - DetailLevel.blocksPerCell(DetailLevel.MAX));
+                - DetailLevel.blocksPerCell(DetailLevel.MAX), camera.nearField(), extent.frame());
         isStarved = false;
     }
 
@@ -323,7 +325,7 @@ final class TreeTraversal {
         float columnSizePixels = ProjectedSize.ofColumn(box, camera.inViewPixelsPerBlock());
         if (isRefining(node, sizePixels, camera)) {
             if (node.missingOctants() != OccupancyMask.EMPTY) {
-                candidates.add(new Candidate(node, sizePixels, angle, columnSizePixels));
+                candidates.add(candidate(node, sizePixels, angle, columnSizePixels, camera));
             }
 
             keepChildren(node, walk);
@@ -336,7 +338,7 @@ final class TreeTraversal {
             }
         } else if (isPrefetching(node, sizePixels, camera, farBlocks)) {
             if (node.missingOctants() != OccupancyMask.EMPTY) {
-                candidates.add(new Candidate(node, sizePixels, angle, columnSizePixels));
+                candidates.add(candidate(node, sizePixels, angle, columnSizePixels, camera));
             }
 
             keepChildren(node, walk);
@@ -445,7 +447,7 @@ final class TreeTraversal {
         }
 
         if (node.missingOctants() != OccupancyMask.EMPTY) {
-            candidates.add(new Candidate(node, sizePixels, 0.0F, sizePixels));
+            candidates.add(candidate(node, sizePixels, 0.0F, sizePixels, camera));
         }
 
         if (sizePixels <= camera.subdivisionPixels()) {
@@ -458,6 +460,12 @@ final class TreeTraversal {
                 next.add(child);
             }
         }
+    }
+
+    private Candidate candidate(TreeNode node, float sizePixels, float angleRadians, float columnSizePixels,
+            CameraFrame camera) {
+        return new Candidate(node, sizePixels, angleRadians, columnSizePixels,
+                NearFieldCells.isDrawing(camera.nearField(), extent.frame(), node.getKey()));
     }
 
     private int hand(List<Candidate> from, int budget, List<TreeNode> into, FloatArrayList sizes, CameraFrame camera,

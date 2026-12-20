@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 final class FakeBuilds implements TreeBuilds {
     record Call(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
-            boolean isFirstMesh, long waitingSinceNanos) {
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
     }
 
     record Release(CellHandle handle, int referenceCount) {
@@ -38,12 +38,13 @@ final class FakeBuilds implements TreeBuilds {
 
     @Override
     public void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
-            boolean isFirstMesh, long waitingSinceNanos) {
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
         if (shouldThrowOnBuild.getAndSet(false)) {
             throw new IllegalStateException(STAGED_THROW);
         }
 
-        calls.add(new Call(key, handle, referenceCount, request, priority, isFirstMesh, waitingSinceNanos));
+        calls.add(new Call(key, handle, referenceCount, request, priority, isFirstMesh, waitingSinceNanos,
+                isDrawnByGame));
     }
 
     @Override

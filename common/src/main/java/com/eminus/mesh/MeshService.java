@@ -58,8 +58,9 @@ public final class MeshService {
     }
 
     public void request(long key, @Nullable CellHandle held, int referenceCount, long request, float priority,
-            boolean isFirstMesh, long waitingSinceNanos) {
-        submit(MeshTask.carrying(key, held, referenceCount, request, priority, isFirstMesh, waitingSinceNanos));
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
+        submit(MeshTask.carrying(key, held, referenceCount, request, priority, isFirstMesh, waitingSinceNanos,
+                isDrawnByGame));
     }
 
     public void release(CellHandle held, int referenceCount) {

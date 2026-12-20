@@ -109,6 +109,19 @@ class MeshQueueTest {
     }
 
     @Test
+    void aPlaceTheGameDrawsWaitsBehindARootItDoesNotDrawThoughItsPlaceWaitedLonger() {
+        MeshQueue queue = new MeshQueue();
+        MeshTask root = queuedAt(CellKey.pack(4, 9, 0, 0), HORIZON_ROOT, CHILD_QUEUED_NANOS);
+        MeshTask underPlayer = drawnByGameAt(CellKey.pack(0, 1, 0, 0), LARGE, ROOTS_QUEUED_NANOS);
+
+        queue.add(underPlayer);
+        queue.add(root);
+
+        assertEquals(root, queue.poll());
+        assertEquals(underPlayer, queue.poll());
+    }
+
+    @Test
     void aChildWhosePlaceWentEmptyAfterTheRootsWaitsBehindThoseOverdue() {
         MeshQueue queue = new MeshQueue();
         MeshTask root = queuedAt(CellKey.pack(4, 9, 0, 0), HORIZON_ROOT, ROOTS_QUEUED_NANOS);
@@ -232,11 +245,11 @@ class MeshQueueTest {
     }
 
     private static MeshTask task(long key, float priority) {
-        return MeshTask.carrying(key, null, 0, MeshTask.NO_REQUEST, priority, true, System.nanoTime());
+        return MeshTask.carrying(key, null, 0, MeshTask.NO_REQUEST, priority, true, System.nanoTime(), false);
     }
 
     private static MeshTask requested(long key, long request, float priority, long queued) {
-        return new MeshTask(key, false, null, 0, request, priority, true, queued);
+        return new MeshTask(key, false, null, 0, request, priority, true, queued, false);
     }
 
     private static MeshTask queuedAt(long key, float priority, long queued) {
@@ -244,6 +257,10 @@ class MeshQueueTest {
     }
 
     private static MeshTask queuedAt(long key, float priority, boolean isFirstMesh, long queued) {
-        return new MeshTask(key, false, null, 0, MeshTask.NO_REQUEST, priority, isFirstMesh, queued);
+        return new MeshTask(key, false, null, 0, MeshTask.NO_REQUEST, priority, isFirstMesh, queued, false);
+    }
+
+    private static MeshTask drawnByGameAt(long key, float priority, long queued) {
+        return new MeshTask(key, false, null, 0, MeshTask.NO_REQUEST, priority, true, queued, true);
     }
 }

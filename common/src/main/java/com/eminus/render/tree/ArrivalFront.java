@@ -3,6 +3,7 @@ package com.eminus.render.tree;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
+import com.eminus.handoff.NearField;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
@@ -16,6 +17,8 @@ final class ArrivalFront {
     private LongOpenHashSet shownAncestors = new LongOpenHashSet();
     private LongOpenHashSet nextShown = new LongOpenHashSet();
     private LongOpenHashSet nextAncestors = new LongOpenHashSet();
+    private NearField nearField = NearField.NONE;
+    private @Nullable CellFrame cellFrame;
     private double frontBlocks = NO_FRONT;
     private double outsideFrontBlocks = NO_FRONT;
     private double hiddenBlocks = NO_FRONT;
@@ -28,10 +31,12 @@ final class ArrivalFront {
     private long holderKey;
     private @Nullable TreeNode holder;
 
-    void begin(double x, double z, double nearBlocks) {
+    void begin(double x, double z, double nearBlocks, NearField field, CellFrame frame) {
         eyeX = x;
         eyeZ = z;
         nearLimitBlocks = nearBlocks;
+        nearField = field;
+        cellFrame = frame;
         frontBlocks = NO_FRONT;
         outsideFrontBlocks = NO_FRONT;
         hiddenBlocks = NO_FRONT;
@@ -55,7 +60,7 @@ final class ArrivalFront {
 
     void waiting(long key, @Nullable TreeNode node, boolean isArriving) {
         double distanceBlocks = horizontalDistanceBlocks(key);
-        if (distanceBlocks < frontBlocks) {
+        if (distanceBlocks < frontBlocks && !isDrawnByGame(key)) {
             frontBlocks = distanceBlocks;
             holderKey = key;
             holder = node;
@@ -73,16 +78,28 @@ final class ArrivalFront {
     }
 
     void waitingOutside(long key) {
-        outsideFrontBlocks = Math.min(outsideFrontBlocks, horizontalDistanceBlocks(key));
+        double distanceBlocks = horizontalDistanceBlocks(key);
+        if (distanceBlocks < outsideFrontBlocks && !isDrawnByGame(key)) {
+            outsideFrontBlocks = distanceBlocks;
+        }
     }
 
     void hidden(long key, boolean isInView) {
         double distanceBlocks = horizontalDistanceBlocks(key);
-        if (isInView) {
-            hiddenBlocks = Math.min(hiddenBlocks, distanceBlocks);
-        } else {
-            outsideHiddenBlocks = Math.min(outsideHiddenBlocks, distanceBlocks);
+        double nearestBlocks = isInView ? hiddenBlocks : outsideHiddenBlocks;
+        if (distanceBlocks >= nearestBlocks || isDrawnByGame(key)) {
+            return;
         }
+
+        if (isInView) {
+            hiddenBlocks = distanceBlocks;
+        } else {
+            outsideHiddenBlocks = distanceBlocks;
+        }
+    }
+
+    private boolean isDrawnByGame(long key) {
+        return cellFrame != null && NearFieldCells.isDrawing(nearField, cellFrame, key);
     }
 
     FrontState state(CellFrame frame, int hiddenBehind, int hiddenUnder, int hiddenUnderOutOfView, long now) {

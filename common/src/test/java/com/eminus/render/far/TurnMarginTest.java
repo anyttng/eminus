@@ -2,6 +2,7 @@ package com.eminus.render.far;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.eminus.handoff.NearField;
 import com.eminus.render.tree.CameraFrame;
 
 import org.joml.Matrix4f;
@@ -67,6 +68,6 @@ class TurnMarginTest {
 
     private static CameraFrame walked(long frame, int stepCount) {
         return new CameraFrame(0.0, 0.0, 0.0, new Matrix4f(), PIXELS_PER_BLOCK, PIXELS_PER_BLOCK, FAR_CELLS,
-                THRESHOLD_PIXELS, false, frame, yaw(stepCount), TurnMargin.NO_TURN);
+                THRESHOLD_PIXELS, false, frame, yaw(stepCount), TurnMargin.NO_TURN, NearField.NONE);
     }
 }

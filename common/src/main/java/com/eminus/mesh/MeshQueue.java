@@ -12,6 +12,7 @@ public final class MeshQueue {
     private static final double LONGEST_DELAY_NANOS = 1.0e15;
     private static final int RETRY_DELAY_FACTOR = 2;
     private static final Comparator<Waiting> ORDER = Comparator.comparing((Waiting waiting) -> !waiting.isInView())
+            .thenComparing(waiting -> waiting.task().isDrawnByGame())
             .thenComparing(waiting -> !waiting.task().isFirstMesh())
             .thenComparingLong(Waiting::deadlineNanos)
             .thenComparingLong(Waiting::arrival);

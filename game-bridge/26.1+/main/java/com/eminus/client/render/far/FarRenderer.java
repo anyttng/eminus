@@ -14,6 +14,7 @@ import com.eminus.handoff.NearPlane;
 import com.eminus.handoff.NearReach;
 import com.eminus.ingest.IngestService;
 import com.eminus.handoff.NearSections;
+import com.eminus.client.handoff.NearFields;
 import com.eminus.client.handoff.NearMaskPass;
 import com.eminus.client.handoff.NearSectionTable;
 import com.eminus.mesh.CellMesh;
@@ -438,10 +439,12 @@ public final class FarRenderer implements AutoCloseable {
                 game.fovDegrees(), marginRadians, levelProjection.getFold(), game.viewRotation(), main.getWidthTexels(), main.getHeightTexels(),
                 new Matrix4f());
 
+        ClientLevel level = Objects.requireNonNull(client.level, "a far frame steps with a level");
         tree.frame(new CameraFrame(game.eyeX(), game.eyeY(), game.eyeZ(), walkViewProjection,
                 FarProjection.focalPixels(client.options.fov().get(), main.getHeightTexels()),
                 FarProjection.focalPixels(game.fovDegrees(), main.getHeightTexels()), settings.farRenderCells(),
-                settings.detailDistance().getSubdivisionPixels(), arena.isUnderPressure(), frameCount, rotation, marginRadians));
+                settings.detailDistance().getSubdivisionPixels(), arena.isUnderPressure(), frameCount, rotation, marginRadians,
+                NearFields.read(level, game.eyeX(), game.eyeY(), game.eyeZ(), game.renderDistanceChunks())));
     }
 
     private void updateFog(GameFrame game, ClientLevel level, Settings settings) {

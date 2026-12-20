@@ -14,6 +14,7 @@ import com.eminus.Eminus;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.cache.CellHandle;
+import com.eminus.handoff.NearField;
 import com.eminus.ingest.CellChangeListener;
 import com.eminus.mesh.CellMesh;
 import com.eminus.mesh.MeshListener;
@@ -304,7 +305,9 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private List<LevelState> levels() {
         int[] levelNodes = new int[DetailLevel.COUNT];
         int[] levelMeshed = new int[DetailLevel.COUNT];
+        int[] levelUndrawnMeshed = new int[DetailLevel.COUNT];
         long[] levelQuads = new long[DetailLevel.COUNT];
+        NearField nearField = camera == null ? NearField.NONE : camera.nearField();
 
         for (TreeNode node : nodes.getAll()) {
             int level = node.getLevel() - DetailLevel.MIN;
@@ -313,12 +316,14 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             if (mesh != null) {
                 levelMeshed[level]++;
                 levelQuads[level] += mesh.quadCount();
+                levelUndrawnMeshed[level] += NearFieldCells.isDrawing(nearField, extent.frame(), node.getKey()) ? 0 : 1;
             }
         }
 
         List<LevelState> levels = new ArrayList<>(DetailLevel.COUNT);
         for (int level = 0; level < DetailLevel.COUNT; level++) {
-            levels.add(new LevelState(level + DetailLevel.MIN, levelNodes[level], levelMeshed[level], levelQuads[level]));
+            levels.add(new LevelState(level + DetailLevel.MIN, levelNodes[level], levelMeshed[level],
+                    levelUndrawnMeshed[level], levelQuads[level]));
         }
 
         return List.copyOf(levels);
@@ -490,6 +495,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
         CameraFrame camera = isTableUnderPressure && !posted.isUnderPressure() ? posted.underPressure() : posted;
         this.camera = camera;
+        dispatch.frame(camera.nearField());
         churn.moved(camera.eyeX(), camera.eyeZ());
         if (horizon.tryLift(camera, lastRequested == 0 && !isLastWalkStarved && dispatch.inFlight() == 0)) {
             hasTreeChanged = true;
