@@ -37,11 +37,11 @@ final class OpenGlObjects {
     }
 
     private final Map<Kind, Integer> live = new EnumMap<>(Kind.class);
-    private final boolean labels = GL.getCapabilities().GL_KHR_debug;
+    private final boolean hasDebugLabels = GL.getCapabilities().GL_KHR_debug;
 
     void created(Kind kind, int id, String label) {
         live.merge(kind, 1, Integer::sum);
-        if (labels) {
+        if (hasDebugLabels) {
             KHRDebug.glObjectLabel(kind.labelTarget, id, label);
         }
     }

@@ -42,18 +42,18 @@ class TreeTraversalZoomTest {
                 (float) (FakeCameras.THRESHOLD_PIXELS * -BEHIND / CELL * HALF_THRESHOLD));
         CameraFrame zoomed = FakeCameras.zoomed(set, set.pixelsPerBlock() * SPYGLASS_ZOOM);
 
-        assertEquals(List.of(root.mesh()), listed(zoomed, WALK).meshes());
-        List<TreeNode> children = List.copyOf(traversal.requested());
-        assertEquals(OccupancyMask.OCTANTS, children.size());
+        assertEquals(List.of(root.getMesh()), listed(zoomed, WALK).meshes());
+        List<TreeNode> children = List.copyOf(traversal.getRequested());
+        assertEquals(OccupancyMask.OCTANT_COUNT, children.size());
 
-        children.getFirst().meshed(TestMeshes.summary(children.getFirst().key(), LEAF_OCCUPANCY));
-        assertEquals(List.of(root.mesh()), listed(zoomed, WALK + 1).meshes());
+        children.getFirst().meshed(TestMeshes.summary(children.getFirst().getKey(), LEAF_OCCUPANCY));
+        assertEquals(List.of(root.getMesh()), listed(zoomed, WALK + 1).meshes());
 
         for (TreeNode child : children) {
-            child.meshed(TestMeshes.summary(child.key(), LEAF_OCCUPANCY));
+            child.meshed(TestMeshes.summary(child.getKey(), LEAF_OCCUPANCY));
         }
 
-        assertEquals(children.stream().map(TreeNode::key).sorted().toList(),
+        assertEquals(children.stream().map(TreeNode::getKey).sorted().toList(),
                 listed(zoomed, WALK + 2).meshes().stream().map(MeshSummary::key).sorted().toList());
     }
 
@@ -62,12 +62,12 @@ class TreeTraversalZoomTest {
         TreeNode onAxis = meshedRoot(CellKey.pack(DetailLevel.MAX, AXIS_CELL, 0, 0));
         meshedRoot(CellKey.pack(DetailLevel.MAX, 0, 0, ASIDE_CELL));
 
-        traversal.walk(nodes.roots(), FakeCameras.zoomed(alongX(), FakeCameras.CLOSE_PIXELS_PER_BLOCK * SPYGLASS_ZOOM),
+        traversal.walk(nodes.getRoots(), FakeCameras.zoomed(alongX(), FakeCameras.CLOSE_PIXELS_PER_BLOCK * SPYGLASS_ZOOM),
                 BUDGET, NO_OUT_OF_VIEW, WALK);
 
-        assertEquals(OccupancyMask.OCTANTS, traversal.requested().size());
-        for (TreeNode child : traversal.requested()) {
-            assertSame(onAxis, child.parent());
+        assertEquals(OccupancyMask.OCTANT_COUNT, traversal.getRequested().size());
+        for (TreeNode child : traversal.getRequested()) {
+            assertSame(onAxis, child.getParent());
         }
     }
 
@@ -76,11 +76,11 @@ class TreeTraversalZoomTest {
         meshedRoot(CellKey.pack(DetailLevel.MAX, AXIS_CELL, 0, 0));
         TreeNode aside = meshedRoot(CellKey.pack(DetailLevel.MAX, 0, 0, ASIDE_CELL));
 
-        traversal.walk(nodes.roots(), alongX(), BUDGET, NO_OUT_OF_VIEW, WALK);
+        traversal.walk(nodes.getRoots(), alongX(), BUDGET, NO_OUT_OF_VIEW, WALK);
 
-        assertEquals(OccupancyMask.OCTANTS, traversal.requested().size());
-        for (TreeNode child : traversal.requested()) {
-            assertSame(aside, child.parent());
+        assertEquals(OccupancyMask.OCTANT_COUNT, traversal.getRequested().size());
+        for (TreeNode child : traversal.getRequested()) {
+            assertSame(aside, child.getParent());
         }
     }
 
@@ -89,34 +89,34 @@ class TreeTraversalZoomTest {
         TreeNode root = meshedRoot(rootKey);
         List<TreeNode> children = zoomRequestedChildren();
         for (TreeNode child : children) {
-            child.meshed(TestMeshes.summary(child.key(), LEAF_OCCUPANCY));
+            child.meshed(TestMeshes.summary(child.getKey(), LEAF_OCCUPANCY));
         }
 
         RenderList list = listedWithOutOfView(FakeCameras.zoomed(turnedAway(), zoomedPixelsPerBlock()), WALK + 1);
 
-        assertEquals(children.stream().map(TreeNode::key).sorted().toList(),
+        assertEquals(children.stream().map(TreeNode::getKey).sorted().toList(),
                 list.meshes().stream().map(MeshSummary::key).sorted().toList());
-        assertTrue(traversal.outOfViewRequested().isEmpty());
-        assertEquals(List.of(root.mesh()), listedWithOutOfView(turnedAway(), WALK + 2).meshes());
+        assertTrue(traversal.getOutOfViewRequested().isEmpty());
+        assertEquals(List.of(root.getMesh()), listedWithOutOfView(turnedAway(), WALK + 2).meshes());
     }
 
     @Test
     void underAZoomANodeOutOfViewWithAChildMissingListsItselfAndRequestsNothing() {
         TreeNode root = meshedRoot(rootKey);
         List<TreeNode> children = zoomRequestedChildren();
-        children.getFirst().meshed(TestMeshes.summary(children.getFirst().key(), LEAF_OCCUPANCY));
+        children.getFirst().meshed(TestMeshes.summary(children.getFirst().getKey(), LEAF_OCCUPANCY));
 
         RenderList list = listedWithOutOfView(FakeCameras.zoomed(turnedAway(), zoomedPixelsPerBlock()), WALK + 1);
 
-        assertEquals(List.of(root.mesh()), list.meshes());
-        assertTrue(traversal.requested().isEmpty());
-        assertTrue(traversal.outOfViewRequested().isEmpty());
+        assertEquals(List.of(root.getMesh()), list.meshes());
+        assertTrue(traversal.getRequested().isEmpty());
+        assertTrue(traversal.getOutOfViewRequested().isEmpty());
     }
 
     private List<TreeNode> zoomRequestedChildren() {
         CameraFrame set = FakeCameras.everything(BEHIND, INSIDE, INSIDE, FAR_CELLS, setPixelsPerBlock());
-        traversal.walk(nodes.roots(), FakeCameras.zoomed(set, zoomedPixelsPerBlock()), BUDGET, NO_OUT_OF_VIEW, WALK);
-        return List.copyOf(traversal.requested());
+        traversal.walk(nodes.getRoots(), FakeCameras.zoomed(set, zoomedPixelsPerBlock()), BUDGET, NO_OUT_OF_VIEW, WALK);
+        return List.copyOf(traversal.getRequested());
     }
 
     private static CameraFrame turnedAway() {
@@ -132,7 +132,7 @@ class TreeTraversalZoomTest {
     }
 
     private RenderList listedWithOutOfView(CameraFrame camera, long walk) {
-        traversal.walk(nodes.roots(), camera, BUDGET, BUDGET, walk);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, BUDGET, walk);
         return traversal.list(camera);
     }
 
@@ -148,7 +148,7 @@ class TreeTraversalZoomTest {
     }
 
     private RenderList listed(CameraFrame camera, long walk) {
-        traversal.walk(nodes.roots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
+        traversal.walk(nodes.getRoots(), camera, BUDGET, NO_OUT_OF_VIEW, walk);
         return traversal.list(camera);
     }
 }

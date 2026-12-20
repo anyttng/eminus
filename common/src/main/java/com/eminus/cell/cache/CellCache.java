@@ -37,7 +37,7 @@ public final class CellCache implements CellAccess {
         WorkerPool.requireWorkerThread("Opening a cell");
 
         CellHandle handle;
-        boolean load = false;
+        boolean shouldLoad = false;
 
         lock.lock();
         try {
@@ -46,7 +46,7 @@ public final class CellCache implements CellAccess {
                 handle = released.take(key);
                 if (handle == null) {
                     handle = new CellHandle(key, clock, latch);
-                    load = true;
+                    shouldLoad = true;
                 }
 
                 handles.put(key, handle);
@@ -57,7 +57,7 @@ public final class CellCache implements CellAccess {
             lock.unlock();
         }
 
-        if (load) {
+        if (shouldLoad) {
             loadInto(handle);
         }
 
@@ -75,8 +75,8 @@ public final class CellCache implements CellAccess {
                 return;
             }
 
-            if (!handle.dirty()) {
-                handles.remove(handle.key());
+            if (!handle.isDirty()) {
+                handles.remove(handle.getKey());
                 released.park(handle);
                 return;
             }
@@ -84,13 +84,13 @@ public final class CellCache implements CellAccess {
             lock.unlock();
         }
 
-        if (!latch.latched() && handle.claimQueue()) {
+        if (!latch.isLatched() && handle.tryClaimQueue()) {
             saves.submit(handle);
         }
     }
 
     public void sweep() {
-        boolean latched = latch.latched();
+        boolean isLatched = latch.isLatched();
         List<CellHandle> unsaved = new ArrayList<>();
         List<CellHandle> unheld = new ArrayList<>();
         List<CellHandle> park = new ArrayList<>();
@@ -99,26 +99,26 @@ public final class CellCache implements CellAccess {
         lock.lock();
         try {
             for (CellHandle handle : handles.values()) {
-                boolean dirty = handle.dirty();
-                if (!dirty && handle.references() == 0) {
+                boolean isDirty = handle.isDirty();
+                if (!isDirty && handle.getReferenceCount() == 0) {
                     park.add(handle);
-                } else if (dirty && latched && handle.references() == 0) {
+                } else if (isDirty && isLatched && handle.getReferenceCount() == 0) {
                     unheld.add(handle);
-                } else if (dirty) {
+                } else if (isDirty) {
                     unsaved.add(handle);
                 }
             }
 
             for (CellHandle handle : park) {
-                handles.remove(handle.key());
+                handles.remove(handle.getKey());
                 released.park(handle);
             }
 
             if (unheld.size() > WriteLatch.MAX_HELD_DIRTY) {
-                unheld.sort(Comparator.comparingLong(CellHandle::dirtySince));
+                unheld.sort(Comparator.comparingLong(CellHandle::getDirtySinceMillis));
                 dropped = unheld.subList(0, unheld.size() - WriteLatch.MAX_HELD_DIRTY);
                 for (CellHandle handle : dropped) {
-                    handles.remove(handle.key());
+                    handles.remove(handle.getKey());
                 }
             }
         } finally {
@@ -131,33 +131,33 @@ public final class CellCache implements CellAccess {
         }
 
         unsaved.addAll(unheld.subList(dropped.size(), unheld.size()));
-        if (latched) {
+        if (isLatched) {
             submitProbe(unsaved);
             return;
         }
 
-        boolean recovered = latch.takeRecovered();
+        boolean isRecovered = latch.tryTakeRecovered();
         for (CellHandle handle : unsaved) {
-            if (recovered ? handle.claimQueue() : handle.claimDue()) {
+            if (isRecovered ? handle.tryClaimQueue() : handle.tryClaimDue()) {
                 saves.submit(handle);
             }
         }
     }
 
     private void submitProbe(List<CellHandle> unsaved) {
-        if (!latch.probeDue()) {
+        if (!latch.isProbeDue()) {
             return;
         }
 
         for (CellHandle handle : unsaved) {
-            if (handle.claimQueue()) {
+            if (handle.tryClaimQueue()) {
                 saves.submit(handle);
                 return;
             }
         }
     }
 
-    public boolean flush() {
+    public boolean tryFlush() {
         List<CellHandle> live;
 
         lock.lock();
@@ -169,7 +169,7 @@ public final class CellCache implements CellAccess {
 
         latch.probeNow();
         live.forEach(handle -> handle.save(store));
-        return latch.flushed() && live.stream().noneMatch(CellHandle::dirty);
+        return latch.tryFinishFlush() && live.stream().noneMatch(CellHandle::isDirty);
     }
 
     public int liveCount() {
@@ -184,14 +184,14 @@ public final class CellCache implements CellAccess {
     public int parkedCount() {
         lock.lock();
         try {
-            return released.size();
+            return released.getSize();
         } finally {
             lock.unlock();
         }
     }
 
     private void loadInto(CellHandle handle) {
-        long key = handle.key();
+        long key = handle.getKey();
         Cell loaded;
 
         try {
@@ -208,7 +208,7 @@ public final class CellCache implements CellAccess {
     private void forget(CellHandle handle) {
         lock.lock();
         try {
-            handles.remove(handle.key(), handle);
+            handles.remove(handle.getKey(), handle);
         } finally {
             lock.unlock();
         }

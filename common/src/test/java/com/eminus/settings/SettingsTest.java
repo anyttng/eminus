@@ -6,44 +6,46 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class SettingsTest {
-    private static final LodQuality CUSTOM_EDIT = new LodQuality(3, LeafMode.OPAQUE, GrassAndFlowers.FULL, true, CornerOcclusion.EVERY_LEVEL);
+    private static final LodQuality CUSTOM_EDIT = new LodQuality(3, LeafMode.OPAQUE, GrassAndFlowers.FULL, true, CornerOcclusion.EVERY_LEVEL,
+            true);
 
     @Test
     void defaultsCarryEverySettingOfTheFirstVersion() {
         Settings defaults = Settings.defaults();
 
-        assertTrue(defaults.ingestion());
+        assertTrue(defaults.isIngestionOn());
         assertEquals(LodChoice.ULTRA, defaults.lodChoice());
         assertEquals(16, defaults.farRenderCells());
         assertEquals(DetailDistance.MEDIUM, defaults.detailDistance());
-        assertTrue(defaults.fog());
-        assertTrue(defaults.fade());
-        assertEquals(Settings.defaultWorkerThreads(Runtime.getRuntime().availableProcessors()),
-                defaults.workerThreads());
+        assertTrue(defaults.hasFog());
+        assertTrue(defaults.hasFade());
+        assertEquals(Settings.defaultWorkerThreadCount(Runtime.getRuntime().availableProcessors()),
+                defaults.workerThreadCount());
     }
 
     @Test
     void workerThreadsAreTheCoreCountDividedByOneAndAHalf() {
-        assertEquals(2, Settings.defaultWorkerThreads(3));
-        assertEquals(5, Settings.defaultWorkerThreads(8));
-        assertEquals(8, Settings.defaultWorkerThreads(12));
+        assertEquals(2, Settings.defaultWorkerThreadCount(3));
+        assertEquals(5, Settings.defaultWorkerThreadCount(8));
+        assertEquals(8, Settings.defaultWorkerThreadCount(12));
     }
 
     @Test
     void workerThreadsNeverDropBelowOne() {
-        assertEquals(1, Settings.defaultWorkerThreads(1));
-        assertEquals(1, Settings.defaultWorkerThreads(2));
+        assertEquals(1, Settings.defaultWorkerThreadCount(1));
+        assertEquals(1, Settings.defaultWorkerThreadCount(2));
     }
 
     @Test
     void workerThreadsNeverRiseAboveEight() {
-        assertEquals(8, Settings.defaultWorkerThreads(16));
-        assertEquals(8, Settings.defaultWorkerThreads(1024));
+        assertEquals(8, Settings.defaultWorkerThreadCount(16));
+        assertEquals(8, Settings.defaultWorkerThreadCount(1024));
     }
 
     @Test
     void thePresetsAreReadUnderAPresetAndTheCustomSetUnderCustom() {
-        LodQuality custom = new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false, CornerOcclusion.EVERY_LEVEL);
+        LodQuality custom = new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false,
+                CornerOcclusion.EVERY_LEVEL, false);
         Settings settings = Settings.defaults().withCustomLod(custom);
 
         assertEquals(LodChoice.ULTRA.presetQuality().orElseThrow(), settings.lodQuality());
@@ -52,7 +54,8 @@ class SettingsTest {
 
     @Test
     void theCustomSetSurvivesATripThroughAPreset() {
-        LodQuality custom = new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false, CornerOcclusion.EVERY_LEVEL);
+        LodQuality custom = new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, false,
+                CornerOcclusion.EVERY_LEVEL, false);
         Settings settings = Settings.defaults().withLodChoice(LodChoice.CUSTOM).withCustomLod(custom);
 
         assertEquals(custom, settings.withLodChoice(LodChoice.LOW).withLodChoice(LodChoice.CUSTOM).lodQuality());
@@ -67,7 +70,7 @@ class SettingsTest {
         assertEquals(new Settings(true, LodChoice.MEDIUM, CUSTOM_EDIT, 16, 4, DetailDistance.MEDIUM, true, true,
                 ShaderPackLod.DEFAULT, true), base.withCustomLod(CUSTOM_EDIT));
         assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 40, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withFarRenderCells(40));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 9, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withWorkerThreads(9));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 9, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withWorkerThreadCount(9));
         assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.LOW, true, true, ShaderPackLod.DEFAULT, true),
                 base.withDetailDistance(DetailDistance.LOW));
         assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, true, ShaderPackLod.DEFAULT, true), base.withFog(false));

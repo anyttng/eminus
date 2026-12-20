@@ -32,8 +32,8 @@ class VariantPickTest {
     private static final int[] HORIZONTAL = {-29_999_999, -1_048_577, -4097, -33, -1, 0, 1, 15, 16, 511, 70_001,
             2_000_003, 29_999_998};
     private static final int[] VERTICAL = {-64, -1, 0, 63, 64, 200, 319};
-    private static final int STRIDE = 37;
-    private static final int STRIDES = 12;
+    private static final int STRIDE_BLOCKS = 37;
+    private static final int STRIDE_COUNT = 12;
     private static final int[] LOW_DRAWS = {Integer.MIN_VALUE, Integer.MIN_VALUE + 1, -7, -1, 0, 5,
             Integer.MAX_VALUE};
     private static final int[] BOUNDS = {1, 4, 5, 7, 71};
@@ -157,9 +157,9 @@ class VariantPickTest {
         for (int x : HORIZONTAL) {
             for (int z : HORIZONTAL) {
                 for (int y : VERTICAL) {
-                    for (int step = 0; step < STRIDES; step++) {
-                        int blockX = x + step * STRIDE;
-                        int blockZ = z - step * STRIDE;
+                    for (int step = 0; step < STRIDE_COUNT; step++) {
+                        int blockX = x + step * STRIDE_BLOCKS;
+                        int blockZ = z - step * STRIDE_BLOCKS;
                         RandomSource random = new LegacyRandomSource(Mth.getSeed(blockX, y, blockZ));
                         int expected = game.getQuads(null, null, random).getFirst().getTintIndex();
                         assertEquals(expected, VariantPick.modelId(variants.table(), blockX, y, blockZ,

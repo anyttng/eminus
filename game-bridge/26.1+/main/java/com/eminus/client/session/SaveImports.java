@@ -3,7 +3,6 @@ package com.eminus.client.session;
 import com.eminus.ingest.saved.SaveImport;
 import com.eminus.ingest.saved.SavedChunk;
 import com.eminus.ingest.saved.ServerSave;
-import com.eminus.mixin.BiomeManagerAccessor;
 import com.eminus.session.DimensionRuntime;
 import com.eminus.session.EminusInstance;
 import com.eminus.settings.FarDistance;
@@ -15,8 +14,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 
 import org.jspecify.annotations.Nullable;
@@ -31,7 +30,7 @@ public final class SaveImports {
     private static volatile @Nullable ServerLevel savedLevel;
     private static @Nullable DimensionRuntime importedInto;
 
-    public static @Nullable SaveImport current() {
+    public static @Nullable SaveImport getCurrent() {
         return current;
     }
 
@@ -46,8 +45,8 @@ public final class SaveImports {
     @SuppressWarnings("ReferenceEquality")
     static void tick(Minecraft minecraft, EminusInstance instance, @Nullable DimensionRuntime runtime,
             @Nullable ClientLevel level) {
-        Settings settings = SettingsService.get().settings();
-        DimensionRuntime importing = settings.ingestion() ? runtime : null;
+        Settings settings = SettingsService.get().getSettings();
+        DimensionRuntime importing = settings.isIngestionOn() ? runtime : null;
         if (importing != importedInto) {
             stop();
             importedInto = importing;
@@ -59,7 +58,7 @@ public final class SaveImports {
         if (running != null && player != null) {
             ChunkPos at = player.chunkPosition();
             running.tick(at.x(), at.z(), FarDistance.cellsToChunks(settings.farRenderCells()),
-                    Mth.clamp(minecraft.options.getEffectiveRenderDistance(), MIN_VIEW_CHUNKS, MAX_VIEW_CHUNKS));
+                    Math.clamp(minecraft.options.getEffectiveRenderDistance(), MIN_VIEW_CHUNKS, MAX_VIEW_CHUNKS));
         }
     }
 
@@ -82,9 +81,9 @@ public final class SaveImports {
             return null;
         }
 
-        long seed = ((BiomeManagerAccessor) level.getBiomeManager()).eminus$biomeZoomSeed();
+        long seed = BiomeManager.obfuscateSeed(saved.getSeed());
         savedLevel = saved;
-        return new SaveImport(new ServerSave(saved), runtime.ingest(), runtime.coverage(), instance.imports(), seed);
+        return new SaveImport(new ServerSave(saved), runtime.getIngest(), runtime.getCoverage(), instance.getImports(), seed);
     }
 
     private SaveImports() {

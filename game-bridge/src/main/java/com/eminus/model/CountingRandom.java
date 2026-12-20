@@ -3,7 +3,7 @@ package com.eminus.model;
 import net.minecraft.world.level.levelgen.SingleThreadedRandomSource;
 
 final class CountingRandom extends SingleThreadedRandomSource {
-    private int draws;
+    private int drawCount;
 
     CountingRandom() {
         super(0L);
@@ -11,16 +11,16 @@ final class CountingRandom extends SingleThreadedRandomSource {
 
     @Override
     public int next(int bits) {
-        draws++;
+        drawCount++;
         return super.next(bits);
     }
 
     void restart(long seed) {
         setSeed(seed);
-        draws = 0;
+        drawCount = 0;
     }
 
-    boolean drew() {
-        return draws > 0;
+    boolean hasDrawn() {
+        return drawCount > 0;
     }
 }

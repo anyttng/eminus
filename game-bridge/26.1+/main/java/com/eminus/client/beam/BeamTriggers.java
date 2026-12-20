@@ -17,18 +17,18 @@ import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class BeamTriggers {
-    private static final int PYRAMID_REACH = 4;
+    private static final int PYRAMID_REACH_BLOCKS = 4;
 
     public static void ticked(BeamSet beams, Level level, BlockPos pos, BeaconBlockEntity beacon) {
         BeaconScan scan = (BeaconScan) beacon;
-        BeamWatch watch = scan.eminus$beamWatch();
-        if (ChunkRefusals.refuses(level, SectionPos.blockToSectionCoord(pos.getX()),
-                SectionPos.blockToSectionCoord(pos.getZ())) || !served(level, pos)) {
+        BeamWatch watch = scan.eminus$getBeamWatch();
+        if (ChunkRefusals.isRefusing(level, SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ())) || !isServed(level, pos)) {
             watch.unsettle();
             return;
         }
 
-        if (!watch.settles(level.getGameTime(), scan.eminus$lastCheckY() == level.getMinY() - 1)) {
+        if (!watch.trySettle(level.getGameTime(), scan.eminus$getLastCheckY() == level.getMinY() - 1)) {
             return;
         }
 
@@ -39,7 +39,7 @@ public final class BeamTriggers {
     }
 
     public static void blockChanged(BeamSet beams, Level level, BlockPos pos) {
-        if (beams.holds(pos.asLong()) && !(level.getBlockEntity(pos) instanceof BeaconBeamOwner)) {
+        if (beams.isHolding(pos.asLong()) && !(level.getBlockEntity(pos) instanceof BeaconBeamOwner)) {
             beams.remove(pos.asLong());
         }
     }
@@ -54,11 +54,11 @@ public final class BeamTriggers {
         }
     }
 
-    private static boolean served(Level level, BlockPos pos) {
-        for (int chunkX = SectionPos.blockToSectionCoord(pos.getX() - PYRAMID_REACH);
-                chunkX <= SectionPos.blockToSectionCoord(pos.getX() + PYRAMID_REACH); chunkX++) {
-            for (int chunkZ = SectionPos.blockToSectionCoord(pos.getZ() - PYRAMID_REACH);
-                    chunkZ <= SectionPos.blockToSectionCoord(pos.getZ() + PYRAMID_REACH); chunkZ++) {
+    private static boolean isServed(Level level, BlockPos pos) {
+        for (int chunkX = SectionPos.blockToSectionCoord(pos.getX() - PYRAMID_REACH_BLOCKS);
+                chunkX <= SectionPos.blockToSectionCoord(pos.getX() + PYRAMID_REACH_BLOCKS); chunkX++) {
+            for (int chunkZ = SectionPos.blockToSectionCoord(pos.getZ() - PYRAMID_REACH_BLOCKS);
+                    chunkZ <= SectionPos.blockToSectionCoord(pos.getZ() + PYRAMID_REACH_BLOCKS); chunkZ++) {
                 if (!level.getChunkSource().hasChunk(chunkX, chunkZ)) {
                     return false;
                 }

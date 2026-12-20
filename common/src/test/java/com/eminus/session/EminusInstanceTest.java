@@ -33,7 +33,7 @@ class EminusInstanceTest {
     private static final String NETHER = "minecraft:the_nether";
     private static final long SEED = 8675309L;
     private static final int MIN_BLOCK_Y = -64;
-    private static final int WORKER_THREADS = 1;
+    private static final int WORKER_THREAD_COUNT = 1;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final long CELL_KEY = CellKey.pack(0, 0, 0, 0);
     private static final Duration OTHER_ACQUIRE_LIMIT = Duration.ofSeconds(5);
@@ -66,7 +66,7 @@ class EminusInstanceTest {
         DimensionRuntime second = instance.acquire(identity(OVERWORLD), MIN_BLOCK_Y);
 
         assertSame(first, second);
-        assertEquals(1, instance.runtimeCount());
+        assertEquals(1, instance.getRuntimeCount());
     }
 
     @Test
@@ -76,17 +76,17 @@ class EminusInstanceTest {
         DimensionRuntime overworld = instance.acquire(identity(OVERWORLD), MIN_BLOCK_Y);
         DimensionRuntime nether = instance.acquire(identity(NETHER), MIN_BLOCK_Y);
 
-        assertEquals(2, instance.runtimeCount());
-        assertTrue(Files.isDirectory(overworld.folder()));
-        assertTrue(Files.isDirectory(nether.folder()));
-        assertEquals(storeBase, overworld.folder().getParent());
+        assertEquals(2, instance.getRuntimeCount());
+        assertTrue(Files.isDirectory(overworld.getFolder()));
+        assertTrue(Files.isDirectory(nether.getFolder()));
+        assertEquals(storeBase, overworld.getFolder().getParent());
     }
 
     @Test
     void theRuntimeCarriesTheDimensionFloor() {
         start();
 
-        assertEquals(MIN_BLOCK_Y, instance.acquire(identity(OVERWORLD), MIN_BLOCK_Y).frame().minBlockY());
+        assertEquals(MIN_BLOCK_Y, instance.acquire(identity(OVERWORLD), MIN_BLOCK_Y).getFrame().getMinBlockY());
     }
 
     @Test
@@ -97,13 +97,13 @@ class EminusInstanceTest {
 
         clock.set(WorldCleaner.IDLE_CLOSE_MILLIS - 1);
         instance.closeIdleRuntimes();
-        assertFalse(runtime.closed());
-        assertEquals(1, instance.runtimeCount());
+        assertFalse(runtime.isClosed());
+        assertEquals(1, instance.getRuntimeCount());
 
         clock.set(WorldCleaner.IDLE_CLOSE_MILLIS);
         instance.closeIdleRuntimes();
-        assertTrue(runtime.closed());
-        assertEquals(0, instance.runtimeCount());
+        assertTrue(runtime.isClosed());
+        assertEquals(0, instance.getRuntimeCount());
     }
 
     @Test
@@ -116,8 +116,8 @@ class EminusInstanceTest {
         clock.set(WorldCleaner.IDLE_CLOSE_MILLIS * 10);
         instance.closeIdleRuntimes();
 
-        assertFalse(runtime.closed());
-        assertEquals(1, instance.runtimeCount());
+        assertFalse(runtime.isClosed());
+        assertEquals(1, instance.getRuntimeCount());
     }
 
     @Test
@@ -132,7 +132,7 @@ class EminusInstanceTest {
 
             DimensionRuntime nether = assertTimeoutPreemptively(OTHER_ACQUIRE_LIMIT,
                     () -> instance.acquire(identity(NETHER), MIN_BLOCK_Y));
-            assertFalse(nether.closed());
+            assertFalse(nether.isClosed());
         } finally {
             letGo.countDown();
             if (closer != null) {
@@ -140,7 +140,7 @@ class EminusInstanceTest {
             }
         }
 
-        assertTrue(overworld.closed());
+        assertTrue(overworld.isClosed());
     }
 
     @Test
@@ -166,10 +166,10 @@ class EminusInstanceTest {
         }
 
         acquirer.join();
-        assertTrue(stale.closed());
+        assertTrue(stale.isClosed());
         assertNotSame(stale, fresh.get());
-        assertFalse(fresh.get().closed());
-        assertEquals(1, instance.runtimeCount());
+        assertFalse(fresh.get().isClosed());
+        assertEquals(1, instance.getRuntimeCount());
     }
 
     @Test
@@ -196,8 +196,8 @@ class EminusInstanceTest {
 
         instance.shutdown();
 
-        assertTrue(runtime.closed());
-        assertEquals(0, instance.runtimeCount());
+        assertTrue(runtime.isClosed());
+        assertEquals(0, instance.getRuntimeCount());
         assertThrows(IllegalStateException.class, () -> instance.acquire(identity(NETHER), MIN_BLOCK_Y));
     }
 
@@ -205,11 +205,11 @@ class EminusInstanceTest {
     void resizingTheWorkersChangesTheLiveCount() {
         start();
 
-        instance.resizeWorkers(WORKER_THREADS + 2);
-        assertEquals(WORKER_THREADS + 2, instance.workerThreads());
+        instance.resizeWorkers(WORKER_THREAD_COUNT + 2);
+        assertEquals(WORKER_THREAD_COUNT + 2, instance.getWorkerThreadCount());
 
-        instance.resizeWorkers(WORKER_THREADS);
-        assertEquals(WORKER_THREADS, instance.workerThreads());
+        instance.resizeWorkers(WORKER_THREAD_COUNT);
+        assertEquals(WORKER_THREAD_COUNT, instance.getWorkerThreadCount());
     }
 
     @Test
@@ -217,14 +217,14 @@ class EminusInstanceTest {
         start();
         instance.shutdown();
 
-        assertThrows(IllegalStateException.class, () -> instance.resizeWorkers(WORKER_THREADS + 1));
+        assertThrows(IllegalStateException.class, () -> instance.resizeWorkers(WORKER_THREAD_COUNT + 1));
     }
 
     @Test
     void theInstanceCarriesTheLevelItStartedWith() {
         start();
 
-        assertEquals(LOWEST_STORED_LEVEL, instance.lowestStoredLevel());
+        assertEquals(LOWEST_STORED_LEVEL, instance.getLowestStoredLevel());
     }
 
     @Test
@@ -234,19 +234,19 @@ class EminusInstanceTest {
         instance.shutdown();
 
         assertDoesNotThrow(instance::shutdown);
-        assertTrue(runtime.closed());
-        assertEquals(0, instance.runtimeCount());
+        assertTrue(runtime.isClosed());
+        assertEquals(0, instance.getRuntimeCount());
     }
 
     private void start() {
-        instance = EminusInstance.start(storeBase, WORKER_THREADS, LOWEST_STORED_LEVEL, clock::get);
+        instance = EminusInstance.start(storeBase, WORKER_THREAD_COUNT, LOWEST_STORED_LEVEL, clock::get);
     }
 
     private CountDownLatch holdADirtyCell(DimensionRuntime runtime) throws InterruptedException {
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch letGo = new CountDownLatch(1);
         instance.build().enqueue(scratch -> {
-            CellHandle handle = runtime.cells().open(CELL_KEY);
+            CellHandle handle = runtime.getCells().open(CELL_KEY);
             handle.markDirty();
             handle.withCell(cell -> {
                 held.countDown();

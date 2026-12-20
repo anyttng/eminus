@@ -19,11 +19,11 @@ class OpenGlPipelineTest {
     private static final int UNIT = 0;
     private static final int SHIFTED_FIRST_UNIT = 4;
 
-    private static PipelineSpec spec(int textureBindings) {
+    private static PipelineSpec spec(int textureBindingCount) {
         PipelineSpec.Builder builder = PipelineSpec.builder(PIPELINE, PIPELINE, PIPELINE)
                 .withColorTarget(Format.RGBA8_UNORM, null, true)
                 .withBinding(Binding.uniform(UNIFORM));
-        for (int binding = 0; binding < textureBindings; binding++) {
+        for (int binding = 0; binding < textureBindingCount; binding++) {
             builder.withBinding(binding % 2 == 0 ? Binding.sampled(SAMPLER + binding)
                     : Binding.texel(TEXELS + binding, Format.R32_UINT));
         }
@@ -32,14 +32,14 @@ class OpenGlPipelineTest {
 
     @Test
     void aPipelineWithinTheGameTrackedUnitsIsAccepted() {
-        assertDoesNotThrow(() -> OpenGlPipeline.requireTextureUnits(spec(GameHandles.GAME_TRACKED_TEXTURE_UNITS),
+        assertDoesNotThrow(() -> OpenGlPipeline.requireTextureUnits(spec(GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT),
                 UNIT));
     }
 
     @Test
     void aTextureBindingPastTheGameTrackedUnitsIsRefusedWithThePipelineName() {
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> OpenGlPipeline.requireTextureUnits(spec(GameHandles.GAME_TRACKED_TEXTURE_UNITS + 1), UNIT));
+                () -> OpenGlPipeline.requireTextureUnits(spec(GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT + 1), UNIT));
 
         assertTrue(refused.getMessage().contains(PIPELINE.toString()), refused.getMessage());
     }
@@ -47,7 +47,7 @@ class OpenGlPipelineTest {
     @Test
     void bindingsStartingPastTheFirstUnitCountTheUnitsBelowThem() {
         assertThrows(IllegalArgumentException.class, () -> OpenGlPipeline.requireTextureUnits(
-                spec(GameHandles.GAME_TRACKED_TEXTURE_UNITS - SHIFTED_FIRST_UNIT + 1), SHIFTED_FIRST_UNIT));
+                spec(GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT - SHIFTED_FIRST_UNIT + 1), SHIFTED_FIRST_UNIT));
     }
 
     @Test

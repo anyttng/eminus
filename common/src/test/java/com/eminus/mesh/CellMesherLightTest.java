@@ -22,8 +22,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class CellMesherLightTest {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int CENTER = SIDE / 2;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int CENTER = SIDE_VOXELS / 2;
     private static final int STONE = 1;
     private static final int VINE = 2;
     private static final int RAISED = 3;
@@ -34,9 +34,9 @@ class CellMesherLightTest {
     private static final int WATER_MODEL = 13;
     private static final int SUBMERGED_WATER_MODEL = 14;
     private static final int WATER_FLUID = 1;
-    private static final float SOURCE_HEIGHT = 8.0F / 9.0F;
+    private static final float SOURCE_HEIGHT_VOXELS = 8.0F / 9.0F;
     private static final float VINE_OFFSET = 0.8F / 16.0F;
-    private static final float RAISED_INSET = 1.0F / 16.0F;
+    private static final float RAISED_INSET_VOXELS = 1.0F / 16.0F;
     private static final int BIOME = 3;
     private static final int FULL_SKY = 15;
     private static final int NO_LIGHT = VoxelEntry.light(0, 0);
@@ -54,12 +54,12 @@ class CellMesherLightTest {
     private static final CellFrame FRAME = new CellFrame(MIN_BLOCK_Y);
     private static final StateOpacity OPACITY = new StateOpacity() {
         @Override
-        public int opacity(int stateId) {
+        public int getOpacity(int stateId) {
             return stateId == STONE ? StateTable.FULL_OPACITY : 0;
         }
 
         @Override
-        public boolean cover(int stateId) {
+        public boolean isCover(int stateId) {
             return false;
         }
     };
@@ -77,8 +77,8 @@ class CellMesherLightTest {
         defineBlocks();
         for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
             Cell cell = blank(level);
-            cell.set(CENTER - 1, CENTER, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
-            cell.set(CENTER, CENTER, CENTER, VoxelEntry.pack(VINE, BIOME, OWN_LIGHT));
+            cell.trySet(CENTER - 1, CENTER, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
+            cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(VINE, BIOME, OWN_LIGHT));
 
             CellMesh mesh = mesh(cell, level);
 
@@ -92,8 +92,8 @@ class CellMesherLightTest {
         defineBlocks();
         for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
             Cell cell = blank(level);
-            cell.set(CENTER, CENTER, CENTER, VoxelEntry.pack(RAISED, BIOME, OWN_LIGHT));
-            cell.set(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, ABOVE_LIGHT));
+            cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(RAISED, BIOME, OWN_LIGHT));
+            cell.trySet(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, ABOVE_LIGHT));
 
             CellMesh mesh = mesh(cell, level);
 
@@ -106,8 +106,8 @@ class CellMesherLightTest {
         defineBlocks();
         for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
             Cell cell = blank(level);
-            cell.set(CENTER, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, OWN_LIGHT));
-            cell.set(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
+            cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, OWN_LIGHT));
+            cell.trySet(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
 
             CellMesh mesh = mesh(cell, level);
 
@@ -120,10 +120,10 @@ class CellMesherLightTest {
         defineBlocks();
         for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
             Cell cell = blank(level);
-            cell.set(CENTER, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, OWN_LIGHT));
-            cell.set(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, DIM_ABOVE_LIGHT));
-            cell.set(CENTER, CENTER - 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, BELOW_LIGHT));
-            cell.set(CENTER + 1, CENTER, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, BESIDE_LIGHT));
+            cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, OWN_LIGHT));
+            cell.trySet(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, DIM_ABOVE_LIGHT));
+            cell.trySet(CENTER, CENTER - 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, BELOW_LIGHT));
+            cell.trySet(CENTER + 1, CENTER, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, BESIDE_LIGHT));
 
             CellMesh mesh = mesh(cell, level);
 
@@ -138,7 +138,7 @@ class CellMesherLightTest {
         defineBlocks();
         for (int level = DetailLevel.MIN; level <= COARSE_LEVEL; level++) {
             Cell cell = blank(level);
-            cell.set(CENTER, CENTER, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
+            cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
 
             assertEquals(VoxelEntry.light(FULL_SKY, 0),
                     lightAt(mesh(cell, level, null, QuadLight.UNDER_SKY), Direction.UP, STONE_MODEL));
@@ -151,15 +151,15 @@ class CellMesherLightTest {
     void aFluidFaceOnTheCutKeepsTheLightOfTheColumnNeverIngested() {
         defineBlocks();
         Cell cell = blank(DetailLevel.MIN);
-        cell.set(LAST_IN_FIRST_CHUNK, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, NO_LIGHT));
-        cell.set(LAST_IN_FIRST_CHUNK, CENTER + 1, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
+        cell.trySet(LAST_IN_FIRST_CHUNK, CENTER, CENTER, VoxelEntry.pack(WATER, BIOME, NO_LIGHT));
+        cell.trySet(LAST_IN_FIRST_CHUNK, CENTER + 1, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
         ColumnCoverage coverage = new ColumnCoverage(DetailLevel.MIN, (chunk, lowestLevel) -> { });
         coverage.load(FIRST_CHUNK, DetailLevel.MIN, true);
 
         CellMesh mesh = mesh(cell, DetailLevel.MIN, coverage);
 
         assertEquals(VoxelEntry.light(FULL_SKY, 0),
-                lightAt(mesh, Direction.EAST, models.oneSidedModelId(WATER_MODEL)));
+                lightAt(mesh, Direction.EAST, models.getOneSidedModelId(WATER_MODEL)));
     }
 
     private void defineBlocks() {
@@ -171,7 +171,7 @@ class CellMesherLightTest {
 
         int sides = FaceMask.ALL & ~FaceMask.UP;
         models.define(RAISED, RAISED_MODEL, ModelMetadata.pack(FaceMask.ALL, sides, sides, 0, 0));
-        models.inset(RAISED_MODEL, Direction.UP, RAISED_INSET);
+        models.inset(RAISED_MODEL, Direction.UP, RAISED_INSET_VOXELS);
         models.shadeAs(RAISED, StateShade.FULL_COLLISION);
 
         models.define(WATER, WATER_MODEL, ModelMetadata.pack(FaceMask.ALL, FaceMask.NONE, FaceMask.ALL & ~FaceMask.UP,
@@ -180,7 +180,7 @@ class CellMesherLightTest {
         models.describe(SUBMERGED_WATER_MODEL, ModelMetadata.pack(FaceMask.ALL, FaceMask.NONE, FaceMask.ALL, 0,
                 ModelMetadata.FLUID | ModelMetadata.TRANSLUCENT));
         models.partialHeight(WATER_MODEL);
-        models.holds(WATER, WATER_FLUID, SOURCE_HEIGHT);
+        models.holds(WATER, WATER_FLUID, SOURCE_HEIGHT_VOXELS);
         models.makeSolid(STONE);
     }
 
@@ -194,18 +194,18 @@ class CellMesherLightTest {
 
     private CellMesh mesh(Cell cell, int level, @Nullable ColumnCoverage coverage, QuadLight light) {
         MeshScratch scratch = new MeshScratch();
-        scratch.voxels().load(cell);
+        scratch.getVoxels().load(cell);
         for (Direction face : Direction.values()) {
-            scratch.voxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(), blank(level));
+            scratch.getVoxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(), blank(level));
         }
 
         long key = CellKey.pack(level, 0, 0, 0);
         if (coverage != null) {
-            scratch.voxels().loadCoverage(coverage, key);
+            scratch.getVoxels().loadCoverage(coverage, key);
         }
 
         scratch.begin(FRAME, key, tints, NO_BLEND);
-        CellMesh mesh = new CellMesher(scratch, models, light).mesh(key, cell.occupancy(), OPACITY, MeshOcclusion.EVERY_LEVEL,
+        CellMesh mesh = new CellMesher(scratch, models, light).mesh(key, cell.getOccupancy(), OPACITY, MeshOcclusion.EVERY_LEVEL,
                 MeshBlades.BOTH, () -> { });
         assertNotNull(mesh);
         return mesh;
@@ -216,8 +216,8 @@ class CellMesherLightTest {
     }
 
     private static int lightAt(CellMesh mesh, Direction face, int modelId) {
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            long quad = mesh.quad(index);
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            long quad = mesh.getQuad(index);
             if (Quad.face(quad) == face.get3DDataValue() && Quad.modelId(quad) == modelId) {
                 return Quad.light(quad);
             }

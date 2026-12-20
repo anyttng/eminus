@@ -31,37 +31,37 @@ class FaceMipTest {
 
     private record MipSprite(MipStrategy mipStrategy, float alphaCutoffBias) implements Sprite {
         @Override
-        public int width() {
+        public int getWidthTexels() {
             return 1;
         }
 
         @Override
-        public int height() {
+        public int getHeightTexels() {
             return 1;
         }
 
         @Override
-        public float u0() {
+        public float getU0() {
             return 0.0F;
         }
 
         @Override
-        public float u1() {
+        public float getU1() {
             return 1.0F;
         }
 
         @Override
-        public float v0() {
+        public float getV0() {
             return 0.0F;
         }
 
         @Override
-        public float v1() {
+        public float getV1() {
             return 1.0F;
         }
 
         @Override
-        public int[] argb() {
+        public int[] readArgb() {
             return new int[1];
         }
     }

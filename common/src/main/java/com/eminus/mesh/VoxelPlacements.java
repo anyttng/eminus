@@ -19,7 +19,7 @@ public final class VoxelPlacements {
     }
 
     public int block(MeshModels models, long entry, int x, int y, int z) {
-        int offset = QuadPlacement.gapped(level)
+        int offset = QuadPlacement.isGapped(level)
                 ? QuadOffset.NONE
                 : models.offset(VoxelEntry.state(entry), CellFrame.blockXOf(key, x), frame.blockYOf(key, y),
                         CellFrame.blockZOf(key, z));

@@ -6,7 +6,7 @@ import com.eminus.compat.iris.PackContract;
 import org.jspecify.annotations.Nullable;
 
 public final class DeclaredCutout {
-    public static boolean packCuts(@Nullable String declaration) {
+    public static boolean isPackCutting(@Nullable String declaration) {
         if (declaration == null) {
             return false;
         }

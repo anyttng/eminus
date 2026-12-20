@@ -11,8 +11,8 @@ import com.eminus.cell.VoxelEntry;
 import org.junit.jupiter.api.Test;
 
 class TintBlendTest {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
-    private static final int LAST = SIDE - 1;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
+    private static final int LAST = SIDE_VOXELS - 1;
     private static final int ROW = 0;
     private static final int CONSTANT_ROW = 1;
     private static final int SPRUCE_GREEN = 0x619961;
@@ -22,8 +22,8 @@ class TintBlendTest {
     private static final int SWAMP_GREEN = 0x6A7039;
     private static final int STONE = 1;
     private static final int LAYER = 5;
-    private static final int GAME_RADIUS = 2;
-    private static final int NO_RADIUS = 0;
+    private static final int GAME_RADIUS_BLOCKS = 2;
+    private static final int NO_RADIUS_BLOCKS = 0;
     private static final int BORDER = 16;
     private static final int MIDDLE = 16;
     private static final int RED_SHIFT = 16;
@@ -43,17 +43,17 @@ class TintBlendTest {
 
     @Test
     void theRadiusShrinksWithTheLevelAndStaysAtLeastOneColumn() {
-        assertEquals(2, TintBlend.columns(GAME_RADIUS, 0));
-        assertEquals(1, TintBlend.columns(GAME_RADIUS, 1));
-        assertEquals(1, TintBlend.columns(GAME_RADIUS, DetailLevel.MAX));
-        assertEquals(4, TintBlend.columns(TintBlend.MAX_RADIUS, 1));
-        assertEquals(0, TintBlend.columns(NO_RADIUS, DetailLevel.MAX));
+        assertEquals(2, TintBlend.radiusVoxels(GAME_RADIUS_BLOCKS, 0));
+        assertEquals(1, TintBlend.radiusVoxels(GAME_RADIUS_BLOCKS, 1));
+        assertEquals(1, TintBlend.radiusVoxels(GAME_RADIUS_BLOCKS, DetailLevel.MAX));
+        assertEquals(4, TintBlend.radiusVoxels(TintBlend.MAX_RADIUS_VOXELS, 1));
+        assertEquals(0, TintBlend.radiusVoxels(NO_RADIUS_BLOCKS, DetailLevel.MAX));
     }
 
     @Test
     void withoutBlendAVoxelTakesItsOwnBiomesColor() {
         voxels.load(border(BORDER));
-        blend.begin(voxels, tints, KEY, NO_RADIUS);
+        blend.begin(voxels, tints, KEY, NO_RADIUS_BLOCKS);
 
         assertEquals(PLAINS_GREEN, blend.color(ROW, BORDER - 1, LAYER, MIDDLE));
         assertEquals(SWAMP_GREEN, blend.color(ROW, BORDER, LAYER, MIDDLE));
@@ -62,7 +62,7 @@ class TintBlendTest {
     @Test
     void acrossABorderTheColorIsTheGamesAverageOverTheSquare() {
         voxels.load(border(BORDER));
-        blend.begin(voxels, tints, KEY, GAME_RADIUS);
+        blend.begin(voxels, tints, KEY, GAME_RADIUS_BLOCKS);
 
         assertEquals(PLAINS_GREEN, blend.color(ROW, BORDER - 3, LAYER, MIDDLE));
         assertEquals(gameAverage(PLAINS_GREEN, 3, SWAMP_GREEN, 2), blend.color(ROW, BORDER - 1, LAYER, MIDDLE));
@@ -72,21 +72,21 @@ class TintBlendTest {
 
     @Test
     void theFirstColumnIsRightAfterACellOfAnotherLevel() {
-        voxels.load(filled(SWAMP, SIDE));
-        blend.begin(voxels, tints, KEY, GAME_RADIUS);
+        voxels.load(filled(SWAMP, SIDE_VOXELS));
+        blend.begin(voxels, tints, KEY, GAME_RADIUS_BLOCKS);
         blend.color(ROW, LAST, LAYER, MIDDLE);
 
-        voxels.load(filled(PLAINS, SIDE));
-        blend.begin(voxels, tints, CellKey.pack(DetailLevel.MIN + 1, 0, 0, 0), GAME_RADIUS);
+        voxels.load(filled(PLAINS, SIDE_VOXELS));
+        blend.begin(voxels, tints, CellKey.pack(DetailLevel.MIN + 1, 0, 0, 0), GAME_RADIUS_BLOCKS);
 
         assertEquals(PLAINS_GREEN, blend.color(ROW, 0, LAYER, MIDDLE));
     }
 
     @Test
     void theNeighborCellsColumnsJoinTheSquareAtTheCellEdge() {
-        voxels.load(filled(PLAINS, SIDE));
-        voxels.loadBiomes(filled(SWAMP, SIDE), 1, 0, GAME_RADIUS);
-        blend.begin(voxels, tints, KEY, GAME_RADIUS);
+        voxels.load(filled(PLAINS, SIDE_VOXELS));
+        voxels.loadBiomes(filled(SWAMP, SIDE_VOXELS), 1, 0, GAME_RADIUS_BLOCKS);
+        blend.begin(voxels, tints, KEY, GAME_RADIUS_BLOCKS);
 
         assertEquals(gameAverage(PLAINS_GREEN, 3, SWAMP_GREEN, 2), blend.color(ROW, LAST, LAYER, MIDDLE));
     }
@@ -94,7 +94,7 @@ class TintBlendTest {
     @Test
     void columnsWithNoIngestedBiomeAreLeftOutOfTheAverage() {
         voxels.load(filled(PLAINS, BORDER));
-        blend.begin(voxels, tints, KEY, GAME_RADIUS);
+        blend.begin(voxels, tints, KEY, GAME_RADIUS_BLOCKS);
 
         assertEquals(PLAINS_GREEN, blend.color(ROW, BORDER - 1, LAYER, MIDDLE));
     }
@@ -102,8 +102,8 @@ class TintBlendTest {
     @Test
     void aBiomeWhoseColorVariesIsSampledAtEveryColumn() {
         tints.vary(SWAMP);
-        voxels.load(filled(SWAMP, SIDE));
-        blend.begin(voxels, tints, KEY, NO_RADIUS);
+        voxels.load(filled(SWAMP, SIDE_VOXELS));
+        blend.begin(voxels, tints, KEY, NO_RADIUS_BLOCKS);
 
         assertNotEquals(blend.color(ROW, MIDDLE, LAYER, MIDDLE), blend.color(ROW, MIDDLE + 1, LAYER, MIDDLE));
     }
@@ -112,7 +112,7 @@ class TintBlendTest {
     void aConstantRowAnswersItsColorWhereNoColumnHoldsABiome() {
         tints.fix(CONSTANT_ROW, SPRUCE_GREEN);
         voxels.load(filled(PLAINS, BORDER));
-        blend.begin(voxels, tints, KEY, GAME_RADIUS);
+        blend.begin(voxels, tints, KEY, GAME_RADIUS_BLOCKS);
 
         assertEquals(SPRUCE_GREEN, blend.color(CONSTANT_ROW, LAST, LAYER, MIDDLE));
         assertEquals(SPRUCE_GREEN, blend.color(CONSTANT_ROW, 0, LAYER, MIDDLE));
@@ -132,20 +132,20 @@ class TintBlendTest {
 
     private static Cell border(int at) {
         Cell cell = filled(PLAINS, at);
-        for (int z = 0; z < SIDE; z++) {
-            for (int x = at; x < SIDE; x++) {
-                cell.set(x, LAYER, z, entry(SWAMP));
+        for (int z = 0; z < SIDE_VOXELS; z++) {
+            for (int x = at; x < SIDE_VOXELS; x++) {
+                cell.trySet(x, LAYER, z, entry(SWAMP));
             }
         }
 
         return cell;
     }
 
-    private static Cell filled(int biome, int width) {
+    private static Cell filled(int biome, int widthVoxels) {
         Cell cell = Cell.blank(KEY);
-        for (int z = 0; z < SIDE; z++) {
-            for (int x = 0; x < width; x++) {
-                cell.set(x, LAYER, z, entry(biome));
+        for (int z = 0; z < SIDE_VOXELS; z++) {
+            for (int x = 0; x < widthVoxels; x++) {
+                cell.trySet(x, LAYER, z, entry(biome));
             }
         }
 

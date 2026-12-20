@@ -20,44 +20,44 @@ final class CellBox {
 
     CellBox set(CellFrame frame, long key, CameraFrame camera) {
         level = CellKey.level(key);
-        int side = DetailLevel.blocksPerCell(level);
+        int sideBlocks = DetailLevel.blocksPerCell(level);
 
         minX = CellFrame.originXOf(key) - camera.eyeX();
         minY = frame.originYOf(key) - camera.eyeY();
         minZ = CellFrame.originZOf(key) - camera.eyeZ();
-        maxX = minX + side;
-        maxY = minY + side;
-        maxZ = minZ + side;
+        maxX = minX + sideBlocks;
+        maxY = minY + sideBlocks;
+        maxZ = minZ + sideBlocks;
         return this;
     }
 
-    int level() {
+    int getLevel() {
         return level;
     }
 
-    double distance() {
+    double distanceBlocks() {
         return Math.sqrt(axisDistanceSquared(minX, maxX) + axisDistanceSquared(minY, maxY)
                 + axisDistanceSquared(minZ, maxZ));
     }
 
-    double horizontalDistance() {
+    double horizontalDistanceBlocks() {
         return Math.sqrt(axisDistanceSquared(minX, maxX) + axisDistanceSquared(minZ, maxZ));
     }
 
-    double angleFrom(Vector3fc axis) {
+    double angleRadians(Vector3fc axis) {
         double x = (minX + maxX) * HALF;
         double y = (minY + maxY) * HALF;
         double z = (minZ + maxZ) * HALF;
-        double length = Math.sqrt(x * x + y * y + z * z);
-        if (length == 0.0) {
+        double lengthBlocks = Math.sqrt(x * x + y * y + z * z);
+        if (lengthBlocks == 0.0) {
             return 0.0;
         }
 
-        double cosine = (x * axis.x() + y * axis.y() + z * axis.z()) / length;
+        double cosine = (x * axis.x() + y * axis.y() + z * axis.z()) / lengthBlocks;
         return Math.acos(Math.clamp(cosine, -1.0, 1.0));
     }
 
-    boolean meets(FrustumIntersection frustum) {
+    boolean isInFrustum(FrustumIntersection frustum) {
         return frustum.testAab((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ);
     }
 

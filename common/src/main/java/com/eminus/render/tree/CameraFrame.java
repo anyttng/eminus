@@ -1,5 +1,7 @@
 package com.eminus.render.tree;
 
+import com.eminus.handoff.NearField;
+
 import org.joml.Matrix4fc;
 import org.joml.Quaternionfc;
 
@@ -12,20 +14,27 @@ public record CameraFrame(
         float inViewPixelsPerBlock,
         int farCells,
         int subdivisionPixels,
-        boolean pressure,
+        boolean isUnderPressure,
+        boolean isPastLowWater,
         long frame,
         Quaternionfc rotation,
-        float turnMargin) {
+        float turnMarginRadians,
+        NearField nearField) {
     public CameraFrame {
         inViewPixelsPerBlock = Math.max(inViewPixelsPerBlock, pixelsPerBlock);
     }
 
-    boolean zoomed() {
+    boolean isZoomed() {
         return inViewPixelsPerBlock > pixelsPerBlock;
     }
 
     CameraFrame underPressure() {
         return new CameraFrame(eyeX, eyeY, eyeZ, viewProjection, pixelsPerBlock, inViewPixelsPerBlock, farCells,
-                subdivisionPixels, true, frame, rotation, turnMargin);
+                subdivisionPixels, true, isPastLowWater, frame, rotation, turnMarginRadians, nearField);
+    }
+
+    CameraFrame pastLowWater() {
+        return new CameraFrame(eyeX, eyeY, eyeZ, viewProjection, pixelsPerBlock, inViewPixelsPerBlock, farCells,
+                subdivisionPixels, isUnderPressure, true, frame, rotation, turnMarginRadians, nearField);
     }
 }

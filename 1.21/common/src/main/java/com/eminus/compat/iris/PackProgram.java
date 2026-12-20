@@ -75,11 +75,13 @@ public final class PackProgram {
     private static final int ZERO = 0;
     private static final int MAT4_FLOATS = 16;
     private static final int MAT3_FLOATS = 9;
-    private static final boolean TRANSPOSE = false;
+    private static final boolean SHOULD_TRANSPOSE = false;
     private static final Pattern CORE_VERSION = Pattern.compile("#version\\s+(\\d+)\\s+compatibility");
     private static final String CORE_PROFILE = "#version $1 core";
     private static final String DRAW_PARAMETERS = "GL_ARB_shader_draw_parameters";
     private static final String PATCHED = "patchDHTerrain returns every stage it was handed";
+    private static final String SCREEN_PROBE_SUFFIX = "_screen_probe";
+    private static final String HOOKED = "a screen probe runs the pack's vertex hook";
 
     private final Foreign foreign;
     private final Pipeline pipeline;
@@ -109,7 +111,7 @@ public final class PackProgram {
         BEAM,
         BEAM_GLOW;
 
-        boolean shadow() {
+        boolean isShadow() {
             return this == SHADOW || this == SHADOW_TRANSLUCENT;
         }
     }
@@ -127,7 +129,7 @@ public final class PackProgram {
         this.images = images;
         this.blendMode = blend.mode();
         this.bufferBlends = bufferBlends(source.getDirectives().getDrawBuffers(), blend.buffers());
-        int program = foreign.program(pipeline);
+        int program = foreign.getProgramId(pipeline);
         modelView = GL20C.glGetUniformLocation(program, MODEL_VIEW);
         modelViewInverse = GL20C.glGetUniformLocation(program, MODEL_VIEW_INVERSE);
         projection = GL20C.glGetUniformLocation(program, PROJECTION);
@@ -139,18 +141,18 @@ public final class PackProgram {
 
     private static PipelineSpec spec(FarDraw draw, ProgramSet programSet, PackPath.Source source, Kind kind,
             FarDraw.@Nullable TranslucentStep step, Location location) {
-        boolean animated = IrisShaderPack.lodAnimationsChosen();
-        boolean packCuts = source.cutout() == PackPath.Cutout.PACK;
+        boolean isAnimated = IrisShaderPack.areLodAnimationsChosen();
+        boolean isCutByPack = source.cutout() == PackPath.Cutout.PACK;
         return switch (kind) {
             case SHADOW, SHADOW_TRANSLUCENT -> draw.shadowPipeline(location, kind == Kind.SHADOW_TRANSLUCENT,
-                    source.vertexStage(), animated, PackAlphaTest.cut(programSet, kind, source.cutout()), packCuts);
+                    source.vertexStage(), isAnimated, PackAlphaTest.cut(programSet, kind, source.cutout()), isCutByPack);
             case BEAM, BEAM_GLOW -> draw.packBeamPipeline(location, kind == Kind.BEAM_GLOW, source.vertexStage(),
-                    animated);
-            case OPAQUE -> draw.packOpaquePipeline(location, source.vertexStage(), animated,
+                    isAnimated);
+            case OPAQUE -> draw.packOpaquePipeline(location, source.vertexStage(), isAnimated,
                     programSet.getPackDirectives().shouldUseSeparateAo(),
-                    PackAlphaTest.cut(programSet, kind, source.cutout()), packCuts);
+                    PackAlphaTest.cut(programSet, kind, source.cutout()), isCutByPack);
             case TRANSLUCENT -> draw.packTranslucentPipeline(location, Objects.requireNonNull(step, STEPPED),
-                    source.vertexStage(), animated, programSet.getPackDirectives().shouldUseSeparateAo(),
+                    source.vertexStage(), isAnimated, programSet.getPackDirectives().shouldUseSeparateAo(),
                     PackAlphaTest.cut(programSet, kind, source.cutout()));
         };
     }
@@ -162,9 +164,9 @@ public final class PackProgram {
         Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + suffix(step));
         ProgramSource[] built = new ProgramSource[1];
         PipelineSpec spec = spec(draw, programSet, source, kind, step, location);
-        boolean shadow = kind == Kind.SHADOW || kind == Kind.SHADOW_TRANSLUCENT;
-        boolean pieces = shadow && draw.shadowPieces();
-        if (kind == Kind.SHADOW && !pieces) {
+        boolean isShadow = kind == Kind.SHADOW || kind == Kind.SHADOW_TRANSLUCENT;
+        boolean hasShadowPieces = isShadow && draw.hasShadowPieces();
+        if (kind == Kind.SHADOW && !hasShadowPieces) {
             Eminus.LOGGER.warn("The device lacks {}: LOD keeps its joined faces whole in the shadow pass, and a"
                     + " shadow distortion opens gaps between them", DRAW_PARAMETERS);
         }
@@ -175,23 +177,47 @@ public final class PackProgram {
                     String splicedVertex = source.vertex() == null ? null : source.vertex().apply(ours.vertex());
                     built[0] = new ProgramSource(name, null, null, null, null, spliced, programSet, properties, null);
                     // A vertex stage Iris patches carries its smooth outputs to our fragment divided by w.
-                    boolean hook = source.vertexStage().hook();
+                    boolean isHook = source.vertexStage().isHook();
                     Map<PatchShaderType, String> patched = TransformPatcher.patchDHTerrain(name,
-                            hook ? null : splicedVertex, null, null, null, spliced, irisPipeline.getTextureMap());
+                            isHook ? null : splicedVertex, null, null, null, spliced, irisPipeline.getTextureMap());
                     ShaderPrinter.printProgram(name).addSources(patched).print();
                     String vertex = splicedVertex == null ? ours.vertex()
-                            : hook ? CORE_VERSION.matcher(splicedVertex).replaceFirst(CORE_PROFILE)
+                            : isHook ? CORE_VERSION.matcher(splicedVertex).replaceFirst(CORE_PROFILE)
                                     : Objects.requireNonNull(patched.get(PatchShaderType.VERTEX), PATCHED);
-                    return new ShaderSources(pieces ? PackSources.withExtension(vertex, DRAW_PARAMETERS) : vertex,
+                    return new ShaderSources(hasShadowPieces ? PackSources.withExtension(vertex, DRAW_PARAMETERS) : vertex,
                             Objects.requireNonNull(patched.get(PatchShaderType.FRAGMENT), PATCHED));
                 });
-        if (!pipeline.compiles()) {
+        return bound(foreign, irisPipeline, programSet, pipeline, built[0], source, kind);
+    }
+
+    static @Nullable PackProgram buildScreenProbe(FarDraw draw, Foreign foreign, IrisRenderingPipeline irisPipeline,
+            ProgramSet programSet, ShaderProperties properties, PackPath.Source source) {
+        String name = source.programName();
+        Location location = new Location(Eminus.MODID, LOCATION_PREFIX + source.file() + SCREEN_PROBE_SUFFIX);
+        ProgramSource[] built = new ProgramSource[1];
+        Pipeline pipeline = foreign.pipeline(
+                draw.packScreenProbePipeline(location, IrisShaderPack.areLodAnimationsChosen()),
+                FIRST_UNIT,
+                ours -> {
+                    String splicedVertex = Objects.requireNonNull(source.vertex(), HOOKED).apply(ours.vertex());
+                    built[0] = new ProgramSource(name, null, null, null, null, source.fragment().apply(ours.fragment()),
+                            programSet, properties, null);
+                    return new ShaderSources(CORE_VERSION.matcher(splicedVertex).replaceFirst(CORE_PROFILE),
+                            ours.fragment());
+                });
+        return bound(foreign, irisPipeline, programSet, pipeline, built[0], source, Kind.OPAQUE);
+    }
+
+    private static @Nullable PackProgram bound(Foreign foreign, IrisRenderingPipeline irisPipeline,
+            ProgramSet programSet, Pipeline pipeline, ProgramSource built, PackPath.Source source, Kind kind) {
+        String name = source.programName();
+        if (!pipeline.isCompiled()) {
             foreign.release(pipeline);
             return null;
         }
 
-        int program = foreign.program(pipeline);
-        Set<Integer> reserved = IntStream.range(0, foreign.textureUnits(pipeline)).boxed().collect(Collectors.toSet());
+        int program = foreign.getProgramId(pipeline);
+        Set<Integer> reserved = IntStream.range(0, foreign.getTextureUnitCount(pipeline)).boxed().collect(Collectors.toSet());
         GL20C.glUseProgram(program);
         try {
             ProgramUniforms.Builder uniforms = ProgramUniforms.builder(name, program);
@@ -205,13 +231,13 @@ public final class PackProgram {
                 case OPAQUE, BEAM -> irisPipeline::getFlippedAfterPrepare;
                 case TRANSLUCENT, BEAM_GLOW -> irisPipeline::getFlippedAfterTranslucent;
                 case SHADOW, SHADOW_TRANSLUCENT -> irisPipeline::getFlippedBeforeShadow;
-            }, kind.shadow(), false, true, false);
+            }, kind.isShadow(), false, true, false);
             Object pass = new Object();
             customUniforms.mapholderToPass(uniforms, pass);
-            Optional<ProgramSource> game = source.followsGameBlend() ? GameProgram.resolve(programSet, kind)
+            Optional<ProgramSource> game = source.isFollowingGameBlend() ? GameProgram.resolve(programSet, kind)
                     : Optional.empty();
-            return new PackProgram(foreign, pipeline, built[0], pass, customUniforms, uniforms.buildUniforms(),
-                    samplers.build(), images.build(), blend(built[0], game));
+            return new PackProgram(foreign, pipeline, built, pass, customUniforms, uniforms.buildUniforms(),
+                    samplers.build(), images.build(), blend(built, game));
         } catch (RuntimeException refused) {
             Eminus.LOGGER.error("Shader pack file {} did not bind to the pack: {}", source.file(), refused.toString());
             foreign.release(pipeline);
@@ -226,7 +252,7 @@ public final class PackProgram {
                 : "_" + step.name().toLowerCase(Locale.ROOT);
     }
 
-    ProgramSource source() {
+    ProgramSource getSource() {
         return source;
     }
 
@@ -235,9 +261,9 @@ public final class PackProgram {
     }
 
     void drawOpaque(FarDraw draw, GlFramebuffer framebuffer) {
-        FarTarget target = draw.target();
-        try (Pass farPass = open(framebuffer, target.width(), target.height())) {
-            use(farPass, draw.view(), draw.projection(), draw.lightmap());
+        FarTarget target = draw.getTarget();
+        try (Pass farPass = open(framebuffer, target.getWidthPixels(), target.getHeightPixels())) {
+            use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
             draw.bind(farPass);
             draw.drawOpaque(farPass);
         } finally {
@@ -245,10 +271,21 @@ public final class PackProgram {
         }
     }
 
+    void drawScreenProbe(FarDraw draw, GlFramebuffer framebuffer) {
+        Texture probe = draw.getTarget().screenProbe();
+        try (Pass farPass = open(framebuffer, probe.getWidthTexels(), probe.getHeightTexels())) {
+            use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
+            draw.bind(farPass);
+            draw.drawScreenProbe(farPass);
+        } finally {
+            restore();
+        }
+    }
+
     void drawTranslucent(FarDraw draw, GlFramebuffer framebuffer, Consumer<Pass> bindDepth) {
-        FarTarget target = draw.target();
-        try (Pass farPass = open(framebuffer, target.width(), target.height())) {
-            use(farPass, draw.view(), draw.projection(), draw.lightmap());
+        FarTarget target = draw.getTarget();
+        try (Pass farPass = open(framebuffer, target.getWidthPixels(), target.getHeightPixels())) {
+            use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
             draw.bind(farPass);
             bindDepth.accept(farPass);
             draw.drawTranslucent(farPass);
@@ -258,20 +295,20 @@ public final class PackProgram {
     }
 
     void drawBeams(FarDraw draw, GlFramebuffer framebuffer) {
-        FarTarget target = draw.target();
-        try (Pass farPass = open(framebuffer, target.width(), target.height())) {
-            use(farPass, draw.view(), draw.projection(), draw.lightmap());
+        FarTarget target = draw.getTarget();
+        try (Pass farPass = open(framebuffer, target.getWidthPixels(), target.getHeightPixels())) {
+            use(farPass, draw.getView(), draw.getProjection(), draw.getLightmap());
             draw.drawBeams(farPass);
         } finally {
             restore();
         }
     }
 
-    void drawShadow(FarDraw draw, FarShadow shadow, GlFramebuffer framebuffer, int resolution, boolean translucent) {
+    void drawShadow(FarDraw draw, FarShadow shadow, GlFramebuffer framebuffer, int resolution, boolean isTranslucent) {
         try (Pass farPass = open(framebuffer, resolution, resolution)) {
-            use(farPass, shadow.view(), shadow.projection(), draw.lightmap());
+            use(farPass, shadow.getView(), shadow.getProjection(), draw.getLightmap());
             draw.bindShadow(farPass, shadow);
-            if (translucent) {
+            if (isTranslucent) {
                 shadow.drawTranslucent(farPass);
             } else {
                 shadow.draw(farPass);
@@ -281,8 +318,8 @@ public final class PackProgram {
         }
     }
 
-    private Pass open(GlFramebuffer framebuffer, int width, int height) {
-        return foreign.pass(framebuffer.getId(), width, height, source.getDirectives().getDrawBuffers().length);
+    private Pass open(GlFramebuffer framebuffer, int widthPixels, int heightPixels) {
+        return foreign.pass(framebuffer.getId(), widthPixels, heightPixels, source.getDirectives().getDrawBuffers().length);
     }
 
     private void use(Pass farPass, Matrix4fc view, Matrix4fc projection, Texture lightmap) {
@@ -295,7 +332,7 @@ public final class PackProgram {
         zeroAttribute(dhExtra);
         zeroAttribute(dhPosition);
         IrisRenderSystem.bindTextureToUnit(GL11C.GL_TEXTURE_2D, IrisSamplers.LIGHTMAP_TEXTURE_UNIT,
-                foreign.texture(lightmap));
+                foreign.getTextureId(lightmap));
         if (blendMode != null) {
             blendMode.apply();
         }
@@ -316,7 +353,7 @@ public final class PackProgram {
             matrix4(projection, farProjection, matrix);
             matrix4(projectionInverse, farProjection.invert(inverse), matrix);
             if (normalMatrix >= 0) {
-                GL20C.glUniformMatrix3fv(normalMatrix, TRANSPOSE,
+                GL20C.glUniformMatrix3fv(normalMatrix, SHOULD_TRANSPOSE,
                         view.invert(inverse).transpose3x3(normal).get(stack.mallocFloat(MAT3_FLOATS)));
             }
         }
@@ -331,7 +368,7 @@ public final class PackProgram {
 
     private static void matrix4(int location, Matrix4fc value, FloatBuffer scratch) {
         if (location >= 0) {
-            GL20C.glUniformMatrix4fv(location, TRANSPOSE, value.get(scratch));
+            GL20C.glUniformMatrix4fv(location, SHOULD_TRANSPOSE, value.get(scratch));
         }
     }
 

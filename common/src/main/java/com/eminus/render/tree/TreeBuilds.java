@@ -6,11 +6,14 @@ import org.jspecify.annotations.Nullable;
 
 public interface TreeBuilds {
     // The handle arrives with as many references as the build has to release.
-    void build(long key, @Nullable CellHandle handle, int references, long request, float priority, boolean fills);
+    void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame);
 
-    void release(CellHandle handle, int references);
+    void release(CellHandle handle, int referenceCount);
 
-    int backlog();
+    int getBacklog();
 
-    void urgent(boolean urgent);
+    void leadBuild(long key, long request);
+
+    void urgent(boolean isUrgent);
 }

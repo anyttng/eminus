@@ -13,20 +13,20 @@ public enum GrassAndFlowers {
         this.key = key;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 
-    public boolean drawn() {
+    public boolean isDrawn() {
         return this != OFF;
     }
 
-    public boolean splitsGroundCover() {
+    public boolean isSplittingGroundCover() {
         return this == FULL;
     }
 
-    public static GrassAndFlowers of(boolean drawn) {
-        return drawn ? FULL : OFF;
+    public static GrassAndFlowers of(boolean isDrawn) {
+        return isDrawn ? FULL : OFF;
     }
 
     public static Optional<GrassAndFlowers> fromKey(String key) {

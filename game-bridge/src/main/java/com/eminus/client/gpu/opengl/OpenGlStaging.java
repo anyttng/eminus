@@ -18,13 +18,13 @@ import org.lwjgl.system.MemoryUtil;
 abstract class OpenGlStaging implements Staging {
     private static final int UNBOUND = 0;
 
-    static OpenGlStaging create(OpenGlObjects objects, String label, int bytes, boolean persistentlyMapped) {
-        return persistentlyMapped ? new Mapped(objects, label, bytes) : new Copied(bytes);
+    static OpenGlStaging create(OpenGlObjects objects, String label, int bytes, boolean isPersistentlyMapped) {
+        return isPersistentlyMapped ? new Mapped(objects, label, bytes) : new Copied(bytes);
     }
 
     static void copy(int source, long sourceOffset, OpenGlBuffer target, long targetOffset, long bytes) {
         GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, source);
-        GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, target.handle());
+        GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, target.getHandle());
         GL31C.glCopyBufferSubData(GL31C.GL_COPY_READ_BUFFER, GL31C.GL_COPY_WRITE_BUFFER, sourceOffset, targetOffset,
                 bytes);
         GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, UNBOUND);
@@ -32,10 +32,10 @@ abstract class OpenGlStaging implements Staging {
     }
 
     private static final class Copied extends OpenGlStaging {
-        private final int capacity;
+        private final int capacityBytes;
 
-        private Copied(int capacity) {
-            this.capacity = capacity;
+        private Copied(int capacityBytes) {
+            this.capacityBytes = capacityBytes;
         }
 
         @Override
@@ -56,15 +56,15 @@ abstract class OpenGlStaging implements Staging {
 
             @Override
             public @Nullable Staged stage(ByteBuffer bytes) {
-                int length = bytes.remaining();
-                if (used + length > capacity) {
+                int lengthBytes = bytes.remaining();
+                if (used + lengthBytes > capacityBytes) {
                     return null;
                 }
 
-                ByteBuffer copy = MemoryUtil.memAlloc(length);
+                ByteBuffer copy = MemoryUtil.memAlloc(lengthBytes);
                 MemoryUtil.memCopy(bytes, copy);
                 held.add(copy);
-                used += length;
+                used += lengthBytes;
                 return new Held(copy);
             }
 
@@ -82,24 +82,24 @@ abstract class OpenGlStaging implements Staging {
     }
 
     private static final class Mapped extends OpenGlStaging {
-        private static final int HALVES = 2;
+        private static final int HALF_COUNT = 2;
         private static final int MAPPING_FLAGS = GL30C.GL_MAP_WRITE_BIT | ARBBufferStorage.GL_MAP_PERSISTENT_BIT
                 | ARBBufferStorage.GL_MAP_COHERENT_BIT;
         private static final long NANOS_PER_SECOND = 1_000_000_000L;
         private static final long FENCE_WAIT_NANOS = NANOS_PER_SECOND;
-        private static final int FENCE_WAITS = 10;
+        private static final int FENCE_WAIT_COUNT = 10;
         private static final long NO_FENCE = 0L;
 
         private final OpenGlObjects objects;
         private final int ring;
         private final int halfBytes;
         private final ByteBuffer mapped;
-        private final long[] fences = new long[HALVES];
-        private int half = HALVES - 1;
+        private final long[] fences = new long[HALF_COUNT];
+        private int half = HALF_COUNT - 1;
 
         private Mapped(OpenGlObjects objects, String label, int bytes) {
             this.objects = objects;
-            this.halfBytes = bytes / HALVES;
+            this.halfBytes = bytes / HALF_COUNT;
             this.ring = GL15C.glGenBuffers();
             GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, ring);
             ARBBufferStorage.glBufferStorage(GL31C.GL_COPY_READ_BUFFER, bytes, MAPPING_FLAGS);
@@ -116,7 +116,7 @@ abstract class OpenGlStaging implements Staging {
 
         @Override
         public Step step() {
-            half = (half + 1) % HALVES;
+            half = (half + 1) % HALF_COUNT;
             awaitFence(half);
             return new MappedStep(half * halfBytes);
         }
@@ -127,7 +127,7 @@ abstract class OpenGlStaging implements Staging {
                 return;
             }
 
-            for (int wait = 0; wait < FENCE_WAITS; wait++) {
+            for (int wait = 0; wait < FENCE_WAIT_COUNT; wait++) {
                 int state = GL32C.glClientWaitSync(fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, FENCE_WAIT_NANOS);
                 if (state == GL32C.GL_ALREADY_SIGNALED || state == GL32C.GL_CONDITION_SATISFIED) {
                     GL32C.glDeleteSync(fence);
@@ -137,12 +137,12 @@ abstract class OpenGlStaging implements Staging {
             }
 
             throw new IllegalStateException("The staging ring's fence did not signal within "
-                    + FENCE_WAITS * FENCE_WAIT_NANOS / NANOS_PER_SECOND + " seconds");
+                    + FENCE_WAIT_COUNT * FENCE_WAIT_NANOS / NANOS_PER_SECOND + " seconds");
         }
 
         @Override
         public void close() {
-            for (int index = 0; index < HALVES; index++) {
+            for (int index = 0; index < HALF_COUNT; index++) {
                 if (fences[index] != NO_FENCE) {
                     GL32C.glDeleteSync(fences[index]);
                 }
@@ -168,14 +168,14 @@ abstract class OpenGlStaging implements Staging {
 
             @Override
             public @Nullable Staged stage(ByteBuffer bytes) {
-                int length = bytes.remaining();
-                if (position + length > end) {
+                int lengthBytes = bytes.remaining();
+                if (position + lengthBytes > end) {
                     return null;
                 }
 
-                MemoryUtil.memCopy(bytes, MemoryUtil.memSlice(mapped, position, length));
-                Region region = new Region(position, length);
-                position += length;
+                MemoryUtil.memCopy(bytes, MemoryUtil.memSlice(mapped, position, lengthBytes));
+                Region region = new Region(position, lengthBytes);
+                position += lengthBytes;
                 return region;
             }
 

@@ -31,8 +31,8 @@ public final class OcclusionPyramid implements AutoCloseable {
     private static final String READ_LABEL = "eminus-pyramid-read";
     private static final Set<TextureUsage> USAGE = EnumSet.of(TextureUsage.ATTACHMENT, TextureUsage.SAMPLED,
             TextureUsage.COPY_SRC);
-    private static final int MIPS = 1;
-    private static final int VERTICES = 3;
+    private static final int MIP_COUNT = 1;
+    private static final int VERTEX_COUNT = 3;
 
     private final Gpu gpu;
     private final Pipeline pipeline;
@@ -53,7 +53,7 @@ public final class OcclusionPyramid implements AutoCloseable {
                 .build()));
     }
 
-    Pipeline pipeline() {
+    Pipeline getPipeline() {
         return pipeline;
     }
 
@@ -63,32 +63,32 @@ public final class OcclusionPyramid implements AutoCloseable {
 
     void build(Texture farDepth) {
         gpu.assertRenderThread();
-        Texture coarseLevel = level(coarse, COARSE_LABEL, Math.ceilDiv(farDepth.width(), BLOCK),
-                Math.ceilDiv(farDepth.height(), BLOCK));
+        Texture coarseLevel = level(coarse, COARSE_LABEL, Math.ceilDiv(farDepth.getWidthTexels(), BLOCK),
+                Math.ceilDiv(farDepth.getHeightTexels(), BLOCK));
         coarse = coarseLevel;
-        Texture readLevel = level(read, READ_LABEL, Math.ceilDiv(farDepth.width(), READ_BLOCK),
-                Math.ceilDiv(farDepth.height(), READ_BLOCK));
+        Texture readLevel = level(read, READ_LABEL, Math.ceilDiv(farDepth.getWidthTexels(), READ_BLOCK),
+                Math.ceilDiv(farDepth.getHeightTexels(), READ_BLOCK));
         read = readLevel;
         reduce(COARSE_LABEL, farDepth, coarseLevel);
         reduce(READ_LABEL, coarseLevel, readLevel);
     }
 
-    private Texture level(@Nullable Texture held, String label, int width, int height) {
-        if (held != null && held.width() == width && held.height() == height) {
+    private Texture level(@Nullable Texture held, String label, int widthTexels, int heightTexels) {
+        if (held != null && held.getWidthTexels() == widthTexels && held.getHeightTexels() == heightTexels) {
             return held;
         }
 
         if (held != null) {
             held.close();
         }
-        return gpu.texture(label, USAGE, FORMAT, width, height, MIPS);
+        return gpu.texture(label, USAGE, FORMAT, widthTexels, heightTexels, MIP_COUNT);
     }
 
     private void reduce(String label, Texture source, Texture target) {
         try (Pass pass = gpu.pass(PassSpec.of(label, target, null))) {
             pass.pipeline(pipeline);
             pass.bind(SOURCE, source, Sampler.NEAREST);
-            pass.draw(VERTICES);
+            pass.draw(VERTEX_COUNT);
         }
     }
 

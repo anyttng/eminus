@@ -18,22 +18,24 @@ public final class TreeNode {
     private @Nullable TreeNode @Nullable [] children;
     private @Nullable MeshSummary mesh;
     private @Nullable CellHandle pending;
-    private int pendingReferences;
+    private int pendingReferenceCount;
     private int requestedOctants;
+    private int arrivedOctants;
     private int occupancy = OccupancyMask.EMPTY;
     private long occupancySequence;
-    private boolean occupancyAhead;
+    private boolean isOccupancyAhead;
     private int descendedOccupancy;
     private long lastSeen;
     private long request;
-    private long dispatchedAt;
-    private int failures;
-    private boolean building;
-    private boolean outOfViewBuild;
-    private boolean countedBuild;
-    private boolean rebuild;
-    private boolean gaveWay;
-    private boolean stale;
+    private long dispatchedAtNanos;
+    private long emptySinceNanos = System.nanoTime();
+    private int failureCount;
+    private boolean isBuilding;
+    private boolean isOutOfViewBuild;
+    private boolean isCountedBuild;
+    private boolean isRebuildMarked;
+    private boolean hasGivenWay;
+    private boolean isStale;
 
     TreeNode(long key, @Nullable TreeNode parent, int octant) {
         this.key = key;
@@ -46,15 +48,15 @@ public final class TreeNode {
         return new TreeNode(key, null, NO_OCTANT);
     }
 
-    public long key() {
+    public long getKey() {
         return key;
     }
 
-    public int level() {
+    public int getLevel() {
         return level;
     }
 
-    public @Nullable MeshSummary mesh() {
+    public @Nullable MeshSummary getMesh() {
         return mesh;
     }
 
@@ -62,56 +64,91 @@ public final class TreeNode {
         return parent == null;
     }
 
-    @Nullable TreeNode parent() {
+    @Nullable TreeNode getParent() {
         return parent;
     }
 
-    int octant() {
+    int getOctant() {
         return octant;
     }
 
-    int occupancy() {
+    int getOccupancy() {
         return mesh == null ? OccupancyMask.EMPTY : occupancy;
     }
 
-    boolean changeOccupancy(int occupied, long sequence) {
+    boolean tryChangeOccupancy(int occupied, long sequence) {
         if (sequence <= occupancySequence) {
             return false;
         }
 
         occupancySequence = sequence;
-        occupancyAhead = building;
-        boolean changed = occupied != occupancy;
+        isOccupancyAhead = isBuilding;
+        boolean isChanged = occupied != occupancy;
+        arrivedOctants = (arrivedOctants | meshedChildOctants()) & occupied;
         occupancy = occupied;
-        return changed;
+        return isChanged;
+    }
+
+    private int meshedChildOctants() {
+        int meshed = OccupancyMask.EMPTY;
+        for (int at = 0; at < OccupancyMask.OCTANT_COUNT; at++) {
+            TreeNode child = getChild(at);
+            if (child != null && child.mesh != null) {
+                meshed = OccupancyMask.set(meshed, at);
+            }
+        }
+
+        return meshed;
+    }
+
+    void shown() {
+        if (mesh != null) {
+            arrivedOctants |= mesh.occupancy() & occupancy;
+        }
+    }
+
+    boolean hasArrivingOctants() {
+        return (getOccupancy() & ~arrivedOctants) != OccupancyMask.EMPTY;
+    }
+
+    boolean isOctantArriving(int at) {
+        return OccupancyMask.isSet(getOccupancy() & ~arrivedOctants, at);
+    }
+
+    boolean isArriving() {
+        if (parent == null) {
+            return false;
+        }
+
+        return parent.mesh == null ? parent.isArriving() : parent.isOctantArriving(octant);
     }
 
     int grandchildren(int octant) {
         return mesh == null ? OccupancyMask.EMPTY : OccupancyMask.grandchildren(mesh.grandchildren(), octant);
     }
 
-    @Nullable TreeNode child(int at) {
+    @Nullable TreeNode getChild(int at) {
         return children == null ? null : children[at];
     }
 
-    int requestedOctants() {
+    int getRequestedOctants() {
         return requestedOctants;
     }
 
     int missingOctants() {
-        return occupancy() & ~requestedOctants;
+        return getOccupancy() & ~requestedOctants;
     }
 
-    boolean childrenReady() {
-        return meshedIn(readyOctants());
+    boolean areChildrenReady() {
+        return areMeshedIn(readyOctants());
     }
 
-    boolean childStuck() {
+    boolean isChildStuck() {
         int octants = readyOctants();
-        for (int at = 0; at < OccupancyMask.OCTANTS; at++) {
-            TreeNode child = OccupancyMask.isSet(octants, at) ? child(at) : null;
+        for (int at = 0; at < OccupancyMask.OCTANT_COUNT; at++) {
+            TreeNode child = OccupancyMask.isSet(octants, at) ? getChild(at) : null;
             if (child != null && child.mesh != null
-                    && (child.occupancy == OccupancyMask.EMPTY || child.mesh.missingColumns())) {
+                    && (child.occupancy == OccupancyMask.EMPTY || child.mesh.hasMissingColumns())) {
                 return true;
             }
         }
@@ -120,30 +157,30 @@ public final class TreeNode {
     }
 
     private int readyOctants() {
-        int occupied = occupancy();
+        int occupied = getOccupancy();
         return descendedOccupancy == OccupancyMask.EMPTY ? occupied : occupied & descendedOccupancy;
     }
 
     void markDescended() {
-        int occupied = occupancy();
-        if (meshedIn(occupied)) {
+        int occupied = getOccupancy();
+        if (areMeshedIn(occupied)) {
             descendedOccupancy = occupied;
         }
     }
 
-    boolean childrenMeshed() {
-        return meshedIn(occupancy());
+    boolean areChildrenMeshed() {
+        return areMeshedIn(getOccupancy());
     }
 
-    private boolean meshedIn(int octants) {
-        for (int at = 0; at < OccupancyMask.OCTANTS; at++) {
+    private boolean areMeshedIn(int octants) {
+        for (int at = 0; at < OccupancyMask.OCTANT_COUNT; at++) {
             if (!OccupancyMask.isSet(octants, at)) {
                 continue;
             }
 
-            TreeNode child = child(at);
+            TreeNode child = getChild(at);
             if (child == null || child.mesh == null || child.occupancy == OccupancyMask.EMPTY
-                    || child.mesh.missingColumns()) {
+                    || child.mesh.hasMissingColumns()) {
                 return false;
             }
         }
@@ -153,7 +190,7 @@ public final class TreeNode {
 
     void attach(TreeNode child) {
         if (children == null) {
-            children = new TreeNode[OccupancyMask.OCTANTS];
+            children = new TreeNode[OccupancyMask.OCTANT_COUNT];
         }
 
         children[child.octant] = child;
@@ -168,7 +205,7 @@ public final class TreeNode {
         requestedOctants = OccupancyMask.clear(requestedOctants, at);
     }
 
-    long lastSeen() {
+    long getLastSeen() {
         return lastSeen;
     }
 
@@ -176,8 +213,16 @@ public final class TreeNode {
         lastSeen = walk;
     }
 
-    boolean building() {
-        return building;
+    boolean isBuilding() {
+        return isBuilding;
+    }
+
+    boolean hasWholeMesh() {
+        return mesh != null && !mesh.hasMissingColumns();
+    }
+
+    boolean isRevising() {
+        return isBuilding && hasWholeMesh() && !isStale;
     }
 
     // Every hold on one cell returns the same handle, so the references are counted rather than listed.
@@ -186,57 +231,79 @@ public final class TreeNode {
             pending = handle;
         }
 
-        pendingReferences++;
+        pendingReferenceCount++;
     }
 
-    @Nullable CellHandle pending() {
+    @Nullable CellHandle getPending() {
         return pending;
     }
 
-    int pendingReferences() {
-        return pendingReferences;
+    int getPendingReferenceCount() {
+        return pendingReferenceCount;
     }
 
     void clearPending() {
         pending = null;
-        pendingReferences = 0;
+        pendingReferenceCount = 0;
     }
 
-    long request() {
+    long getRequest() {
         return request;
     }
 
-    void startBuild(long dispatched, boolean outOfView, boolean counted) {
+    void startBuild(long dispatched, boolean isOutOfView, boolean isCounted) {
         request = dispatched;
-        dispatchedAt = System.nanoTime();
-        building = true;
-        outOfViewBuild = outOfView;
-        countedBuild = counted;
+        dispatchedAtNanos = System.nanoTime();
+        isBuilding = true;
+        isOutOfViewBuild = isOutOfView;
+        isCountedBuild = isCounted;
     }
 
-    long dispatchedAt() {
-        return dispatchedAt;
+    long getDispatchedAtNanos() {
+        return dispatchedAtNanos;
     }
 
-    boolean outOfViewBuild() {
-        return outOfViewBuild;
+    long getEmptySinceNanos() {
+        return emptySinceNanos;
     }
 
-    boolean countedBuild() {
-        return countedBuild;
+    void inheritEmptySince(TreeNode from) {
+        emptySinceNanos = from.emptySinceNanos;
+    }
+
+    void shownAt(long nowNanos) {
+        for (TreeNode node = this; node != null && node.emptySinceNanos < nowNanos; node = node.parent) {
+            node.emptySinceNanos = nowNanos;
+        }
+    }
+
+    boolean isOutOfViewBuild() {
+        return isOutOfViewBuild;
+    }
+
+    boolean isCountedBuild() {
+        return isCountedBuild;
     }
 
     void meshed(MeshSummary built) {
+        if (mesh == null && !isArriving()) {
+            arrivedOctants |= built.occupancy();
+        }
+
         mesh = built;
-        if (!occupancyAhead) {
+        if (!isOccupancyAhead) {
             occupancy = built.occupancy();
         }
 
-        occupancyAhead = false;
-        failures = 0;
-        building = false;
-        outOfViewBuild = false;
-        stale = false;
+        arrivedOctants &= occupancy;
+        isOccupancyAhead = false;
+        failureCount = 0;
+        isBuilding = false;
+        isOutOfViewBuild = false;
+        isStale = false;
+        if (parent != null) {
+            parent.arrivedOctants = OccupancyMask.set(parent.arrivedOctants, octant);
+        }
     }
 
     void refused() {
@@ -244,38 +311,38 @@ public final class TreeNode {
     }
 
     int buildFailed() {
-        building = false;
-        stale = false;
-        return ++failures;
+        isBuilding = false;
+        isStale = false;
+        return ++failureCount;
     }
 
     void clearFailures() {
-        failures = 0;
+        failureCount = 0;
     }
 
     void markRebuild() {
-        rebuild = true;
+        isRebuildMarked = true;
     }
 
-    boolean takeRebuild() {
-        boolean due = rebuild;
-        rebuild = false;
-        return due;
+    boolean tryTakeRebuild() {
+        boolean isDue = isRebuildMarked;
+        isRebuildMarked = false;
+        return isDue;
     }
 
-    boolean gaveWay() {
-        return gaveWay;
+    boolean hasGivenWay() {
+        return hasGivenWay;
     }
 
-    void gaveWay(boolean gave) {
-        gaveWay = gave;
+    void gaveWay(boolean hasGiven) {
+        hasGivenWay = hasGiven;
     }
 
-    boolean stale() {
-        return stale;
+    boolean isStale() {
+        return isStale;
     }
 
     void markStale() {
-        stale = true;
+        isStale = true;
     }
 }

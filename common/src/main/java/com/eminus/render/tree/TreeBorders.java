@@ -48,7 +48,7 @@ final class TreeBorders {
         int faces = RenderList.NO_BORDER_FACES;
         for (Direction face : FACES) {
             long neighbor = CellKey.neighbor(key, face);
-            if (!drawn(neighbor) && (descended(neighbor) || placedAtOrAbove(neighbor))) {
+            if (!isDrawn(neighbor) && (isDescended(neighbor) || isPlacedAtOrAbove(neighbor))) {
                 faces |= 1 << face.get3DDataValue();
             }
         }
@@ -56,15 +56,15 @@ final class TreeBorders {
         return faces;
     }
 
-    private boolean placedAtOrAbove(long key) {
-        if (waiting(key)) {
+    private boolean isPlacedAtOrAbove(long key) {
+        if (isWaiting(key)) {
             return true;
         }
 
         long ancestor = key;
         for (int level = CellKey.level(key) + 1; level <= DetailLevel.MAX; level++) {
             ancestor = CellKey.parent(ancestor);
-            if (drawn(ancestor) || waiting(ancestor)) {
+            if (isDrawn(ancestor) || isWaiting(ancestor)) {
                 return true;
             }
         }
@@ -72,15 +72,15 @@ final class TreeBorders {
         return false;
     }
 
-    private boolean drawn(long key) {
+    private boolean isDrawn(long key) {
         return drawnKeys.contains(key) || outOfViewDrawnKeys.contains(key);
     }
 
-    private boolean waiting(long key) {
+    private boolean isWaiting(long key) {
         return waitingKeys.contains(key) || outOfViewWaitingKeys.contains(key);
     }
 
-    private boolean descended(long key) {
+    private boolean isDescended(long key) {
         return descendedKeys.contains(key) || outOfViewDescendedKeys.contains(key);
     }
 }

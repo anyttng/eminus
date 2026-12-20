@@ -43,7 +43,7 @@ class OcclusionWordTest {
         words[3] = OcclusionWord.of(words[3], BLOCK_ON_THE_RIGHT);
         long[] slots = OcclusionWord.pack(words, words.length);
 
-        assertEquals(2 * OcclusionWord.slots(words.length), slots.length);
+        assertEquals(2 * OcclusionWord.slotCount(words.length), slots.length);
         assertTrue(OcclusionWord.hasInner(slots, words.length));
         for (int index = 0; index < words.length; index++) {
             assertEquals(words[index], OcclusionWord.unpack(slots, words.length, index), "word " + index);
@@ -67,8 +67,8 @@ class OcclusionWordTest {
     void anInnerHalfThatSplitsTheRunSplitsTheWholeWord() {
         int beside = OcclusionWord.of(WALL_BELOW, OcclusionWord.NONE);
 
-        assertFalse(OcclusionWord.joinsAlongU(OcclusionWord.of(WALL_BELOW, BLOCK_ON_THE_RIGHT), beside));
-        assertTrue(OcclusionWord.joinsAlongU(OcclusionWord.of(WALL_BELOW, WALL_BELOW),
+        assertFalse(OcclusionWord.canJoinAlongU(OcclusionWord.of(WALL_BELOW, BLOCK_ON_THE_RIGHT), beside));
+        assertTrue(OcclusionWord.canJoinAlongU(OcclusionWord.of(WALL_BELOW, WALL_BELOW),
                 OcclusionWord.of(WALL_BELOW, WALL_BELOW)));
     }
 
@@ -82,34 +82,34 @@ class OcclusionWordTest {
 
     @Test
     void aFloorBesideAWallJoinsAlongTheWall() {
-        assertTrue(OcclusionWord.joinsAlongU(WALL_BELOW, WALL_BELOW));
+        assertTrue(OcclusionWord.canJoinAlongU(WALL_BELOW, WALL_BELOW));
         assertEquals(WALL_BELOW, OcclusionWord.joinAlongU(WALL_BELOW, WALL_BELOW));
     }
 
     @Test
     void aWallEndingInsideTheRunSplitsIt() {
-        assertFalse(OcclusionWord.joinsAlongU(WALL_BELOW, OcclusionWord.NONE));
+        assertFalse(OcclusionWord.canJoinAlongU(WALL_BELOW, OcclusionWord.NONE));
     }
 
     @Test
     void aBlockInFrontOfTheSharedEdgeSplitsTheRun() {
-        assertFalse(OcclusionWord.joinsAlongU(BLOCK_ON_THE_RIGHT, OcclusionWord.NONE));
+        assertFalse(OcclusionWord.canJoinAlongU(BLOCK_ON_THE_RIGHT, OcclusionWord.NONE));
     }
 
     @Test
     void theRowAwayFromTheWallStacksOnTheRowBesideIt() {
-        assertTrue(OcclusionWord.joinsAlongV(WALL_BELOW, OcclusionWord.NONE));
+        assertTrue(OcclusionWord.canJoinAlongV(WALL_BELOW, OcclusionWord.NONE));
         assertEquals(WALL_BELOW, OcclusionWord.joinAlongV(WALL_BELOW, OcclusionWord.NONE));
     }
 
     @Test
     void aRowUnderTheWallDoesNotStackBelowIt() {
-        assertFalse(OcclusionWord.joinsAlongV(OcclusionWord.NONE, WALL_BELOW));
+        assertFalse(OcclusionWord.canJoinAlongV(OcclusionWord.NONE, WALL_BELOW));
     }
 
     @Test
     void facesBuriedInDarkBlocksJoinBothWays() {
-        assertTrue(OcclusionWord.joinsAlongU(BURIED, BURIED));
-        assertTrue(OcclusionWord.joinsAlongV(BURIED, BURIED));
+        assertTrue(OcclusionWord.canJoinAlongU(BURIED, BURIED));
+        assertTrue(OcclusionWord.canJoinAlongV(BURIED, BURIED));
     }
 }

@@ -20,7 +20,7 @@ public final class FakeLayers implements StateLayers {
 
     @Override
     public synchronized int layered(int blockStateId, int fluidStateId, int blocks) {
-        Layer layer = new Layer(blockStateId, layerFluid(fluidStateId), blocks);
+        Layer layer = new Layer(blockStateId, getLayerFluid(fluidStateId), blocks);
         return ids.computeIfAbsent(layer, key -> {
             int id = FIRST_LAYERED + layers.size();
             layers.put(id, key);
@@ -29,25 +29,25 @@ public final class FakeLayers implements StateLayers {
     }
 
     @Override
-    public int layerBlocks(int stateId) {
+    public int getLayerBlocks(int stateId) {
         Layer layer = layers.get(stateId);
         return layer == null ? NOT_LAYERED : layer.blocks();
     }
 
     @Override
-    public int layerBlock(int stateId) {
+    public int getLayerBlock(int stateId) {
         Layer layer = layers.get(stateId);
         return layer == null ? stateId : layer.block();
     }
 
     @Override
-    public int layerFluid(int stateId) {
+    public int getLayerFluid(int stateId) {
         Layer layer = layers.get(stateId);
         return layer == null ? stateId : layer.fluid();
     }
 
     @Override
-    public boolean holdsFluid(int stateId) {
-        return fluids.test(layerFluid(stateId));
+    public boolean hasFluid(int stateId) {
+        return fluids.test(getLayerFluid(stateId));
     }
 }

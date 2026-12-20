@@ -12,10 +12,14 @@ import com.eminus.cell.cache.CellHandle;
 import org.jspecify.annotations.Nullable;
 
 final class FakeBuilds implements TreeBuilds {
-    record Call(long key, @Nullable CellHandle handle, int references, long request, float priority, boolean fills) {
+    record Call(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
     }
 
-    record Release(CellHandle handle, int references) {
+    record Release(CellHandle handle, int referenceCount) {
+    }
+
+    record Lead(long key, long request) {
     }
 
     static final String STAGED_THROW = "A throw the test staged.";
@@ -24,31 +28,33 @@ final class FakeBuilds implements TreeBuilds {
 
     private final BlockingQueue<Call> calls = new LinkedBlockingQueue<>();
     private final BlockingQueue<Release> releases = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Lead> leads = new LinkedBlockingQueue<>();
 
-    private final AtomicBoolean buildThrows = new AtomicBoolean();
-    private final AtomicBoolean backlogThrows = new AtomicBoolean();
+    private final AtomicBoolean shouldThrowOnBuild = new AtomicBoolean();
+    private final AtomicBoolean shouldThrowOnBacklog = new AtomicBoolean();
 
     private volatile int backlog;
-    private volatile boolean urgent;
+    private volatile boolean isUrgent;
 
     @Override
-    public void build(long key, @Nullable CellHandle handle, int references, long request, float priority,
-            boolean fills) {
-        if (buildThrows.getAndSet(false)) {
+    public void build(long key, @Nullable CellHandle handle, int referenceCount, long request, float priority,
+            boolean isFirstMesh, long waitingSinceNanos, boolean isDrawnByGame) {
+        if (shouldThrowOnBuild.getAndSet(false)) {
             throw new IllegalStateException(STAGED_THROW);
         }
 
-        calls.add(new Call(key, handle, references, request, priority, fills));
+        calls.add(new Call(key, handle, referenceCount, request, priority, isFirstMesh, waitingSinceNanos,
+                isDrawnByGame));
     }
 
     @Override
-    public void release(CellHandle handle, int references) {
-        releases.add(new Release(handle, references));
+    public void release(CellHandle handle, int referenceCount) {
+        releases.add(new Release(handle, referenceCount));
     }
 
     @Override
-    public int backlog() {
-        if (backlogThrows.getAndSet(false)) {
+    public int getBacklog() {
+        if (shouldThrowOnBacklog.getAndSet(false)) {
             throw new IllegalStateException(STAGED_THROW);
         }
 
@@ -56,12 +62,17 @@ final class FakeBuilds implements TreeBuilds {
     }
 
     @Override
-    public void urgent(boolean urgent) {
-        this.urgent = urgent;
+    public void leadBuild(long key, long request) {
+        leads.add(new Lead(key, request));
     }
 
-    boolean urgent() {
-        return urgent;
+    @Override
+    public void urgent(boolean isUrgent) {
+        this.isUrgent = isUrgent;
+    }
+
+    boolean isUrgent() {
+        return isUrgent;
     }
 
     void backlog(int queued) {
@@ -69,11 +80,11 @@ final class FakeBuilds implements TreeBuilds {
     }
 
     void throwOnTheNextBuild() {
-        buildThrows.set(true);
+        shouldThrowOnBuild.set(true);
     }
 
     void throwOnTheNextBacklog() {
-        backlogThrows.set(true);
+        shouldThrowOnBacklog.set(true);
     }
 
     Call take() {
@@ -84,13 +95,17 @@ final class FakeBuilds implements TreeBuilds {
         return await(releases, "release");
     }
 
+    Lead takeLead() {
+        return await(leads, "lead");
+    }
+
     List<Release> drainReleases() {
         List<Release> drained = new ArrayList<>();
         releases.drainTo(drained);
         return drained;
     }
 
-    boolean idle() {
+    boolean isIdle() {
         return calls.isEmpty();
     }
 

@@ -44,9 +44,9 @@ class SqliteCellStoreTest {
     private static final String BIOMES = "biomes";
     private static final long STONE = VoxelEntry.pack(17, 4, VoxelEntry.light(0, 0));
     private static final int LOWEST_LEVEL = 0;
-    private static final int SPARSE_PAGE_SIZE = 512;
-    private static final int FRESH_PAGE_SIZE = 1024;
-    private static final int OLDER_PAGE_SIZE = 4096;
+    private static final int SPARSE_PAGE_SIZE_BYTES = 512;
+    private static final int FRESH_PAGE_SIZE_BYTES = 1024;
+    private static final int OLDER_PAGE_SIZE_BYTES = 4096;
     private static final String READ_PAGE_SIZE = "PRAGMA page_size";
     private static final int SPARSE_CELLS = 12;
     private static final long SPARSE_GROWN_BYTES = 1024L * 1024L;
@@ -91,7 +91,7 @@ class SqliteCellStoreTest {
 
         List<Long> read = new ArrayList<>();
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
-            store.readColumns((chunk, lowestLevel, current) -> read.add(chunk));
+            store.readColumns((chunk, lowestLevel, isCurrent) -> read.add(chunk));
         }
 
         assertEquals(2, read.size());
@@ -111,7 +111,7 @@ class SqliteCellStoreTest {
 
         List<String> blocks = new ArrayList<>();
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
-            assertTrue(store.upgraded());
+            assertTrue(store.isUpgraded());
             assertNotNull(store.read(key));
             store.readDictionary(BLOCKS, (id, value) -> blocks.add(value));
         }
@@ -119,18 +119,18 @@ class SqliteCellStoreTest {
         assertEquals(List.of("minecraft:air"), blocks);
         assertEquals(StoreFormat.VERSION, readInt("PRAGMA user_version"));
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
-            assertFalse(store.upgraded());
+            assertFalse(store.isUpgraded());
         }
     }
 
     @Test
     void aFreshOrCurrentStoreIsNotUpgraded() {
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
-            assertFalse(store.upgraded());
+            assertFalse(store.isUpgraded());
         }
 
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
-            assertFalse(store.upgraded());
+            assertFalse(store.isUpgraded());
         }
     }
 
@@ -210,19 +210,19 @@ class SqliteCellStoreTest {
     void aFreshStoreTakesOneKibPages() throws SQLException {
         open(LOWEST_LEVEL).close();
 
-        assertEquals(FRESH_PAGE_SIZE, readInt(READ_PAGE_SIZE));
+        assertEquals(FRESH_PAGE_SIZE_BYTES, readInt(READ_PAGE_SIZE));
     }
 
     @Test
     void aStoreOfLargerPagesKeepsThemAcrossReopens() throws SQLException {
-        givenThePageSize(OLDER_PAGE_SIZE);
+        givenThePageSize(OLDER_PAGE_SIZE_BYTES);
 
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
             CellWrites.write(store, Cell.blank(CellKey.pack(1, 2, 3, 4)));
         }
         open(LOWEST_LEVEL).close();
 
-        assertEquals(OLDER_PAGE_SIZE, readInt(READ_PAGE_SIZE));
+        assertEquals(OLDER_PAGE_SIZE_BYTES, readInt(READ_PAGE_SIZE));
         assertEquals("wal", readString("PRAGMA journal_mode"));
     }
 
@@ -240,7 +240,7 @@ class SqliteCellStoreTest {
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
             long key = CellKey.pack(level, level - 2, level, -level);
             Cell cell = Cell.blank(key);
-            cell.set(level, 1, 2, STONE);
+            cell.trySet(level, 1, 2, STONE);
 
             try (SqliteCellStore store = open(LOWEST_LEVEL)) {
                 CellWrites.write(store, cell);
@@ -250,8 +250,8 @@ class SqliteCellStoreTest {
                 Cell read = store.read(key);
 
                 assertNotNull(read);
-                assertEquals(key, read.key());
-                assertEquals(cell.occupancy(), read.occupancy());
+                assertEquals(key, read.getKey());
+                assertEquals(cell.getOccupancy(), read.getOccupancy());
                 assertEquals(STONE, read.get(level, 1, 2));
                 assertEquals(VoxelEntry.AIR, read.get(0, 0, 0));
             }
@@ -327,12 +327,12 @@ class SqliteCellStoreTest {
         assertEquals(List.of("0=minecraft:air", "1=minecraft:stone", "2=minecraft:grass_block"), blocks);
         assertEquals(List.of("0=minecraft:plains"), biomes);
         assertEquals("minecraft:stone", dictionary.value(1));
-        assertEquals(3, dictionary.size());
+        assertEquals(3, dictionary.getSize());
     }
 
     @Test
     void closingAStoreOfMostlyFreePagesShrinksTheFile() throws SQLException, IOException {
-        givenThePageSize(SPARSE_PAGE_SIZE);
+        givenThePageSize(SPARSE_PAGE_SIZE_BYTES);
         Random random = new Random(20260909L);
 
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
@@ -356,7 +356,7 @@ class SqliteCellStoreTest {
 
     @Test
     void aRaiseWithNoGraceDropsTheCellsBelowItAtOnceAndShrinksTheFile() throws SQLException, IOException {
-        givenThePageSize(SPARSE_PAGE_SIZE);
+        givenThePageSize(SPARSE_PAGE_SIZE_BYTES);
         Random random = new Random(20260916L);
         int raised = 1;
 
@@ -443,7 +443,7 @@ class SqliteCellStoreTest {
             store.maintain();
             assertNull(store.read(cellAt(DetailLevel.MIN)));
             assertNotNull(store.read(cellAt(RAISED_LEVEL)));
-            store.readColumns((chunk, lowestLevel, current) -> columns.put(chunk, lowestLevel));
+            store.readColumns((chunk, lowestLevel, isCurrent) -> columns.put(chunk, lowestLevel));
         }
 
         assertEquals(Map.of(COLUMN_A, RAISED_LEVEL), columns);
@@ -505,7 +505,7 @@ class SqliteCellStoreTest {
         givenCellsAtEveryLevel();
 
         try (SqliteCellStore store = open(RAISED_LEVEL, GRACE_MILLIS)) {
-            assertEquals(DetailLevel.MIN, store.heldLevel());
+            assertEquals(DetailLevel.MIN, store.getHeldLevel());
             CellWrites.write(store, Cell.blank(cellAt(DetailLevel.MIN)));
         }
 
@@ -514,7 +514,7 @@ class SqliteCellStoreTest {
         }
 
         try (SqliteCellStore store = open(DetailLevel.MAX, GRACE_MILLIS)) {
-            assertEquals(RAISED_LEVEL, store.heldLevel());
+            assertEquals(RAISED_LEVEL, store.getHeldLevel());
             assertThrows(IllegalArgumentException.class, () -> CellWrites.write(store, Cell.blank(cellAt(DetailLevel.MIN))));
         }
     }
@@ -525,7 +525,7 @@ class SqliteCellStoreTest {
         playAt(RAISED_LEVEL, GRACE_MILLIS);
 
         try (SqliteCellStore store = open(RAISED_LEVEL, GRACE_MILLIS)) {
-            assertEquals(RAISED_LEVEL, store.heldLevel());
+            assertEquals(RAISED_LEVEL, store.getHeldLevel());
             assertThrows(IllegalArgumentException.class, () -> CellWrites.write(store, Cell.blank(cellAt(DetailLevel.MIN))));
         }
     }
@@ -535,7 +535,7 @@ class SqliteCellStoreTest {
         givenCellsAtLevelZeroAndUp();
 
         try (SqliteCellStore store = open(RAISED_LEVEL)) {
-            assertEquals(RAISED_LEVEL, store.heldLevel());
+            assertEquals(RAISED_LEVEL, store.getHeldLevel());
             assertEquals(CELLS_AT_LEVEL_ZERO_AND_UP, readInt(COUNT_CELLS));
         }
     }
@@ -547,7 +547,7 @@ class SqliteCellStoreTest {
         open(RAISED_LEVEL, GRACE_MILLIS).close();
 
         try (SqliteCellStore store = open(RAISED_LEVEL, GRACE_MILLIS)) {
-            assertEquals(RAISED_LEVEL, store.heldLevel());
+            assertEquals(RAISED_LEVEL, store.getHeldLevel());
             store.maintain();
             assertNull(store.read(cellAt(DetailLevel.MIN)));
         }
@@ -557,7 +557,7 @@ class SqliteCellStoreTest {
 
     @Test
     void readsAndWritesIssuedDuringTheMaintenanceCompleteWithNoStoreError() throws Exception {
-        givenThePageSize(SPARSE_PAGE_SIZE);
+        givenThePageSize(SPARSE_PAGE_SIZE_BYTES);
         Random random = new Random(20261119L);
 
         try (SqliteCellStore store = open(LOWEST_LEVEL)) {
@@ -569,16 +569,16 @@ class SqliteCellStoreTest {
         }
 
         try (SqliteCellStore store = open(RAISED_LEVEL)) {
-            int writes = 1;
-            CellWrites.write(store, Cell.blank(CellKey.pack(RAISED_LEVEL, writes, 0, 0)));
+            int writeCount = 1;
+            CellWrites.write(store, Cell.blank(CellKey.pack(RAISED_LEVEL, writeCount, 0, 0)));
             CompletableFuture<Void> maintenance = CompletableFuture.runAsync(store::maintain);
             while (!maintenance.isDone()) {
-                CellWrites.write(store, Cell.blank(CellKey.pack(RAISED_LEVEL, ++writes, 0, 0)));
+                CellWrites.write(store, Cell.blank(CellKey.pack(RAISED_LEVEL, ++writeCount, 0, 0)));
                 assertNotNull(store.read(cellAt(RAISED_LEVEL)));
             }
 
             maintenance.get();
-            assertNotNull(store.read(CellKey.pack(RAISED_LEVEL, writes, 0, 0)));
+            assertNotNull(store.read(CellKey.pack(RAISED_LEVEL, writeCount, 0, 0)));
             assertNull(store.read(CellKey.pack(0, 0, 0, 0)));
         }
     }
@@ -645,7 +645,7 @@ class SqliteCellStoreTest {
     private Map<Long, Column> columnStates(int level) {
         Map<Long, Column> columns = new HashMap<>();
         try (SqliteCellStore store = open(level)) {
-            store.readColumns((chunk, lowestLevel, current) -> columns.put(chunk, new Column(lowestLevel, current)));
+            store.readColumns((chunk, lowestLevel, isCurrent) -> columns.put(chunk, new Column(lowestLevel, isCurrent)));
         }
 
         return columns;
@@ -666,7 +666,7 @@ class SqliteCellStoreTest {
         return IntStream.range(1, StoreFormat.VERSION);
     }
 
-    private record Column(int lowestLevel, boolean current) {
+    private record Column(int lowestLevel, boolean isCurrent) {
     }
 
     private static Cell noisyCell(long key, Random random) {
@@ -674,7 +674,7 @@ class SqliteCellStoreTest {
         for (int y = 0; y < DetailLevel.VOXELS_PER_SIDE; y++) {
             for (int z = 0; z < DetailLevel.VOXELS_PER_SIDE; z++) {
                 for (int x = 0; x < DetailLevel.VOXELS_PER_SIDE; x++) {
-                    cell.set(x, y, z, VoxelEntry.pack(random.nextInt(1 << 24) + 1, random.nextInt(1 << 12),
+                    cell.trySet(x, y, z, VoxelEntry.pack(random.nextInt(1 << 24) + 1, random.nextInt(1 << 12),
                             VoxelEntry.light(random.nextInt(16), random.nextInt(16))));
                 }
             }
@@ -683,9 +683,9 @@ class SqliteCellStoreTest {
         return cell;
     }
 
-    private void givenThePageSize(int pageSize) throws SQLException {
+    private void givenThePageSize(int pageSizeBytes) throws SQLException {
         try (Connection connection = rawConnection(); Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA page_size = " + pageSize);
+            statement.execute("PRAGMA page_size = " + pageSizeBytes);
             statement.execute("CREATE TABLE sizing (x INTEGER)");
             statement.execute("DROP TABLE sizing");
         }

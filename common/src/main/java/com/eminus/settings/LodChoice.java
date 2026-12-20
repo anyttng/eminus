@@ -3,41 +3,43 @@ package com.eminus.settings;
 import java.util.Optional;
 
 public enum LodChoice {
-    ULTRA("ultra", true, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, true, CornerOcclusion.FINEST_LEVEL),
-    HIGH("high", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, true, CornerOcclusion.FINEST_LEVEL),
-    MEDIUM("medium", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, false, CornerOcclusion.FINEST_LEVEL),
-    LOW("low", true, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF),
-    CUSTOM("custom", false, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF);
+    ULTRA("ultra", true, LeafMode.SEE_THROUGH, GrassAndFlowers.FULL, true, CornerOcclusion.FINEST_LEVEL, true),
+    HIGH("high", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, true, CornerOcclusion.FINEST_LEVEL, true),
+    MEDIUM("medium", true, LeafMode.OPAQUE, GrassAndFlowers.SIMPLIFIED, false, CornerOcclusion.FINEST_LEVEL, true),
+    LOW("low", true, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF, false),
+    CUSTOM("custom", false, LeafMode.OPAQUE, GrassAndFlowers.OFF, false, CornerOcclusion.OFF, false);
 
     private static final int PRESET_STORED_LEVEL = LodQuality.MIN_STORED_LEVEL;
     private static final int FORMER_ULTRA_LEVEL = 0;
     private static final int FORMER_MEDIUM_LEVEL = 1;
 
     private final String key;
-    private final boolean preset;
+    private final boolean isPreset;
     private final LeafMode leaves;
     private final GrassAndFlowers grassAndFlowers;
-    private final boolean fullTextures;
+    private final boolean hasFullTextures;
     private final CornerOcclusion cornerOcclusion;
+    private final boolean hasFullShapes;
 
-    LodChoice(String key, boolean preset, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean fullTextures,
-            CornerOcclusion cornerOcclusion) {
+    LodChoice(String key, boolean isPreset, LeafMode leaves, GrassAndFlowers grassAndFlowers, boolean hasFullTextures,
+            CornerOcclusion cornerOcclusion, boolean hasFullShapes) {
         this.key = key;
-        this.preset = preset;
+        this.isPreset = isPreset;
         this.leaves = leaves;
         this.grassAndFlowers = grassAndFlowers;
-        this.fullTextures = fullTextures;
+        this.hasFullTextures = hasFullTextures;
         this.cornerOcclusion = cornerOcclusion;
+        this.hasFullShapes = hasFullShapes;
     }
 
-    public String key() {
+    public String getKey() {
         return key;
     }
 
     public Optional<LodQuality> presetQuality() {
-        return preset
-                ? Optional.of(new LodQuality(PRESET_STORED_LEVEL, leaves, grassAndFlowers, fullTextures,
-                        cornerOcclusion))
+        return isPreset
+                ? Optional.of(new LodQuality(PRESET_STORED_LEVEL, leaves, grassAndFlowers, hasFullTextures,
+                        cornerOcclusion, hasFullShapes))
                 : Optional.empty();
     }
 

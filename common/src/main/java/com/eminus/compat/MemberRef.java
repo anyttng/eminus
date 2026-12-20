@@ -23,17 +23,17 @@ record MemberRef(@Nullable String owner, String name, @Nullable String descripto
         int colon = rest.indexOf(':');
         paren = rest.indexOf('(');
         if (colon >= 0 && (paren < 0 || colon < paren)) {
-            return new MemberRef(owner, withoutQuantifier(rest.substring(0, colon)), rest.substring(colon + 1));
+            return new MemberRef(owner, stripQuantifier(rest.substring(0, colon)), rest.substring(colon + 1));
         }
 
         if (paren >= 0) {
-            return new MemberRef(owner, withoutQuantifier(rest.substring(0, paren)), rest.substring(paren));
+            return new MemberRef(owner, stripQuantifier(rest.substring(0, paren)), rest.substring(paren));
         }
 
-        return new MemberRef(owner, withoutQuantifier(rest), null);
+        return new MemberRef(owner, stripQuantifier(rest), null);
     }
 
-    boolean matches(String owner, String name, String descriptor) {
+    boolean isMatching(String owner, String name, String descriptor) {
         return this.name.equals(name)
                 && (this.owner == null || this.owner.equals(owner))
                 && (this.descriptor == null || this.descriptor.equals(descriptor));
@@ -47,7 +47,7 @@ record MemberRef(@Nullable String owner, String name, @Nullable String descripto
         return type.startsWith("L") && type.endsWith(";") ? type.substring(1, type.length() - 1) : type;
     }
 
-    private static String withoutQuantifier(String name) {
+    private static String stripQuantifier(String name) {
         int brace = name.indexOf(QUANTIFIER_OPEN);
         if (brace >= 0) {
             return name.substring(0, brace);

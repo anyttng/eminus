@@ -92,7 +92,7 @@ public final class MeshBuffer {
         return nearest(color, QuadPlacement.NONE);
     }
 
-    public boolean lostPlacements() {
+    public boolean hasLostPlacements() {
         return lost > 0;
     }
 
@@ -100,7 +100,7 @@ public final class MeshBuffer {
         add(group, quad, occlusion, false);
     }
 
-    public void add(int group, long quad, int occlusion, boolean solid) {
+    public void add(int group, long quad, int occlusion, boolean isSolid) {
         if (group == QuadGroups.TRANSLUCENT) {
             addTranslucent(quad, TranslucentOrder.unplaced(quad), occlusion);
             return;
@@ -114,7 +114,15 @@ public final class MeshBuffer {
 
         quads.add(quad);
         occlusions[group].add(occlusion);
-        solids[group].add(solid);
+        solids[group].add(isSolid);
+    }
+
+    void addOrdered(int group, long quad, int occlusion, boolean isSolid, int level, MeshModels models) {
+        if (group == QuadGroups.TRANSLUCENT) {
+            addTranslucent(quad, TranslucentOrder.of(quad, level, placementAt(Quad.colorIndex(quad)), models), occlusion);
+        } else {
+            add(group, quad, occlusion, isSolid);
+        }
     }
 
     public void addTranslucent(long quad, int order, int occlusion) {

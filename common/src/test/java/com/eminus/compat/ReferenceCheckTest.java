@@ -15,7 +15,7 @@ import com.eminus.compat.fixture.scan.FixtureCaller;
 
 class ReferenceCheckTest {
     private static final String CALLER = FixtureCaller.class.getName();
-    private static final String API = ScanFixtures.internalName(FixtureModApi.class);
+    private static final String API = ScanFixtures.toInternalName(FixtureModApi.class);
 
     @Test
     void aCompatClassReachingMembersTheModLacksIsRefusedForEach() {
@@ -24,7 +24,7 @@ class ReferenceCheckTest {
         assertEquals(Set.of(
                         new Refusal(CALLER, API + "#answer()I", Reason.MISSING_METHOD),
                         new Refusal(CALLER, API + "#count:I", Reason.MISSING_FIELD),
-                        new Refusal(CALLER, ScanFixtures.internalName(FixtureModThing.class), Reason.MISSING_CLASS)),
+                        new Refusal(CALLER, ScanFixtures.toInternalName(FixtureModThing.class), Reason.MISSING_CLASS)),
                 Set.copyOf(refusals), "the older mod has the class but neither member, and not the created class");
         assertEquals(3, refusals.size(), "each missing reference is refused once: " + refusals);
     }

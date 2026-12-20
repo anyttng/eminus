@@ -40,7 +40,7 @@ class GameTintsTest {
     private static final int TWO_BIOMES = 2;
     private static final int THREE_BIOMES = 3;
     private static final int GRASS_RESOLVER = 0;
-    private static final int VANILLA_ROWS = 30;
+    private static final int VANILLA_ROW_COUNT = 30;
     private static final int SPRUCE_LEAVES = -10380959;
     private static final int FIRST_LAYER = 0;
     private static final int SECOND_LAYER = 1;
@@ -103,7 +103,7 @@ class GameTintsTest {
         TintSweep.sweep(Block.BLOCK_STATE_REGISTRY, tints,
                 fluid -> fluid.getType().isSame(Fluids.WATER) ? water : null, state -> state, colors);
 
-        assertEquals(VANILLA_ROWS, colors.rowCount());
+        assertEquals(VANILLA_ROW_COUNT, colors.getRowCount());
         assertTrue(colors.resolve(tints.source(grassBlock, FIRST_LAYER), grassBlock).hasRow());
 
         BlockState spruce = Blocks.SPRUCE_LEAVES.defaultBlockState();
@@ -119,14 +119,14 @@ class GameTintsTest {
 
         assertEquals(List.of(new GameTintSource(blockColors, FIRST_LAYER),
                         new GameTintSource(blockColors, SECOND_LAYER)),
-                tints.sources(grassBlock));
+                tints.getSources(grassBlock));
     }
 
     @Test
     void aStateWhoseModelTintsNoQuadHasNoSource() {
         GameTints tints = new GameTints(blockColors, new LayerModels(ModelQuad.NO_TINT));
 
-        assertTrue(tints.sources(stone).isEmpty());
+        assertTrue(tints.getSources(stone).isEmpty());
     }
 
     @Test
@@ -150,18 +150,18 @@ class GameTintsTest {
     @SuppressWarnings("ArrayRecordComponent")
     private record LayerModels(int... layers) implements BlockModels {
         @Override
-        public BlockModel model(BlockState state) {
+        public BlockModel getModel(BlockState state) {
             return new BlockModel() {
                 @Override
                 public void quads(RandomSource random, List<ModelQuad> into) {
                     for (int layer : layers) {
-                        into.add(new ModelQuad(new Vector3fc[ModelQuad.CORNERS], new float[ModelQuad.CORNERS * 2],
+                        into.add(new ModelQuad(new Vector3fc[ModelQuad.CORNER_COUNT], new float[ModelQuad.CORNER_COUNT * 2],
                                 null, layer, false, 0, Direction.UP, Direction.UP, true));
                     }
                 }
 
                 @Override
-                public List<Variant> variants() {
+                public List<Variant> getVariants() {
                     return List.of();
                 }
             };
@@ -178,17 +178,17 @@ class GameTintsTest {
         }
 
         @Override
-        public boolean forceOpaque(BlockState state) {
+        public boolean shouldForceOpaque(BlockState state) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public boolean forceOpaqueWithOpaqueLeaves(BlockState state) {
+        public boolean shouldForceOpaqueWithOpaqueLeaves(BlockState state) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VariantDraw variantDraw() {
+        public VariantDraw getVariantDraw() {
             throw new UnsupportedOperationException();
         }
     }

@@ -26,7 +26,7 @@ record GameBlockModel(BlockStateModel model) implements BlockModel {
     }
 
     @Override
-    public List<Variant> variants() {
+    public List<Variant> getVariants() {
         if (!(model instanceof WeightedVariants weighted)) {
             return List.of();
         }

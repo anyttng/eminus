@@ -1,20 +1,18 @@
 package com.eminus.compat.iris.dh;
 
 import java.util.Optional;
-import java.util.function.ToIntFunction;
 
 import com.eminus.client.render.far.FarDraw;
 import com.eminus.compat.iris.PackPath;
 import com.eminus.compat.iris.PackProgram;
 import com.eminus.compat.iris.PackSlot;
 import com.eminus.compat.iris.PackSources;
+import com.eminus.model.PackBlocks;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.programs.ProgramSet;
 import net.irisshaders.iris.shaderpack.programs.ProgramSource;
-
-import net.minecraft.world.level.block.state.BlockState;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
 
@@ -23,7 +21,8 @@ import org.jspecify.annotations.Nullable;
 public final class DhPath implements PackPath {
     private static final String PROGRAM_PREFIX = "eminus_";
     private static final String FILE_ROOT = "/";
-    private static final boolean SHADOW_UNLESS_DISABLED = true;
+    private static final boolean IS_SHADOW_UNLESS_DISABLED = true;
+    private static final PackBlocks BLOCKS = new PackBlocks(DhMaterials.CLASSES, IntSet.of());
 
     private final ProgramSource terrain;
     private final ProgramSource water;
@@ -36,7 +35,7 @@ public final class DhPath implements PackPath {
     }
 
     public static @Nullable DhPath detect(ShaderPack pack, IrisRenderingPipeline pipeline, ProgramSet programSet) {
-        if (!((DistantHorizonsPack) pack).eminus$distantHorizons()) {
+        if (!((DistantHorizonsPack) pack).eminus$isDistantHorizons()) {
             return null;
         }
 
@@ -48,40 +47,34 @@ public final class DhPath implements PackPath {
 
     private static @Nullable ProgramSource shadow(IrisRenderingPipeline pipeline, ProgramSet programSet) {
         if (!programSet.getPackDirectives().getShadowDirectives().isDhShadowEnabled()
-                .orElse(SHADOW_UNLESS_DISABLED)) {
+                .orElse(IS_SHADOW_UNLESS_DISABLED)) {
             return null;
         }
         return pipeline.getDHShadowShader().flatMap(ProgramSource::requireValid).orElse(null);
     }
 
     @Override
-    public String file() {
+    public String getFile() {
         return FILE_ROOT + terrain.getName();
     }
 
     @Override
-    public boolean distantHorizons() {
+    public boolean isDistantHorizons() {
         return true;
     }
 
     @Override
-    public PackSlot translucentSlot() {
+    public PackSlot getTranslucentSlot() {
         return PackSlot.BEFORE_NEAR_TRANSLUCENT;
     }
 
     @Override
-    public ToIntFunction<BlockState> blockIds(IrisRenderingPipeline pipeline,
-            @Nullable ToIntFunction<BlockState> rendered) {
-        return DhMaterials.CLASSES;
+    public PackBlocks getPackBlocks(IrisRenderingPipeline pipeline) {
+        return BLOCKS;
     }
 
     @Override
-    public IntSet movedIds() {
-        return IntSet.of();
-    }
-
-    @Override
-    public @Nullable Source source(PackProgram.Kind kind) {
+    public @Nullable Source getSource(PackProgram.Kind kind) {
         return switch (kind) {
             case OPAQUE -> source(terrain);
             case TRANSLUCENT -> source(water);

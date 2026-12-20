@@ -21,26 +21,26 @@ class LightDigestsTest {
     @Test
     void forgettingAColumnDropsTheSkyDigestOfEverySectionInRange() {
         for (int sectionY = MIN_SECTION_Y; sectionY <= MAX_SECTION_Y; sectionY++) {
-            digests.record(node(CHUNK_X, sectionY, CHUNK_Z), layer, null);
+            digests.tryRecord(node(CHUNK_X, sectionY, CHUNK_Z), layer, null);
         }
 
         digests.forgetColumn(CHUNK_X, CHUNK_Z, MIN_SECTION_Y, MAX_SECTION_Y);
 
         for (int sectionY = MIN_SECTION_Y; sectionY <= MAX_SECTION_Y; sectionY++) {
-            assertTrue(digests.record(node(CHUNK_X, sectionY, CHUNK_Z), layer, null), "section y " + sectionY);
+            assertTrue(digests.tryRecord(node(CHUNK_X, sectionY, CHUNK_Z), layer, null), "section y " + sectionY);
         }
     }
 
     @Test
     void forgettingAColumnDropsTheBlockDigestOfEverySectionInRange() {
         for (int sectionY = MIN_SECTION_Y; sectionY <= MAX_SECTION_Y; sectionY++) {
-            digests.record(node(CHUNK_X, sectionY, CHUNK_Z), null, layer);
+            digests.tryRecord(node(CHUNK_X, sectionY, CHUNK_Z), null, layer);
         }
 
         digests.forgetColumn(CHUNK_X, CHUNK_Z, MIN_SECTION_Y, MAX_SECTION_Y);
 
         for (int sectionY = MIN_SECTION_Y; sectionY <= MAX_SECTION_Y; sectionY++) {
-            assertTrue(digests.record(node(CHUNK_X, sectionY, CHUNK_Z), null, layer), "section y " + sectionY);
+            assertTrue(digests.tryRecord(node(CHUNK_X, sectionY, CHUNK_Z), null, layer), "section y " + sectionY);
         }
     }
 
@@ -49,15 +49,15 @@ class LightDigestsTest {
         long neighbor = node(CHUNK_X + 1, MIN_SECTION_Y, CHUNK_Z);
         long above = node(CHUNK_X, MAX_SECTION_Y + 1, CHUNK_Z);
         long below = node(CHUNK_X, MIN_SECTION_Y - 1, CHUNK_Z);
-        digests.record(neighbor, layer, layer);
-        digests.record(above, layer, layer);
-        digests.record(below, layer, layer);
+        digests.tryRecord(neighbor, layer, layer);
+        digests.tryRecord(above, layer, layer);
+        digests.tryRecord(below, layer, layer);
 
         digests.forgetColumn(CHUNK_X, CHUNK_Z, MIN_SECTION_Y, MAX_SECTION_Y);
 
-        assertFalse(digests.record(neighbor, layer, layer));
-        assertFalse(digests.record(above, layer, layer));
-        assertFalse(digests.record(below, layer, layer));
+        assertFalse(digests.tryRecord(neighbor, layer, layer));
+        assertFalse(digests.tryRecord(above, layer, layer));
+        assertFalse(digests.tryRecord(below, layer, layer));
     }
 
     private static long node(int chunkX, int sectionY, int chunkZ) {

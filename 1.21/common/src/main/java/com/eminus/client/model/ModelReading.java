@@ -11,7 +11,6 @@ import java.util.function.ToIntFunction;
 
 import com.eminus.client.gpu.Gpus;
 import com.eminus.client.model.game.ModelSheet;
-import com.eminus.client.model.game.SpriteMips;
 import com.eminus.gpu.Gpu;
 import com.eminus.model.BakedModel;
 import com.eminus.model.BiomeColors;
@@ -33,16 +32,15 @@ public final class ModelReading {
     public static final int TINT_ROWS = 2;
     public static final int UPLOADED = 3;
     public static final int GROWTHS = 4;
-    public static final int REUPLOADED = 5;
-    public static final int CELLS_FROM = 6;
-    public static final int CELLS_TO = 7;
-    public static final int SIDE = 8;
-    public static final int CELL_SIDE = 9;
-    public static final int BYTES = 10;
-    public static final int LOW_SIDE = 11;
-    public static final int LOW_CELL_SIDE = 12;
-    public static final int LOW_BYTES = 13;
-    private static final int SUMMARY_WIDTH = 14;
+    public static final int CELLS_FROM = 5;
+    public static final int CELLS_TO = 6;
+    public static final int SIDE = 7;
+    public static final int CELL_SIDE = 8;
+    public static final int BYTES = 9;
+    public static final int LOW_SIDE = 10;
+    public static final int LOW_CELL_SIDE = 11;
+    public static final int LOW_BYTES = 12;
+    private static final int FIELD_COUNT = 13;
 
     public static final int MODEL_ID = 0;
     public static final int PRESENT = 1;
@@ -68,22 +66,22 @@ public final class ModelReading {
         return run(SAMPLE.stream().map(Block::defaultBlockState).toList(), Integer.MAX_VALUE, SAMPLE.size());
     }
 
-    public static List<long[]> upTo(int models) {
-        return run(everyState(), models, NO_DETAIL);
+    public static List<long[]> upTo(int modelCount) {
+        return run(everyState(), modelCount, NO_DETAIL);
     }
 
-    private static List<long[]> run(List<BlockState> states, int models, int detail) {
+    private static List<long[]> run(List<BlockState> states, int modelCount, int detail) {
         Minecraft client = Minecraft.getInstance();
         ClientBakery baking = ClientBakery.start(client);
         ModelBakery bakery = baking.bakery();
         BiomeColors colors = baking.colors();
 
         try {
-            bake(bakery, states, models);
-            long[] summary = new long[SUMMARY_WIDTH];
-            summary[MODELS] = bakery.modelCount();
-            summary[BIOMES] = colors.biomeCount();
-            summary[TINT_ROWS] = colors.rowCount();
+            bake(bakery, states, modelCount);
+            long[] summary = new long[FIELD_COUNT];
+            summary[MODELS] = bakery.getModelCount();
+            summary[BIOMES] = colors.getBiomeCount();
+            summary[TINT_ROWS] = colors.getRowCount();
             upload(bakery, summary);
             sheet(bakery, client.gameDirectory.toPath().resolve(FILE_NAME));
 
@@ -96,9 +94,9 @@ public final class ModelReading {
         }
     }
 
-    static void bake(ModelBakery bakery, List<BlockState> states, int models) {
+    static void bake(ModelBakery bakery, List<BlockState> states, int modelCount) {
         for (BlockState state : states) {
-            if (bakery.modelCount() >= models) {
+            if (bakery.getModelCount() >= modelCount) {
                 return;
             }
 
@@ -135,26 +133,25 @@ public final class ModelReading {
 
     private static void uploadFull(Gpu gpu, ModelBakery bakery, long[] summary) {
         try (ModelPublisher publisher = ModelPublisher.start(gpu, bakery,
-                LodChoice.ULTRA.presetQuality().orElseThrow().atlasFirstMip(), SpriteMips::blend)) {
-            summary[CELLS_FROM] = publisher.atlas().cellsPerSide();
+                LodChoice.ULTRA.presetQuality().orElseThrow().atlasFirstMip())) {
+            summary[CELLS_FROM] = publisher.getAtlas().getCellsPerSide();
             publisher.publishAll();
-            summary[UPLOADED] = publisher.published();
-            summary[GROWTHS] = publisher.growths();
-            summary[REUPLOADED] = publisher.reuploaded();
-            summary[CELLS_TO] = publisher.atlas().cellsPerSide();
-            summary[SIDE] = publisher.atlas().side();
-            summary[CELL_SIDE] = publisher.atlas().cellSide();
-            summary[BYTES] = publisher.atlas().bytes();
+            summary[UPLOADED] = publisher.getPublishedCount();
+            summary[GROWTHS] = publisher.getGrowthCount();
+            summary[CELLS_TO] = publisher.getAtlas().getCellsPerSide();
+            summary[SIDE] = publisher.getAtlas().getSideTexels();
+            summary[CELL_SIDE] = publisher.getAtlas().getCellSideTexels();
+            summary[BYTES] = publisher.getAtlas().bytes();
         }
     }
 
     private static void uploadLow(Gpu gpu, ModelBakery bakery, long[] summary) {
         try (ModelPublisher publisher = ModelPublisher.start(gpu, bakery,
-                LodChoice.LOW.presetQuality().orElseThrow().atlasFirstMip(), SpriteMips::blend)) {
+                LodChoice.LOW.presetQuality().orElseThrow().atlasFirstMip())) {
             publisher.publishAll();
-            summary[LOW_SIDE] = publisher.atlas().side();
-            summary[LOW_CELL_SIDE] = publisher.atlas().cellSide();
-            summary[LOW_BYTES] = publisher.atlas().bytes();
+            summary[LOW_SIDE] = publisher.getAtlas().getSideTexels();
+            summary[LOW_CELL_SIDE] = publisher.getAtlas().getCellSideTexels();
+            summary[LOW_BYTES] = publisher.getAtlas().bytes();
         }
     }
 
@@ -168,8 +165,8 @@ public final class ModelReading {
 
     private static List<BakedModel> models(ModelBakery bakery) {
         List<BakedModel> models = new ArrayList<>();
-        for (int modelId = 0; modelId < bakery.modelCount(); modelId++) {
-            models.add(bakery.model(modelId));
+        for (int modelId = 0; modelId < bakery.getModelCount(); modelId++) {
+            models.add(bakery.getModel(modelId));
         }
 
         return models;
@@ -177,8 +174,8 @@ public final class ModelReading {
 
     private static List<long[]> details(ModelBakery bakery, int detail) {
         List<long[]> rows = new ArrayList<>();
-        for (int modelId = 0; modelId < Math.min(bakery.modelCount(), detail); modelId++) {
-            BakedModel model = bakery.model(modelId);
+        for (int modelId = 0; modelId < Math.min(bakery.getModelCount(), detail); modelId++) {
+            BakedModel model = bakery.getModel(modelId);
             rows.add(new long[] {
                     modelId,
                     ModelMetadata.present(model.metadata()),

@@ -12,12 +12,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-public record GameBlockModels(BlockModelShaper shaper, boolean seeThroughLeaves, LoaderModels loader)
+public record GameBlockModels(BlockModelShaper shaper, boolean areLeavesSeeThrough, LoaderModels loader)
         implements BlockModels {
-    private static final boolean OPAQUE_LEAVES = false;
+    private static final boolean ARE_LEAVES_OPAQUE = false;
 
     @Override
-    public BlockModel model(BlockState state) {
+    public BlockModel getModel(BlockState state) {
         return new GameBlockModel(state, shaper.getBlockModel(state), loader);
     }
 
@@ -32,21 +32,21 @@ public record GameBlockModels(BlockModelShaper shaper, boolean seeThroughLeaves,
     }
 
     @Override
-    public boolean forceOpaque(BlockState state) {
-        return forceOpaque(seeThroughLeaves, state);
+    public boolean shouldForceOpaque(BlockState state) {
+        return shouldForceOpaque(areLeavesSeeThrough, state);
     }
 
     @Override
-    public boolean forceOpaqueWithOpaqueLeaves(BlockState state) {
-        return forceOpaque(OPAQUE_LEAVES, state);
+    public boolean shouldForceOpaqueWithOpaqueLeaves(BlockState state) {
+        return shouldForceOpaque(ARE_LEAVES_OPAQUE, state);
     }
 
     @Override
-    public VariantDraw variantDraw() {
+    public VariantDraw getVariantDraw() {
         return GameBlockModel.VARIANT_DRAW;
     }
 
-    private static boolean forceOpaque(boolean seeThroughLeaves, BlockState state) {
-        return !seeThroughLeaves && state.getBlock() instanceof LeavesBlock;
+    private static boolean shouldForceOpaque(boolean areLeavesSeeThrough, BlockState state) {
+        return !areLeavesSeeThrough && state.getBlock() instanceof LeavesBlock;
     }
 }

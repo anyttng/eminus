@@ -6,21 +6,27 @@ public final class ArenaPressure {
 
     private static final int WHOLE_PERCENT = 100;
 
-    private boolean holding;
+    private boolean isHolding;
+    private boolean isPastLowWater;
 
-    public boolean holding() {
-        return holding;
+    public boolean isHolding() {
+        return isHolding;
     }
 
-    public boolean update(int usedSegments, int segments, boolean refused) {
-        boolean was = holding;
+    public boolean isPastLowWater() {
+        return isPastLowWater;
+    }
+
+    public boolean tryUpdate(int usedSegments, int segmentCount, boolean hasRefused) {
+        boolean wasHolding = isHolding;
         long usedPercentOfSegments = (long) usedSegments * WHOLE_PERCENT;
-        if (refused || usedPercentOfSegments >= (long) segments * HIGH_WATER_PERCENT) {
-            holding = true;
-        } else if (usedPercentOfSegments < (long) segments * LOW_WATER_PERCENT) {
-            holding = false;
+        isPastLowWater = usedPercentOfSegments >= (long) segmentCount * LOW_WATER_PERCENT;
+        if (hasRefused || usedPercentOfSegments >= (long) segmentCount * HIGH_WATER_PERCENT) {
+            isHolding = true;
+        } else if (usedPercentOfSegments < (long) segmentCount * LOW_WATER_PERCENT) {
+            isHolding = false;
         }
 
-        return holding && !was;
+        return isHolding && !wasHolding;
     }
 }

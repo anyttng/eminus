@@ -26,7 +26,7 @@ record GameBlockModel(BlockState state, BakedModel model, LoaderModels loader) i
     }
 
     @Override
-    public List<Variant> variants() {
+    public List<Variant> getVariants() {
         if (!(model instanceof WeightedBakedModel weighted)) {
             return List.of();
         }

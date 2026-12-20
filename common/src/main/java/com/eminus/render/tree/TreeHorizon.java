@@ -13,17 +13,17 @@ final class TreeHorizon {
     private static final double[] RING_DIVISORS = ringDivisors();
 
     private double horizon = UNBOUNDED;
-    private boolean lifted;
-    private boolean locked;
+    private boolean isLifted;
+    private boolean isLocked;
     private double lockX;
     private double lockZ;
     private int quietFrames;
 
-    static double key(double horizontalDistance, int parentLevel) {
-        return horizontalDistance / RING_DIVISORS[parentLevel - 1 - DetailLevel.MIN];
+    static double key(double horizontalDistanceBlocks, int parentLevel) {
+        return horizontalDistanceBlocks / RING_DIVISORS[parentLevel - 1 - DetailLevel.MIN];
     }
 
-    boolean refines(double key) {
+    boolean canRefine(double key) {
         return key < horizon;
     }
 
@@ -34,21 +34,21 @@ final class TreeHorizon {
 
     void reset() {
         horizon = UNBOUNDED;
-        lifted = false;
-        locked = false;
+        isLifted = false;
+        isLocked = false;
         quietFrames = 0;
     }
 
-    boolean frame(CameraFrame camera, boolean idle) {
-        if (locked && moved(camera)) {
-            locked = false;
+    boolean tryLift(CameraFrame camera, boolean isIdle) {
+        if (isLocked && hasMoved(camera)) {
+            isLocked = false;
         }
 
-        if (camera.pressure()) {
+        if (camera.isUnderPressure()) {
             quietFrames = 0;
-            if (lifted) {
-                lifted = false;
-                locked = true;
+            if (isLifted) {
+                isLifted = false;
+                isLocked = true;
                 lockX = camera.eyeX();
                 lockZ = camera.eyeZ();
             }
@@ -56,7 +56,7 @@ final class TreeHorizon {
             return false;
         }
 
-        if (settled() || !idle) {
+        if (isSettled() || !isIdle) {
             quietFrames = 0;
             return false;
         }
@@ -66,7 +66,7 @@ final class TreeHorizon {
         }
 
         quietFrames = 0;
-        lifted = true;
+        isLifted = true;
         horizon *= LIFT_RATIO;
         if (horizon >= (double) camera.farCells() * FarDistance.BLOCKS_PER_TOP_LEVEL_CELL) {
             horizon = UNBOUNDED;
@@ -75,23 +75,23 @@ final class TreeHorizon {
         return true;
     }
 
-    boolean settled() {
-        return !bounded() || locked;
+    boolean isSettled() {
+        return !isBounded() || isLocked;
     }
 
-    boolean bounded() {
+    boolean isBounded() {
         return horizon != UNBOUNDED;
     }
 
-    double horizon() {
+    double getHorizon() {
         return horizon;
     }
 
-    boolean locked() {
-        return locked;
+    boolean isLocked() {
+        return isLocked;
     }
 
-    private boolean moved(CameraFrame camera) {
+    private boolean hasMoved(CameraFrame camera) {
         double dx = camera.eyeX() - lockX;
         double dz = camera.eyeZ() - lockZ;
         return dx * dx + dz * dz >= UNLOCK_BLOCKS_SQUARED;

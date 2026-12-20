@@ -11,7 +11,7 @@ public final class LightDigests {
     private static final long FNV_OFFSET = 0xcbf29ce484222325L;
     private static final long FNV_PRIME = 0x100000001b3L;
     private static final long ABSENT = 0L;
-    private static final int NIBBLE_VALUES = 16;
+    private static final int NIBBLE_VALUE_COUNT = 16;
 
     private final Long2LongOpenHashMap sky = new Long2LongOpenHashMap();
     private final Long2LongOpenHashMap block = new Long2LongOpenHashMap();
@@ -21,13 +21,13 @@ public final class LightDigests {
         block.defaultReturnValue(ABSENT);
     }
 
-    public synchronized boolean record(long sectionNode, @Nullable DataLayer skyLight,
+    public synchronized boolean tryRecord(long sectionNode, @Nullable DataLayer skyLight,
             @Nullable DataLayer blockLight) {
         long skyDigest = digest(skyLight);
         long blockDigest = digest(blockLight);
-        boolean skyDiffers = sky.put(sectionNode, skyDigest) != skyDigest;
-        boolean blockDiffers = block.put(sectionNode, blockDigest) != blockDigest;
-        return skyDiffers || blockDiffers;
+        boolean isSkyDiffering = sky.put(sectionNode, skyDigest) != skyDigest;
+        boolean isBlockDiffering = block.put(sectionNode, blockDigest) != blockDigest;
+        return isSkyDiffering || isBlockDiffering;
     }
 
     public synchronized void forgetColumn(int chunkX, int chunkZ, int minSectionY, int maxSectionY) {
@@ -51,7 +51,7 @@ public final class LightDigests {
         }
 
         if (layer.isDefinitelyHomogenous()) {
-            for (int value = 0; value < NIBBLE_VALUES; value++) {
+            for (int value = 0; value < NIBBLE_VALUE_COUNT; value++) {
                 if (layer.isDefinitelyFilledWith(value)) {
                     return FNV_OFFSET ^ (value + 1L);
                 }

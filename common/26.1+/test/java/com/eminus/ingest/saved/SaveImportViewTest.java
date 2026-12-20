@@ -14,6 +14,7 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.NoBurial;
 import com.eminus.cell.StateTable;
 import com.eminus.cell.cache.CellCache;
 import com.eminus.ingest.CellMerger;
@@ -37,7 +38,7 @@ import org.junit.jupiter.api.Timeout;
 
 @Timeout(60)
 class SaveImportViewTest {
-    private static final int WORKERS = 2;
+    private static final int WORKER_COUNT = 2;
     private static final int LOWEST_STORED_LEVEL = 0;
     private static final int MIN_BLOCK_Y = -64;
     private static final int RADIUS_CHUNKS = 64;
@@ -53,14 +54,14 @@ class SaveImportViewTest {
     private static final int DISC_VIEW_CHUNKS = 4;
     private static final int RING_CHUNK = 44;
     private static final int LIVE_CHUNK_Z = 43;
-    private static final int VIEW_SIDE = 2 * VIEW_CHUNKS + 1;
-    private static final int COLUMNS_OUTSIDE_THE_VIEW = REGION_MIN_CHUNK * REGION_MIN_CHUNK - VIEW_SIDE * VIEW_SIDE;
+    private static final int VIEW_SIDE_CHUNKS = 2 * VIEW_CHUNKS + 1;
+    private static final int COLUMNS_OUTSIDE_THE_VIEW = REGION_MIN_CHUNK * REGION_MIN_CHUNK - VIEW_SIDE_CHUNKS * VIEW_SIDE_CHUNKS;
     private static final long SEED = 0x5EED_1234_ABCDL;
     private static final long AWAIT_MILLIS = 10_000L;
     private static final long POLL_MILLIS = 10L;
     private static final long SETTLE_MILLIS = 300L;
 
-    private final WorkerHarness harness = new WorkerHarness(WORKERS);
+    private final WorkerHarness harness = new WorkerHarness(WORKER_COUNT);
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -77,13 +78,13 @@ class SaveImportViewTest {
         SaveImport importer = importer(false);
         scanWithTheColumnInView(importer);
 
-        boolean read = until(() -> {
+        boolean isRead = tryAwaitUntil(() -> {
             importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, NARROW_VIEW_CHUNKS);
-            return importer.tally().reads() > 0;
+            return importer.tally().readCount() > 0;
         }, AWAIT_MILLIS);
 
-        assertTrue(read, "the column that left the shrunk view was never read");
-        assertEquals(1, importer.tally().notSaved());
+        assertTrue(isRead, "the column that left the shrunk view was never read");
+        assertEquals(1, importer.tally().notSavedCount());
         importer.stop();
     }
 
@@ -92,13 +93,13 @@ class SaveImportViewTest {
         SaveImport importer = importer(false);
         scanWithTheColumnInView(importer);
 
-        boolean read = until(() -> {
+        boolean isRead = tryAwaitUntil(() -> {
             importer.tick(MOVED_PLAYER_CHUNK_X, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
-            return importer.tally().reads() > 0;
+            return importer.tally().readCount() > 0;
         }, AWAIT_MILLIS);
 
-        assertTrue(read, "the column the view moved off was never read");
-        assertEquals(1, importer.tally().notSaved());
+        assertTrue(isRead, "the column the view moved off was never read");
+        assertEquals(1, importer.tally().notSavedCount());
         importer.stop();
     }
 
@@ -107,12 +108,12 @@ class SaveImportViewTest {
         SaveImport importer = importer(false);
         scanWithTheColumnInView(importer);
 
-        until(() -> {
+        tryAwaitUntil(() -> {
             importer.tick(NUDGED_PLAYER_CHUNK_X, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
             return false;
         }, SETTLE_MILLIS);
 
-        assertEquals(0, importer.tally().reads());
+        assertEquals(0, importer.tally().readCount());
         importer.stop();
     }
 
@@ -120,12 +121,12 @@ class SaveImportViewTest {
     void aPlanForAnotherRegionReadsTheColumnATileHeldBack() throws InterruptedException {
         SaveImport importer = importer(true);
         importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
-        assertTrue(until(() -> importer.tally().tiles() > 0, AWAIT_MILLIS), "the tile never ran");
-        assertEquals(1, importer.tally().reads());
+        assertTrue(tryAwaitUntil(() -> importer.tally().tileCount() > 0, AWAIT_MILLIS), "the tile never ran");
+        assertEquals(1, importer.tally().readCount());
 
         importer.tick(OTHER_REGION_CHUNK_X, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
 
-        assertTrue(until(() -> importer.tally().reads() > 1, AWAIT_MILLIS),
+        assertTrue(tryAwaitUntil(() -> importer.tally().readCount() > 1, AWAIT_MILLIS),
                 "the plan skipped the column its finished tile had held back");
         importer.stop();
     }
@@ -134,13 +135,13 @@ class SaveImportViewTest {
     void aColumnOnTheRingTheLivePathNeverTakesIsReadStandingStill() throws InterruptedException {
         SaveImport importer = importer((chunkX, chunkZ) -> chunkX == RING_CHUNK && chunkZ == RING_CHUNK);
 
-        boolean read = until(() -> {
+        boolean isRead = tryAwaitUntil(() -> {
             importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, DISC_VIEW_CHUNKS);
-            return importer.tally().reads() > 0;
+            return importer.tally().readCount() > 0;
         }, AWAIT_MILLIS);
 
-        assertTrue(read, "the column sent without its eight neighbors was never read");
-        assertEquals(1, importer.tally().notSaved());
+        assertTrue(isRead, "the column sent without its eight neighbors was never read");
+        assertEquals(1, importer.tally().notSavedCount());
         importer.stop();
     }
 
@@ -148,25 +149,25 @@ class SaveImportViewTest {
     void aColumnTheLivePathTakesIsNotReadStandingStill() throws InterruptedException {
         SaveImport importer = importer((chunkX, chunkZ) -> chunkX == RING_CHUNK && chunkZ == LIVE_CHUNK_Z);
 
-        until(() -> {
+        tryAwaitUntil(() -> {
             importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, DISC_VIEW_CHUNKS);
             return false;
         }, SETTLE_MILLIS);
 
-        assertEquals(0, importer.tally().reads());
+        assertEquals(0, importer.tally().readCount());
         importer.stop();
     }
 
     private static void scanWithTheColumnInView(SaveImport importer) throws InterruptedException {
         importer.tick(PLAYER_CHUNK, PLAYER_CHUNK, RADIUS_CHUNKS, VIEW_CHUNKS);
-        assertTrue(until(() -> importer.tally().coverageChecks() >= COLUMNS_OUTSIDE_THE_VIEW, AWAIT_MILLIS),
+        assertTrue(tryAwaitUntil(() -> importer.tally().coverageCheckCount() >= COLUMNS_OUTSIDE_THE_VIEW, AWAIT_MILLIS),
                 "the first plan never checked the region's tiles");
-        assertEquals(0, importer.tally().reads());
+        assertEquals(0, importer.tally().readCount());
     }
 
-    private static boolean until(BooleanSupplier reached, long millis) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
-        while (System.nanoTime() < deadline) {
+    private static boolean tryAwaitUntil(BooleanSupplier reached, long millis) throws InterruptedException {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+        while (System.nanoTime() < deadlineNanos) {
             if (reached.getAsBoolean()) {
                 return true;
             }
@@ -178,20 +179,20 @@ class SaveImportViewTest {
     }
 
     private interface Uncovered {
-        boolean at(int chunkX, int chunkZ);
+        boolean isAt(int chunkX, int chunkZ);
     }
 
-    private SaveImport importer(boolean oneOutsideTheView) {
+    private SaveImport importer(boolean isOneOutsideTheView) {
         return importer((chunkX, chunkZ) -> (chunkX == HELD_CHUNK_X && chunkZ == PLAYER_CHUNK)
-                || (oneOutsideTheView && chunkX == OUTSIDE_CHUNK && chunkZ == OUTSIDE_CHUNK));
+                || (isOneOutsideTheView && chunkX == OUTSIDE_CHUNK && chunkZ == OUTSIDE_CHUNK));
     }
 
     private SaveImport importer(Uncovered uncovered) {
         ColumnCoverage coverage = new ColumnCoverage(DetailLevel.MIN, (chunk, lowestLevel) -> { });
         for (int chunkZ = 0; chunkZ < 2 * REGION_MIN_CHUNK; chunkZ++) {
             for (int chunkX = 0; chunkX < 2 * REGION_MIN_CHUNK; chunkX++) {
-                if (!uncovered.at(chunkX, chunkZ)) {
-                    coverage.cover(chunkX, chunkZ);
+                if (!uncovered.isAt(chunkX, chunkZ)) {
+                    coverage.tryCover(chunkX, chunkZ);
                 }
             }
         }
@@ -203,7 +204,7 @@ class SaveImportViewTest {
     private static IngestService ingest(WorkService<SectionPyramid> service, ColumnCoverage coverage) {
         AtomicLong clock = new AtomicLong();
         CellCache cells = new CellCache(new FakeCellStore(), handle -> { }, clock::get);
-        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL,
+        CellMerger merger = new CellMerger(cells, new CellFrame(MIN_BLOCK_Y), LOWEST_STORED_LEVEL, NoBurial.RULE,
                 (handle, faceMask, edgeMask, occupancy, sequence) -> cells.release(handle));
         return new IngestService(service, new StateTable(new Dictionary<>((id, value) -> { })),
                 new Dictionary<>((id, value) -> { }), merger, coverage,
@@ -212,7 +213,7 @@ class SaveImportViewTest {
 
     private static final class EmptyRegion implements SaveSource {
         @Override
-        public LongSet regions() {
+        public LongSet listRegions() {
             return new LongOpenHashSet(new long[] {ChunkPos.pack(1, 1)});
         }
 

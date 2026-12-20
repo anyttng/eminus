@@ -64,7 +64,7 @@ final class OpenGlReadback extends ReadbackRing<OpenGlReadback.Slot> {
         OpenGlErrors.clear();
         PackState before = PackState.now();
         List<Slot> slots = new ArrayList<>();
-        for (int slot = 0; slot < Readback.SLOTS; slot++) {
+        for (int slot = 0; slot < Readback.SLOT_COUNT; slot++) {
             int buffer = GL15C.glGenBuffers();
             GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, buffer);
             GL15C.glBufferData(GL21C.GL_PIXEL_PACK_BUFFER, maxBytes, GL15C.GL_STREAM_READ);
@@ -83,32 +83,32 @@ final class OpenGlReadback extends ReadbackRing<OpenGlReadback.Slot> {
     }
 
     @Override
-    protected void copy(Slot slot, Texture source, int mip, int x, int y, int width, int height) {
+    protected void copy(Slot slot, Texture source, int mip, int x, int y, int widthTexels, int heightTexels) {
         OpenGlTexture texture = (OpenGlTexture) source;
-        Format format = texture.format();
-        boolean depth = format == Format.D32_FLOAT;
-        int attachment = depth ? GL30C.GL_DEPTH_ATTACHMENT : GL30C.GL_COLOR_ATTACHMENT0;
+        Format format = texture.getFormat();
+        boolean isDepth = format == Format.D32_FLOAT;
+        int attachment = isDepth ? GL30C.GL_DEPTH_ATTACHMENT : GL30C.GL_COLOR_ATTACHMENT0;
         OpenGlErrors.clear();
         GameHandles.bindFramebuffer(framebuffer);
-        GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, attachment, GL11C.GL_TEXTURE_2D, texture.id(), mip);
-        GL11C.glReadBuffer(depth ? GL11C.GL_NONE : GL30C.GL_COLOR_ATTACHMENT0);
+        GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, attachment, GL11C.GL_TEXTURE_2D, texture.getId(), mip);
+        GL11C.glReadBuffer(isDepth ? GL11C.GL_NONE : GL30C.GL_COLOR_ATTACHMENT0);
         PackState before = PackState.now();
         GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, slot.buffer);
-        GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, width);
+        GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, widthTexels);
         GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, OpenGlTypes.pixelAlignment(format));
         GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_PIXELS, NO_SKIP);
         GL11C.glPixelStorei(GL11C.GL_PACK_SKIP_ROWS, NO_SKIP);
-        GL11C.glReadPixels(x, y, width, height, OpenGlTypes.externalFormat(format), OpenGlTypes.componentType(format),
+        GL11C.glReadPixels(x, y, widthTexels, heightTexels, OpenGlTypes.externalFormat(format), OpenGlTypes.componentType(format),
                 START);
         before.restore();
         GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, attachment, GL11C.GL_TEXTURE_2D, NO_TEXTURE, BASE_MIP);
         GameHandles.bindFramebuffer(UNBOUND);
         slot.fence = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-        OpenGlErrors.check("readback of " + width + "x" + height + " " + format + " at mip " + mip);
+        OpenGlErrors.check("readback of " + widthTexels + "x" + heightTexels + " " + format + " at mip " + mip);
     }
 
     @Override
-    protected boolean signalled(Slot slot) {
+    protected boolean isSignalled(Slot slot) {
         if (slot.fence == NO_FENCE) {
             return false;
         }
@@ -152,7 +152,7 @@ final class OpenGlReadback extends ReadbackRing<OpenGlReadback.Slot> {
     }
 
     @Override
-    protected void closed() {
+    protected void afterClose() {
         GameHandles.deleteFramebuffer(framebuffer);
         objects.deleted(OpenGlObjects.Kind.FRAMEBUFFER);
     }

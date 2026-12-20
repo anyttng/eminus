@@ -20,7 +20,7 @@ public class EminusNeoForge {
     public EminusNeoForge(ModContainer modContainer) {
         Eminus.LOGGER.info("Eminus initializing");
         Platforms.set(new NeoForgePlatform(modContainer));
-        SettingsService.set(SettingsService.load(Platforms.get().configDir()));
+        SettingsService.set(SettingsService.load(Platforms.get().getConfigDir()));
         GameModels.useLoader(new NeoForgeModels());
         SablePlots.register();
         modContainer.registerExtensionPoint(IConfigScreenFactory.class,

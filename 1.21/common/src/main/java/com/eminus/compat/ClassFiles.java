@@ -10,7 +10,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 
 final class ClassFiles {
-    record Loaded(boolean present, @Nullable ClassNode model) {
+    record Loaded(boolean isPresent, @Nullable ClassNode model) {
     }
 
     private static final String CLASS_SUFFIX = ".class";

@@ -81,7 +81,7 @@ class SqliteBeamStoreTest {
     @Test
     void aFormatFourStoreWithoutTheBeamsTableKeepsItsCellsAndGainsTheTable() throws SQLException {
         Cell cell = Cell.blank(CELL);
-        cell.set(1, 2, 3, STONE);
+        cell.trySet(1, 2, 3, STONE);
         try (SqliteCellStore store = open()) {
             CellWrites.write(store, cell);
         }

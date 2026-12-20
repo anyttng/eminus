@@ -5,7 +5,7 @@ import org.joml.Vector3fc;
 
 final class FacePadding {
     private static final float TEXEL_CENTER = 0.5F;
-    private static final int LAST_TEXEL = BakedModel.FACE_SIDE - 1;
+    private static final int LAST_TEXEL = BakedModel.FACE_SIDE_TEXELS - 1;
 
     static void pad(int face, Vector3fc uAxis, Vector3fc vAxis, float[] bounds, int[] faces, long[] tintMask,
             int[] under) {
@@ -20,19 +20,19 @@ final class FacePadding {
         }
 
         int offset = face * BakedModel.FACE_TEXELS;
-        for (int v = 0; v < BakedModel.FACE_SIDE; v++) {
-            for (int u = 0; u < BakedModel.FACE_SIDE; u++) {
+        for (int v = 0; v < BakedModel.FACE_SIDE_TEXELS; v++) {
+            for (int u = 0; u < BakedModel.FACE_SIDE_TEXELS; u++) {
                 int edgeU = Math.clamp(u, fromU, toU);
                 int edgeV = Math.clamp(v, fromV, toV);
                 if (edgeU == u && edgeV == v) {
                     continue;
                 }
 
-                int texel = offset + v * BakedModel.FACE_SIDE + u;
-                int edge = offset + edgeV * BakedModel.FACE_SIDE + edgeU;
-                faces[texel] = faces[edge];
-                under[texel] = under[edge];
-                BakedModel.mark(tintMask, texel, BakedModel.tinted(tintMask, edge));
+                int texel = offset + v * BakedModel.FACE_SIDE_TEXELS + u;
+                int edgeTexel = offset + edgeV * BakedModel.FACE_SIDE_TEXELS + edgeU;
+                faces[texel] = faces[edgeTexel];
+                under[texel] = under[edgeTexel];
+                BakedModel.mark(tintMask, texel, BakedModel.isTinted(tintMask, edgeTexel));
             }
         }
     }
@@ -48,7 +48,7 @@ final class FacePadding {
     }
 
     private static float texelAt(Vector3fc corner, Vector3fc axis) {
-        return (QuadPainter.CENTER + QuadPainter.along(corner, axis)) * BakedModel.FACE_SIDE;
+        return (QuadPainter.CENTER + QuadPainter.along(corner, axis)) * BakedModel.FACE_SIDE_TEXELS;
     }
 
     private FacePadding() {

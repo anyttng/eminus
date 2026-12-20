@@ -19,37 +19,37 @@ class BeamWatchTest {
     void aBeaconIsNotSettledBeforeItsFirstScanEnds() {
         BeamWatch watch = new BeamWatch();
 
-        assertFalse(watch.settles(LEVEL_TICK, false));
+        assertFalse(watch.trySettle(LEVEL_TICK, false));
     }
 
     @Test
     void aScanEndingOnALevelTickSettlesOnlyAtTheNextLevelTick() {
         BeamWatch watch = new BeamWatch();
 
-        assertFalse(watch.settles(LEVEL_TICK, true));
-        assertFalse(watch.settles(LEVEL_TICK + 1, false));
-        assertTrue(watch.settles(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS, false));
+        assertFalse(watch.trySettle(LEVEL_TICK, true));
+        assertFalse(watch.trySettle(LEVEL_TICK + 1, false));
+        assertTrue(watch.trySettle(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS, false));
     }
 
     @Test
     void aSettledBeaconStaysSettled() {
         BeamWatch watch = new BeamWatch();
-        watch.settles(LEVEL_TICK - 1, true);
-        watch.settles(LEVEL_TICK, false);
+        watch.trySettle(LEVEL_TICK - 1, true);
+        watch.trySettle(LEVEL_TICK, false);
 
-        assertTrue(watch.settles(LEVEL_TICK + 1, false));
+        assertTrue(watch.trySettle(LEVEL_TICK + 1, false));
     }
 
     @Test
     void anUnsettledBeaconWaitsForAFreshScanAndLevelTick() {
         BeamWatch watch = new BeamWatch();
-        watch.settles(LEVEL_TICK - 1, true);
-        watch.settles(LEVEL_TICK, false);
+        watch.trySettle(LEVEL_TICK - 1, true);
+        watch.trySettle(LEVEL_TICK, false);
 
         watch.unsettle();
-        assertFalse(watch.settles(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS, false));
-        assertFalse(watch.settles(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS + 1, true));
-        assertTrue(watch.settles(LEVEL_TICK + 2L * BeamWatch.LEVEL_PERIOD_TICKS, false));
+        assertFalse(watch.trySettle(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS, false));
+        assertFalse(watch.trySettle(LEVEL_TICK + BeamWatch.LEVEL_PERIOD_TICKS + 1, true));
+        assertTrue(watch.trySettle(LEVEL_TICK + 2L * BeamWatch.LEVEL_PERIOD_TICKS, false));
     }
 
     @Test
@@ -75,9 +75,9 @@ class BeamWatchTest {
         assertEquals(List.of(new BeamSection(RED, 4)), watch.changed(List.of(section(RED, 4))));
     }
 
-    private static BeaconBeamOwner.Section section(int color, int height) {
+    private static BeaconBeamOwner.Section section(int color, int heightBlocks) {
         BeaconBeamOwner.Section section = new BeaconBeamOwner.Section(color);
-        for (int grown = 1; grown < height; grown++) {
+        for (int grown = 1; grown < heightBlocks; grown++) {
             section.increaseHeight();
         }
 

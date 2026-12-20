@@ -16,10 +16,10 @@ public final class SettingsDraft {
     }
 
     public static SettingsDraft of(SettingsService service) {
-        return new SettingsDraft(service::settings, service::update);
+        return new SettingsDraft(service::getSettings, service::update);
     }
 
-    public Settings settings() {
+    public Settings getSettings() {
         return draft;
     }
 
@@ -27,12 +27,12 @@ public final class SettingsDraft {
         draft = edit.apply(draft);
     }
 
-    public boolean changed() {
+    public boolean isChanged() {
         return !draft.equals(saved.get());
     }
 
     public void write() {
-        if (changed()) {
+        if (isChanged()) {
             writer.accept(draft);
         }
     }

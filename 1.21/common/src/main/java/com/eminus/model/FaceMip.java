@@ -9,11 +9,11 @@ import com.eminus.model.port.Sprite;
 
 import org.jspecify.annotations.Nullable;
 
-public record FaceMip(MipStrategy strategy, boolean mipped) {
+public record FaceMip(MipStrategy strategy, boolean isMipped) {
     public static final FaceMip MEAN = new FaceMip(MipStrategy.MEAN, true);
 
     public static FaceMip of(Sprite sprite) {
-        return new FaceMip(sprite.mipStrategy(), sprite.mipped());
+        return new FaceMip(sprite.mipStrategy(), sprite.isMipped());
     }
 
     public static FaceMip[] uniform(FaceMip mip) {
@@ -32,10 +32,10 @@ public record FaceMip(MipStrategy strategy, boolean mipped) {
                 continue;
             }
 
-            int texels = covered.merge(painter, 1, Integer::sum);
-            if (texels > widestTexels) {
+            int texelCount = covered.merge(painter, 1, Integer::sum);
+            if (texelCount > widestTexels) {
                 widest = painter;
-                widestTexels = texels;
+                widestTexels = texelCount;
             }
         }
 

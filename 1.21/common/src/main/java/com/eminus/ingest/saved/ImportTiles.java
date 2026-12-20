@@ -13,7 +13,7 @@ public final class ImportTiles {
     public static final int TILE_BITS = 4;
     public static final int TILE_CHUNKS = 1 << TILE_BITS;
     public static final int REGION_BITS = 5;
-    public static final int READ_BORDER_CHUNKS = SavedColumn.NEIGHBOR_REACH;
+    public static final int READ_BORDER_CHUNKS = SavedColumn.NEIGHBOR_REACH_SECTIONS;
 
     private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
     private static final int REGION_X_GROUP = 1;

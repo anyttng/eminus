@@ -21,7 +21,7 @@ public final class SodiumSettingsMixinPlugin extends ModPresenceGatePlugin {
         super(SODIUM_SETTINGS);
     }
 
-    public static boolean settingsPresent() {
-        return SODIUM_SETTINGS.admitted();
+    public static boolean areSettingsPresent() {
+        return SODIUM_SETTINGS.isAdmitted();
     }
 }

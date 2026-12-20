@@ -72,15 +72,15 @@ class UniformBlockTest {
                 .replace("float SWAP;", "float EminusShadeUp;");
         assertNotEquals(source, swapped);
 
-        assertNotEquals(members(FarFrame.BLOCK), declared(swapped, FarFrame.BLOCK.name()));
+        assertNotEquals(members(FarFrame.BLOCK), declared(swapped, FarFrame.BLOCK.getName()));
     }
 
     private static void assertMatches(Std140.Block block, String shader) throws IOException {
-        assertEquals(members(block), declared(read(shader), block.name()), block.name() + " in " + shader);
+        assertEquals(members(block), declared(read(shader), block.getName()), block.getName() + " in " + shader);
     }
 
     private static List<String> members(Std140.Block block) {
-        return block.members().stream().map(member -> member.type().glsl() + SPACE + member.name()).toList();
+        return block.getMembers().stream().map(member -> member.getType().getGlsl() + SPACE + member.getName()).toList();
     }
 
     private static List<String> declared(String source, String block) {

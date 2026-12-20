@@ -16,7 +16,7 @@ import net.minecraft.world.level.material.Fluids;
 
 import org.jspecify.annotations.Nullable;
 
-public record BakeLevel(Biome biome, String name, boolean positional) implements BlockAndTintGetter, TintBiome {
+public record BakeLevel(Biome biome, String name, boolean isPositional) implements BlockAndTintGetter, TintBiome {
     @Override
     public int getBlockTint(BlockPos pos, ColorResolver color) {
         return color.getColor(biome, pos.getX(), pos.getZ());

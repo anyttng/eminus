@@ -36,10 +36,10 @@ public record FaceMip(MipStrategy strategy, float alphaCutoffBias) {
                 return of(painter);
             }
 
-            int texels = covered.merge(painter, 1, Integer::sum);
-            if (texels > widestTexels) {
+            int texelCount = covered.merge(painter, 1, Integer::sum);
+            if (texelCount > widestTexels) {
                 widest = painter;
-                widestTexels = texels;
+                widestTexels = texelCount;
             }
         }
 

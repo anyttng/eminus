@@ -15,11 +15,11 @@ public final class NearSections {
     private int originX;
     private int originY;
     private int originZ;
-    private int side;
-    private int height;
-    private int texels;
-    private int queried;
-    private int built;
+    private int sideSections;
+    private int heightSections;
+    private int texelCount;
+    private int queriedCount;
+    private int builtCount;
     private int[] owned = new int[0];
     private int[] asked = new int[0];
 
@@ -28,30 +28,30 @@ public final class NearSections {
     }
 
     // Repeats ChunkTrackingView.isInViewDistance and SectionOcclusionGraph's vertical cut, which vanilla keeps out of reach.
-    public static boolean inVanillaViewDistance(int cameraSectionX, int cameraSectionY, int cameraSectionZ,
-            int viewDistance, int sectionX, int sectionY, int sectionZ) {
+    public static boolean isInVanillaViewDistance(int cameraSectionX, int cameraSectionY, int cameraSectionZ,
+            int viewDistanceChunks, int sectionX, int sectionY, int sectionZ) {
         long dx = Math.max(0, Math.abs(sectionX - cameraSectionX) - VIEW_DISTANCE_SLACK_CHUNKS);
         long dz = Math.max(0, Math.abs(sectionZ - cameraSectionZ) - VIEW_DISTANCE_SLACK_CHUNKS);
-        return dx * dx + dz * dz < (long) viewDistance * viewDistance
-                && Math.abs(sectionY - cameraSectionY) <= viewDistance;
+        return dx * dx + dz * dz < (long) viewDistanceChunks * viewDistanceChunks
+                && Math.abs(sectionY - cameraSectionY) <= viewDistanceChunks;
     }
 
-    public void reset(int centerSectionX, int centerSectionZ, int radius, int minSectionY, int sectionCount) {
-        side = 2 * radius + 1;
-        height = sectionCount;
-        originX = centerSectionX - radius;
+    public void reset(int centerSectionX, int centerSectionZ, int radiusSections, int minSectionY, int sectionCount) {
+        sideSections = 2 * radiusSections + 1;
+        heightSections = sectionCount;
+        originX = centerSectionX - radiusSections;
         originY = minSectionY;
-        originZ = centerSectionZ - radius;
-        texels = Math.ceilDiv(side * side * height, BITS_PER_TEXEL);
-        queried = 0;
-        built = 0;
+        originZ = centerSectionZ - radiusSections;
+        texelCount = Math.ceilDiv(sideSections * sideSections * heightSections, BITS_PER_TEXEL);
+        queriedCount = 0;
+        builtCount = 0;
 
-        if (owned.length < texels) {
-            owned = new int[texels];
-            asked = new int[texels];
+        if (owned.length < texelCount) {
+            owned = new int[texelCount];
+            asked = new int[texelCount];
         } else {
-            Arrays.fill(owned, 0, texels, 0);
-            Arrays.fill(asked, 0, texels, 0);
+            Arrays.fill(owned, 0, texelCount, 0);
+            Arrays.fill(asked, 0, texelCount, 0);
         }
     }
 
@@ -59,18 +59,18 @@ public final class NearSections {
         int dx = sectionX - originX;
         int dy = sectionY - originY;
         int dz = sectionZ - originZ;
-        if (dx < 0 || dx >= side || dy < 0 || dy >= height || dz < 0 || dz >= side) {
+        if (dx < 0 || dx >= sideSections || dy < 0 || dy >= heightSections || dz < 0 || dz >= sideSections) {
             return OUTSIDE;
         }
 
-        return (dz * side + dx) * height + dy;
+        return (dz * sideSections + dx) * heightSections + dy;
     }
 
-    public boolean contains(int sectionX, int sectionY, int sectionZ) {
+    public boolean isContaining(int sectionX, int sectionY, int sectionZ) {
         return index(sectionX, sectionY, sectionZ) != OUTSIDE;
     }
 
-    public boolean owned(int sectionX, int sectionY, int sectionZ) {
+    public boolean isOwned(int sectionX, int sectionY, int sectionZ) {
         int index = index(sectionX, sectionY, sectionZ);
         return index != OUTSIDE && (owned[index >>> TEXEL_SHIFT] & bit(index)) != 0;
     }
@@ -80,9 +80,9 @@ public final class NearSections {
         int fromX = Math.max(section(minBlockX), originX);
         int fromY = Math.max(section(minBlockY), originY);
         int fromZ = Math.max(section(minBlockZ), originZ);
-        int toX = Math.min(section(endBlockX - 1), originX + side - 1);
-        int toY = Math.min(section(endBlockY - 1), originY + height - 1);
-        int toZ = Math.min(section(endBlockZ - 1), originZ + side - 1);
+        int toX = Math.min(section(endBlockX - 1), originX + sideSections - 1);
+        int toY = Math.min(section(endBlockY - 1), originY + heightSections - 1);
+        int toZ = Math.min(section(endBlockZ - 1), originZ + sideSections - 1);
 
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
@@ -105,27 +105,27 @@ public final class NearSections {
         return originZ * SECTION_BLOCKS;
     }
 
-    public int side() {
-        return side;
+    public int getSideSections() {
+        return sideSections;
     }
 
-    public int height() {
-        return height;
+    public int getHeightSections() {
+        return heightSections;
     }
 
-    public int texels() {
-        return texels;
+    public int getTexelCount() {
+        return texelCount;
     }
 
-    public int queried() {
-        return queried;
+    public int getQueriedCount() {
+        return queriedCount;
     }
 
-    public int built() {
-        return built;
+    public int getBuiltCount() {
+        return builtCount;
     }
 
-    public int[] owned() {
+    public int[] getOwned() {
         return owned;
     }
 
@@ -138,10 +138,10 @@ public final class NearSections {
         }
 
         asked[texel] |= bit;
-        queried++;
-        if (query.built(x, y, z)) {
+        queriedCount++;
+        if (query.isBuilt(x, y, z)) {
             owned[texel] |= bit;
-            built++;
+            builtCount++;
         }
     }
 
@@ -151,6 +151,6 @@ public final class NearSections {
 
     @FunctionalInterface
     public interface SectionQuery {
-        boolean built(int sectionX, int sectionY, int sectionZ);
+        boolean isBuilt(int sectionX, int sectionY, int sectionZ);
     }
 }

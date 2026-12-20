@@ -19,71 +19,71 @@ public final class MeshScratch {
     private final VoxelPlacements placements = new VoxelPlacements();
     private final VoxelModels voxelModels = new VoxelModels();
 
-    public CellVoxels voxels() {
+    public CellVoxels getVoxels() {
         return voxels;
     }
 
-    public MeshBuffer buffer() {
+    public MeshBuffer getBuffer() {
         return buffer;
     }
 
-    public RowMasks masks() {
+    public RowMasks getMasks() {
         return masks;
     }
 
-    public FacePlane negativePlane() {
+    public FacePlane getNegativePlane() {
         return negative;
     }
 
-    public FacePlane positivePlane() {
+    public FacePlane getPositivePlane() {
         return positive;
     }
 
-    public FacePlane negativeFluidPlane() {
+    public FacePlane getNegativeFluidPlane() {
         return negativeFluid;
     }
 
-    public FacePlane positiveFluidPlane() {
+    public FacePlane getPositiveFluidPlane() {
         return positiveFluid;
     }
 
-    public FacePlane negativeBorderPlane() {
+    public FacePlane getNegativeBorderPlane() {
         return negativeBorder;
     }
 
-    public FacePlane positiveBorderPlane() {
+    public FacePlane getPositiveBorderPlane() {
         return positiveBorder;
     }
 
-    public FacePlane negativeInwardPlane() {
+    public FacePlane getNegativeInwardPlane() {
         return negativeInward;
     }
 
-    public FacePlane positiveInwardPlane() {
+    public FacePlane getPositiveInwardPlane() {
         return positiveInward;
     }
 
-    public GreedyMerger merger() {
+    public GreedyMerger getMerger() {
         return merger;
     }
 
-    public TintBlend blend() {
+    public TintBlend getBlend() {
         return blend;
     }
 
-    public VoxelPlacements placements() {
+    public VoxelPlacements getPlacements() {
         return placements;
     }
 
-    public VoxelModels voxelModels() {
+    public VoxelModels getVoxelModels() {
         return voxelModels;
     }
 
-    public void begin(CellFrame frame, long key, BiomeTints tints, int blendRadius) {
+    public void begin(CellFrame frame, long key, BiomeTints tints, int blendRadiusBlocks) {
         buffer.reset();
         placements.begin(frame, key);
         voxelModels.begin(frame, key);
-        blend.begin(voxels, tints, key, blendRadius);
+        blend.begin(voxels, tints, key, blendRadiusBlocks);
     }
 
     public void reset() {

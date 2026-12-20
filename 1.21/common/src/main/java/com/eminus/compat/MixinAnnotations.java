@@ -18,19 +18,19 @@ final class MixinAnnotations {
     private MixinAnnotations() {
     }
 
-    static List<AnnotationNode> of(ClassNode element) {
+    static List<AnnotationNode> getAll(ClassNode element) {
         return joined(element.visibleAnnotations, element.invisibleAnnotations);
     }
 
-    static List<AnnotationNode> of(FieldNode element) {
+    static List<AnnotationNode> getAll(FieldNode element) {
         return joined(element.visibleAnnotations, element.invisibleAnnotations);
     }
 
-    static List<AnnotationNode> of(MethodNode element) {
+    static List<AnnotationNode> getAll(MethodNode element) {
         return joined(element.visibleAnnotations, element.invisibleAnnotations);
     }
 
-    static Optional<AnnotationNode> find(List<AnnotationNode> annotations, String descriptor) {
+    static Optional<AnnotationNode> get(List<AnnotationNode> annotations, String descriptor) {
         for (AnnotationNode annotation : annotations) {
             if (annotation.desc.equals(descriptor)) {
                 return Optional.of(annotation);
@@ -40,7 +40,7 @@ final class MixinAnnotations {
         return Optional.empty();
     }
 
-    static Optional<Object> element(AnnotationNode annotation, String name) {
+    static Optional<Object> getElement(AnnotationNode annotation, String name) {
         if (annotation.values == null) {
             return Optional.empty();
         }
@@ -54,24 +54,24 @@ final class MixinAnnotations {
         return Optional.empty();
     }
 
-    static List<?> values(AnnotationNode annotation, String name) {
-        return element(annotation, name)
+    static List<?> getValues(AnnotationNode annotation, String name) {
+        return getElement(annotation, name)
                 .<List<?>>map(value -> value instanceof List<?> array ? array : List.of(value))
                 .orElse(List.of());
     }
 
-    static List<String> strings(AnnotationNode annotation, String name) {
+    static List<String> getStrings(AnnotationNode annotation, String name) {
         List<String> strings = new ArrayList<>();
-        for (Object value : values(annotation, name)) {
+        for (Object value : getValues(annotation, name)) {
             strings.add(asString(value));
         }
 
         return strings;
     }
 
-    static List<AnnotationNode> nested(AnnotationNode annotation, String name) {
+    static List<AnnotationNode> getNested(AnnotationNode annotation, String name) {
         List<AnnotationNode> nested = new ArrayList<>();
-        for (Object value : values(annotation, name)) {
+        for (Object value : getValues(annotation, name)) {
             if (value instanceof AnnotationNode inner) {
                 nested.add(inner);
             }
@@ -80,12 +80,12 @@ final class MixinAnnotations {
         return nested;
     }
 
-    static String string(AnnotationNode annotation, String name) {
-        return element(annotation, name).map(MixinAnnotations::asString).orElse("");
+    static String getString(AnnotationNode annotation, String name) {
+        return getElement(annotation, name).map(MixinAnnotations::asString).orElse("");
     }
 
-    static int integer(AnnotationNode annotation, String name, int fallback) {
-        return element(annotation, name)
+    static int getInt(AnnotationNode annotation, String name, int fallback) {
+        return getElement(annotation, name)
                 .map(value -> value instanceof Integer number ? number : fallback)
                 .orElse(fallback);
     }

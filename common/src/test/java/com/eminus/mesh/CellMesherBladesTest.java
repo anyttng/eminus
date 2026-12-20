@@ -21,9 +21,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class CellMesherBladesTest {
-    private static final int SIDE = DetailLevel.VOXELS_PER_SIDE;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE;
     private static final int ROW_Y = 4;
-    private static final int ROW_Z = SIDE / 2;
+    private static final int ROW_Z = SIDE_VOXELS / 2;
     private static final int GRASS = 9;
     private static final int GRASS_MODEL = 18;
     private static final int BIOME = 3;
@@ -34,12 +34,12 @@ class CellMesherBladesTest {
     private static final CellFrame FRAME = new CellFrame(MIN_BLOCK_Y);
     private static final StateOpacity OPACITY = new StateOpacity() {
         @Override
-        public int opacity(int stateId) {
+        public int getOpacity(int stateId) {
             return 0;
         }
 
         @Override
-        public boolean cover(int stateId) {
+        public boolean isCover(int stateId) {
             return false;
         }
     };
@@ -56,22 +56,22 @@ class CellMesherBladesTest {
     void bothEmitsTwoBladesOnEveryBladedVoxel() {
         CellMesh mesh = mesh(CellKey.pack(DetailLevel.MIN, 0, 0, 0), MeshBlades.BOTH);
 
-        assertEquals(SIDE * Quad.BLADE_COUNT, mesh.quadCount());
+        assertEquals(SIDE_VOXELS * Quad.BLADE_COUNT, mesh.getQuadCount());
     }
 
     @Test
     void oneEmitsASingleBladeOnEveryBladedVoxelAndUsesBothDiagonals() {
         CellMesh mesh = mesh(CellKey.pack(DetailLevel.MIN, 0, 0, 0), MeshBlades.ONE);
 
-        assertEquals(SIDE, mesh.quadCount());
+        assertEquals(SIDE_VOXELS, mesh.getQuadCount());
         int first = 0;
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            long quad = mesh.quad(index);
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            long quad = mesh.getQuad(index);
             assertTrue(Quad.isBlade(quad));
             first += Quad.face(quad) == Quad.bladeFace(0) ? 1 : 0;
         }
 
-        assertTrue(first > 0 && first < SIDE, "voxels on the first diagonal: " + first);
+        assertTrue(first > 0 && first < SIDE_VOXELS, "voxels on the first diagonal: " + first);
     }
 
     @Test
@@ -86,27 +86,27 @@ class CellMesherBladesTest {
         models.define(GRASS, GRASS_MODEL,
                 ModelMetadata.pack(FaceMask.NONE, FaceMask.NONE, FaceMask.NONE, 0, ModelMetadata.BLADED));
         Cell cell = Cell.blank(key);
-        for (int x = 0; x < SIDE; x++) {
-            cell.set(x, ROW_Y, ROW_Z, VoxelEntry.pack(GRASS, BIOME, VoxelEntry.light(FULL_SKY, NO_BLOCK_LIGHT)));
+        for (int x = 0; x < SIDE_VOXELS; x++) {
+            cell.trySet(x, ROW_Y, ROW_Z, VoxelEntry.pack(GRASS, BIOME, VoxelEntry.light(FULL_SKY, NO_BLOCK_LIGHT)));
         }
 
         MeshScratch scratch = new MeshScratch();
-        scratch.voxels().load(cell);
+        scratch.getVoxels().load(cell);
         for (Direction face : Direction.values()) {
-            scratch.voxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(), Cell.blank(key));
+            scratch.getVoxels().loadRegion(face.getStepX(), face.getStepY(), face.getStepZ(), Cell.blank(key));
         }
 
         scratch.begin(FRAME, key, tints, NO_BLEND);
-        CellMesh mesh = new CellMesher(scratch, models, QuadLight.UNDER_SKY).mesh(key, cell.occupancy(), OPACITY,
+        CellMesh mesh = new CellMesher(scratch, models, QuadLight.UNDER_SKY).mesh(key, cell.getOccupancy(), OPACITY,
                 MeshOcclusion.EVERY_LEVEL, blades, () -> { });
         assertNotNull(mesh);
         return mesh;
     }
 
     private static String diagonals(CellMesh mesh) {
-        char[] row = new char[SIDE];
-        for (int index = 0; index < mesh.quadCount(); index++) {
-            long quad = mesh.quad(index);
+        char[] row = new char[SIDE_VOXELS];
+        for (int index = 0; index < mesh.getQuadCount(); index++) {
+            long quad = mesh.getQuad(index);
             row[Quad.x(quad)] = Quad.face(quad) == Quad.bladeFace(0) ? '0' : '1';
         }
 

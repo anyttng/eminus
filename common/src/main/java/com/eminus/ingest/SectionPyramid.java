@@ -10,7 +10,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class SectionPyramid {
-    public static final int SECTION_SIDE = 16;
+    public static final int SECTION_SIDE_BLOCKS = 16;
     public static final int ABSENT = -1;
 
     private static final int INITIAL_TRANSLATION_CAPACITY = 64;
@@ -21,28 +21,28 @@ public final class SectionPyramid {
 
     public SectionPyramid() {
         for (int level = DetailLevel.MIN; level <= DetailLevel.MAX; level++) {
-            int side = sideOf(level);
-            levels[level] = new long[side * side * side];
+            int sideVoxels = sideOf(level);
+            levels[level] = new long[sideVoxels * sideVoxels * sideVoxels];
         }
     }
 
     public static int sideOf(int level) {
-        return SECTION_SIDE >> level;
+        return SECTION_SIDE_BLOCKS >> level;
     }
 
-    public static int indexAt(int side, int x, int y, int z) {
-        return (y * side + z) * side + x;
+    public static int indexAt(int sideVoxels, int x, int y, int z) {
+        return (y * sideVoxels + z) * sideVoxels + x;
     }
 
-    public long[] level(int level) {
+    public long[] getLevel(int level) {
         return levels[level];
     }
 
-    public Reference2IntMap<BlockState> stateIds() {
+    public Reference2IntMap<BlockState> getStateIds() {
         return stateIds;
     }
 
-    public Reference2IntMap<Holder<Biome>> biomeIds() {
+    public Reference2IntMap<Holder<Biome>> getBiomeIds() {
         return biomeIds;
     }
 

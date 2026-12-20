@@ -12,6 +12,7 @@ import com.eminus.client.render.backend.BackendCheck;
 import com.eminus.gpu.Gpu;
 import com.eminus.gpu.texture.Texture;
 import com.eminus.model.PackBlocks;
+import com.eminus.render.arena.ArenaSizing;
 import com.eminus.render.backend.BackendSupport;
 import com.eminus.session.DimensionRuntime;
 import com.eminus.session.EminusInstance;
@@ -21,21 +22,23 @@ import net.minecraft.client.Minecraft;
 
 import org.jspecify.annotations.Nullable;
 
-public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal) {
+public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal,
+        @Nullable ArenaCeilingWatch ceilingWatch) {
 
     public static FarStart start(Minecraft client, Gpu gpu, EminusInstance instance,
-            DimensionRuntime runtime, int levelHeight, Settings settings, long replacedArenaBytes,
+            DimensionRuntime runtime, int levelHeightBlocks, Settings settings, long replacedArenaBytes,
             PackBlocks packBlocks) {
         gpu.assertRenderThread();
 
-        Texture main = gpu.mainColor();
-        FarSizing sizing = FarSizing.of(client, gpu, gpu.capabilities().freeBytes(), replacedArenaBytes,
-                runtime.lowestStoredLevel(), settings, levelHeight);
+        Texture main = gpu.getMainColor();
+        FarSizing sizing = FarSizing.of(client, gpu, gpu.getCapabilities().freeBytes(), replacedArenaBytes,
+                runtime.getLowestStoredLevel(), settings, levelHeightBlocks);
         BackendSupport support = BackendCheck.run(gpu, sizing.arenaBytes());
         GeometryArena arena = GeometryArena.create(gpu, support, sizing.arenaBytes(), sizing.sparse());
         if (arena == null) {
             gpu.close();
-            return refused(support.reason());
+            return new FarStart(null, support.getReason(), sizing.arenaBytes() == ArenaSizing.REFUSED
+                    ? sizing.ceilingWatch(ArenaSizing.REFUSED) : null);
         }
 
         ClientBakery baking = ClientBakery.start(client, packBlocks);
@@ -53,19 +56,20 @@ public record FarStart(@Nullable FarRenderer renderer, @Nullable String refusal)
         FarRenderer renderer = new FarRenderer(gpu, support.depth(), runtime, baking,
                 ModelPublisher.start(gpu, baking.bakery(), FarRenderer.atlasFirstMip(settings.lodQuality())), arena,
                 FarTarget.create(gpu, Objects.requireNonNull(support.depthFormat(), "an accepted backend names one"),
-                        main.width(), main.height()), FarFrame.create(gpu),
+                        main.getWidthTexels(), main.getHeightTexels()), FarFrame.create(gpu),
                 mask, NearSectionTable.create(gpu), opaque, translucent, composite, overlays,
-                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeight, sizing.nodeCapacity());
+                IndirectCommands.create(gpu, FarRenderer.START_COMMANDS), levelHeightBlocks, sizing.nodeCapacity(),
+                sizing.ceilingWatch(sizing.arenaBytes()));
         FarRenderer.wire(renderer, client, runtime, instance, baking);
         return started(renderer);
     }
 
     static FarStart started(FarRenderer renderer) {
-        return new FarStart(renderer, null);
+        return new FarStart(renderer, null, null);
     }
 
     static FarStart refused(String refusal) {
-        return new FarStart(null, refusal);
+        return new FarStart(null, refusal, null);
     }
 
     private static FarStart refused(String refusal, Gpu gpu, GeometryArena arena, ClientBakery baking,

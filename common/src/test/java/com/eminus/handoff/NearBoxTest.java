@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class NearBoxTest {
-    private static final int RADIUS = 2;
+    private static final int RADIUS_SECTIONS = 2;
     private static final int CELL = 32;
     private static final int BOX_MIN = -32;
     private static final int BOX_END = 48;
-    private static final NearBox BOX = NearBox.around(0, 0, RADIUS);
+    private static final NearBox BOX = NearBox.around(0, 0, RADIUS_SECTIONS);
 
     @Test
     void theBoxSpansTheRadiusOfSectionsOnEachSideOfItsCenter() {
@@ -20,13 +20,13 @@ class NearBoxTest {
 
     @Test
     void aCellTouchingTheBoxMeetsItBecauseAFaceOnTheSharedPlaneFloorsIntoTheBox() {
-        assertTrue(BOX.meets(BOX_MIN - CELL, 0, CELL));
-        assertTrue(BOX.meets(0, BOX_END, CELL));
+        assertTrue(BOX.isMeeting(BOX_MIN - CELL, 0, CELL));
+        assertTrue(BOX.isMeeting(0, BOX_END, CELL));
     }
 
     @Test
     void aCellOneBlockClearOfTheBoxDoesNotMeetIt() {
-        assertFalse(BOX.meets(BOX_MIN - 1 - CELL, 0, CELL));
-        assertFalse(BOX.meets(0, BOX_END + 1, CELL));
+        assertFalse(BOX.isMeeting(BOX_MIN - 1 - CELL, 0, CELL));
+        assertFalse(BOX.isMeeting(0, BOX_END + 1, CELL));
     }
 }

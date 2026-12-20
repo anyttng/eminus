@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 public final class FluidBaker {
     private static final int ALPHA_MASK = 0xFF00_0000;
     private static final int UP = Direction.UP.get3DDataValue();
-    private static final float FULL_HEIGHT = 1.0F;
+    private static final float FULL_HEIGHT_VOXELS = 1.0F;
 
     private final FluidModels models;
     private final SpriteTexels sprites;
@@ -25,15 +25,15 @@ public final class FluidBaker {
     }
 
     public @Nullable TintSource tintSource(FluidState fluid) {
-        return models.model(fluid).tint();
+        return models.getModel(fluid).tint();
     }
 
-    public boolean overlaid(FluidState fluid) {
-        return models.model(fluid).overlay();
+    public boolean isOverlaid(FluidState fluid) {
+        return models.getModel(fluid).hasOverlay();
     }
 
     public BakedModel bake(FluidState fluid, @Nullable Tint tint) {
-        FluidModel model = models.model(fluid);
+        FluidModel model = models.getModel(fluid);
         int[] side = still(model.still());
         int[] faces = new int[BakedModel.FACE_COUNT * BakedModel.FACE_TEXELS];
 
@@ -41,7 +41,7 @@ public final class FluidBaker {
             System.arraycopy(side, 0, faces, face * BakedModel.FACE_TEXELS, BakedModel.FACE_TEXELS);
         }
 
-        boolean translucent = model.translucent();
+        boolean isTranslucent = model.isTranslucent();
         long[] tintMask = tint == null ? BakedModel.untintedMask() : BakedModel.tintedMask();
         int tintRow = BiomeColors.NO_ROW;
         if (tint != null) {
@@ -50,14 +50,14 @@ public final class FluidBaker {
         }
 
         int flags = ModelMetadata.FLUID
-                | (translucent ? ModelMetadata.TRANSLUCENT : 0)
+                | (isTranslucent ? ModelMetadata.TRANSLUCENT : 0)
                 | (tintRow == BiomeColors.NO_ROW ? 0 : ModelMetadata.TINTED);
-        float height = fluid.getOwnHeight();
-        float[] bounds = surfaceBounds(height);
-        int metadata = ModelMetadata.pack(FaceMask.ALL, occluding(bounds, seeThrough(flags, faces)),
+        float heightVoxels = fluid.getOwnHeight();
+        float[] bounds = surfaceBounds(heightVoxels);
+        int metadata = ModelMetadata.pack(FaceMask.ALL, occluding(bounds, isSeeThrough(flags, faces)),
                 occludable(bounds), 0, flags);
 
-        return new BakedModel(faces, tintMask, surfaceInsets(height), bounds, metadata, tintRow,
+        return new BakedModel(faces, tintMask, surfaceInsets(heightVoxels), bounds, metadata, tintRow,
                 FaceMip.uniform(FaceMip.of(model.still())));
     }
 
@@ -65,48 +65,48 @@ public final class FluidBaker {
         int word = surface.metadata();
         float[] bounds = BakedModel.fullBounds();
         int metadata = ModelMetadata.pack(ModelMetadata.present(word),
-                occluding(bounds, seeThrough(word, surface.faces())), occludable(bounds), ModelMetadata.emission(word), word & ModelMetadata.FLAGS);
+                occluding(bounds, isSeeThrough(word, surface.faces())), occludable(bounds), ModelMetadata.emission(word), word & ModelMetadata.FLAGS);
 
         return new BakedModel(surface.faces(), surface.tintMask(), new float[BakedModel.FACE_COUNT], bounds,
                 metadata, surface.tintRow(), surface.mips());
     }
 
-    static float[] surfaceInsets(float height) {
+    static float[] surfaceInsets(float heightVoxels) {
         float[] insets = new float[BakedModel.FACE_COUNT];
-        insets[UP] = 1.0F - height;
+        insets[UP] = 1.0F - heightVoxels;
         return insets;
     }
 
-    static float[] surfaceBounds(float height) {
+    static float[] surfaceBounds(float heightVoxels) {
         float[] bounds = BakedModel.fullBounds();
-        bounds[BakedModel.MAX_Y] = height;
+        bounds[BakedModel.MAX_Y] = heightVoxels;
         return bounds;
     }
 
-    static int occluding(float[] bounds, boolean seeThrough) {
-        if (seeThrough) {
+    static int occluding(float[] bounds, boolean isSeeThrough) {
+        if (isSeeThrough) {
             return FaceMask.NONE;
         }
 
-        return reachesTop(bounds) ? FaceMask.ALL : FaceMask.DOWN;
+        return isReachingTop(bounds) ? FaceMask.ALL : FaceMask.DOWN;
     }
 
     static int occludable(float[] bounds) {
-        return reachesTop(bounds) ? FaceMask.ALL : FaceMask.ALL & ~FaceMask.UP;
+        return isReachingTop(bounds) ? FaceMask.ALL : FaceMask.ALL & ~FaceMask.UP;
     }
 
-    private static boolean reachesTop(float[] bounds) {
-        return bounds[BakedModel.MAX_Y] >= FULL_HEIGHT;
+    private static boolean isReachingTop(float[] bounds) {
+        return bounds[BakedModel.MAX_Y] >= FULL_HEIGHT_VOXELS;
     }
 
     private int[] still(Sprite sprite) {
         int[] side = new int[BakedModel.FACE_TEXELS];
 
-        for (int row = 0; row < BakedModel.FACE_SIDE; row++) {
-            float v = between(sprite.v0(), sprite.v1(), row);
-            for (int column = 0; column < BakedModel.FACE_SIDE; column++) {
-                float u = between(sprite.u0(), sprite.u1(), column);
-                side[row * BakedModel.FACE_SIDE + column] = sprites.argb(sprite, u, v);
+        for (int row = 0; row < BakedModel.FACE_SIDE_TEXELS; row++) {
+            float v = between(sprite.getV0(), sprite.getV1(), row);
+            for (int column = 0; column < BakedModel.FACE_SIDE_TEXELS; column++) {
+                float u = between(sprite.getU0(), sprite.getU1(), column);
+                side[row * BakedModel.FACE_SIDE_TEXELS + column] = sprites.argb(sprite, u, v);
             }
         }
 
@@ -114,14 +114,14 @@ public final class FluidBaker {
     }
 
     private static float between(float start, float end, int step) {
-        return start + (end - start) * (step + 0.5F) / BakedModel.FACE_SIDE;
+        return start + (end - start) * (step + 0.5F) / BakedModel.FACE_SIDE_TEXELS;
     }
 
-    private static boolean seeThrough(int flags, int[] faces) {
-        return ModelMetadata.has(flags, ModelMetadata.TRANSLUCENT) || !opaque(faces);
+    private static boolean isSeeThrough(int flags, int[] faces) {
+        return ModelMetadata.has(flags, ModelMetadata.TRANSLUCENT) || !isOpaque(faces);
     }
 
-    private static boolean opaque(int[] texels) {
+    private static boolean isOpaque(int[] texels) {
         for (int texel : texels) {
             if ((texel & ALPHA_MASK) != ALPHA_MASK) {
                 return false;

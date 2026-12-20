@@ -41,17 +41,18 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
             }
         }
 
+        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false);
         PipelineSpec.ColorTarget color = spec.color();
-        builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .withColorTargetState(new ColorTargetState(
-                        Optional.ofNullable(color.blend()).map(GameTypes::blend),
-                        GameTypes.format(color.format()),
-                        color.writes() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE))
-                .withCull(false);
+        if (color != null) {
+            builder.withColorTargetState(new ColorTargetState(
+                    Optional.ofNullable(color.blend()).map(GameTypes::blend),
+                    GameTypes.format(color.format()),
+                    color.isWriting() ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_NONE));
+        }
 
         PipelineSpec.DepthTest depth = spec.depth();
         if (depth != null) {
-            builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.writes()));
+            builder.withDepthStencilState(new DepthStencilState(GameTypes.compare(depth.compare()), depth.isWriting()));
         }
 
         return new GamePipeline(builder.build(), spec.location());
@@ -73,7 +74,7 @@ record GamePipeline(RenderPipeline pipeline, Location location) implements Pipel
     }
 
     @Override
-    public boolean compiles() {
+    public boolean isCompiled() {
         return RenderSystem.getDevice().precompilePipeline(pipeline).isValid();
     }
 

@@ -53,7 +53,7 @@ public final class Dictionary<T> {
         return id >= 0 && id < snapshot.length ? (T) snapshot[id] : null;
     }
 
-    public int size() {
+    public int getSize() {
         return size;
     }
 

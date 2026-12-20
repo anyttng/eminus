@@ -14,6 +14,7 @@ import com.eminus.compat.iris.PackProgram;
 import com.eminus.compat.iris.PackSlot;
 import com.eminus.compat.iris.mixin.IrisRenderingPipelineAccessor;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
+import com.eminus.model.PackBlocks;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.ShaderPack;
@@ -26,8 +27,6 @@ import net.irisshaders.iris.shaderpack.programs.ProgramSet;
 import net.irisshaders.iris.shaderpack.programs.ProgramSource;
 
 import net.minecraft.world.level.block.state.BlockState;
-
-import it.unimi.dsi.fastutil.ints.IntSet;
 
 import org.jspecify.annotations.Nullable;
 
@@ -87,38 +86,33 @@ public final class ContractPath implements PackPath {
                 read(sources, PackContract.SHADOW_TRANSLUCENT_FILE, folder),
                 read(sources, PackContract.VERTEX_FILE, folder), read(sources, PackContract.BEAM_FILE, folder),
                 programs.resolveNullable(ProgramId.ShadowCutout), programs.resolveNullable(ProgramId.ShadowWater),
-                ((DeclaredContract) pack).eminus$contractDeclarations());
+                ((DeclaredContract) pack).eminus$getContractDeclarations());
     }
 
     @Override
-    public String file() {
+    public String getFile() {
         return opaque.path();
     }
 
     @Override
-    public boolean distantHorizons() {
+    public boolean isDistantHorizons() {
         return false;
     }
 
     @Override
-    public PackSlot translucentSlot() {
+    public PackSlot getTranslucentSlot() {
         return PackSlot.BEFORE_COMPOSITES;
     }
 
     @Override
-    public @Nullable ToIntFunction<BlockState> blockIds(IrisRenderingPipeline pipeline,
-            @Nullable ToIntFunction<BlockState> rendered) {
-        return ((IrisRenderingPipelineAccessor) pipeline).eminus$initializedBlockIds()
-                ? WorldRenderingSettings.INSTANCE.getBlockStateIds() : rendered;
+    public @Nullable PackBlocks getPackBlocks(IrisRenderingPipeline pipeline) {
+        ToIntFunction<BlockState> ids = WorldRenderingSettings.INSTANCE.getBlockStateIds();
+        return ids != null && ((IrisRenderingPipelineAccessor) pipeline).eminus$initializedBlockIds()
+                ? new PackBlocks(ids, declarations.moved()) : null;
     }
 
     @Override
-    public IntSet movedIds() {
-        return declarations.moved();
-    }
-
-    @Override
-    public @Nullable Source source(PackProgram.Kind kind) {
+    public @Nullable Source getSource(PackProgram.Kind kind) {
         return switch (kind) {
             case OPAQUE -> source(OPAQUE_PROGRAM, opaque);
             case TRANSLUCENT -> source(TRANSLUCENT_PROGRAM, translucent == null ? opaque : translucent);
@@ -168,7 +162,7 @@ public final class ContractPath implements PackPath {
                 ours -> splice.apply(file.source(), PackPath.header(ours)),
                 hook == null ? null : ours -> ContractSources.spliceVertex(hook.source(), PackPath.header(ours)),
                 hook == null ? FarDraw.PackVertex.OURS : FarDraw.PackVertex.HOOK,
-                declarations.packCuts() ? Cutout.PACK : Cutout.IRIS, true);
+                declarations.isPackCutting() ? Cutout.PACK : Cutout.IRIS, true);
     }
 
     private static String folder(Map<NamespacedId, String> dimensions, ShaderPackAccessor access,

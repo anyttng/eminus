@@ -35,12 +35,12 @@ class DrawCommandsTest {
     private static final int NO_COLORS = 0;
     private static final int NO_STREAM = 0;
     private static final int FAR_SEGMENT = 9;
-    private static final int UP_QUADS = 5;
-    private static final int DOWN_QUADS = 7;
+    private static final int UP_QUAD_COUNT = 5;
+    private static final int DOWN_QUAD_COUNT = 7;
     private static final int PIECES_BEFORE_UP = 40;
-    private static final int UP_PIECES = 90;
+    private static final int UP_PIECE_COUNT = 90;
     private static final int[] NO_PIECES = new int[0];
-    private static final int WATER_QUADS = 2;
+    private static final int WATER_QUAD_COUNT = 2;
     private static final int WATER_START = 12;
     private static final int INDICES_PER_QUAD = 6;
     private static final int CORNERS_PER_QUAD = 4;
@@ -53,7 +53,7 @@ class DrawCommandsTest {
     private static final double FAR_ABOVE = 4096.0;
     private static final double FAR_BELOW = -4096.0;
     private static final double INSIDE = 16.0;
-    private static final int BORDER_QUADS = 3;
+    private static final int BORDER_QUAD_COUNT = 3;
     private static final int EAST_BIT = 1 << Direction.EAST.get3DDataValue();
     private static final Long2IntFunction NO_BORDERS = key -> RenderList.NO_BORDER_FACES;
     private static final float WIDE = 1.0E6F;
@@ -71,11 +71,11 @@ class DrawCommandsTest {
     private static final float RIGHT_ANGLE = (float) Math.toRadians(90.0);
     private static final float CAMERA_NEAR = 0.05F;
     private static final float CAMERA_FAR = 48_000.0F;
-    private static final int NEAR_RADIUS = 2;
+    private static final int NEAR_RADIUS_SECTIONS = 2;
     private static final int DISTANT_SECTION = 1_000;
-    private static final int SOLID_UP_QUADS = 3;
-    private static final NearBox AROUND = NearBox.around(0, 0, NEAR_RADIUS);
-    private static final NearBox ELSEWHERE = NearBox.around(DISTANT_SECTION, DISTANT_SECTION, NEAR_RADIUS);
+    private static final int SOLID_UP_QUAD_COUNT = 3;
+    private static final NearBox AROUND = NearBox.around(0, 0, NEAR_RADIUS_SECTIONS);
+    private static final NearBox ELSEWHERE = NearBox.around(DISTANT_SECTION, DISTANT_SECTION, NEAR_RADIUS_SECTIONS);
 
     private final CellFrame frame = new CellFrame(0);
     private final DrawCommands commands = new DrawCommands(CAPACITY);
@@ -86,15 +86,15 @@ class DrawCommandsTest {
     void aVisibleGroupBecomesOneCommandOverItsOwnQuadRange() {
         write(slots(slot(key, SEGMENT)), FAR_ABOVE);
 
-        assertEquals(1, commands.opaqueCount());
-        assertEquals(UP_QUADS, commands.quads());
+        assertEquals(1, commands.getOpaqueCount());
+        assertEquals(UP_QUAD_COUNT, commands.getQuadCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
         assertEquals(COMMAND_INTS, written.remaining());
-        assertEquals(UP_QUADS * INDICES_PER_QUAD, written.get(INDEX_COUNT));
+        assertEquals(UP_QUAD_COUNT * INDICES_PER_QUAD, written.get(INDEX_COUNT));
         assertEquals(1, written.get(INSTANCE_COUNT));
         assertEquals(0, written.get(FIRST_INDEX));
-        assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUADS) * CORNERS_PER_QUAD,
+        assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUAD_COUNT) * CORNERS_PER_QUAD,
                 written.get(VERTEX_OFFSET));
         assertEquals(0, written.get(FIRST_INSTANCE));
     }
@@ -103,43 +103,43 @@ class DrawCommandsTest {
     void aGroupFacingAwayFromTheCameraIsNotDrawn() {
         write(slots(slot(key, SEGMENT)), FAR_BELOW);
 
-        assertEquals(1, commands.opaqueCount());
-        assertEquals(DOWN_QUADS, commands.quads());
+        assertEquals(1, commands.getOpaqueCount());
+        assertEquals(DOWN_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
     void bothGroupsAreDrawnWhileTheCameraIsInsideTheCell() {
         write(slots(slot(key, SEGMENT)), INSIDE);
 
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(UP_QUADS + DOWN_QUADS, commands.quads());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
     void aMeshTheArenaDoesNotHoldContributesNothing() {
         write(missing -> null, FAR_ABOVE);
 
-        assertEquals(0, commands.count());
-        assertEquals(0, commands.quads());
+        assertEquals(0, commands.getCount());
+        assertEquals(0, commands.getQuadCount());
     }
 
     @Test
     void aTranslucentGroupIsLeftToItsOwnPass() {
         write(slots(water(key, SEGMENT)), INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void aTranslucentGroupBecomesOneCommandOverItsOwnQuadRange() {
         translucent(slots(water(key, SEGMENT)), mesh(key));
 
-        assertEquals(0, commands.opaqueCount());
-        assertEquals(1, commands.translucentCount());
-        assertEquals(WATER_QUADS, commands.quads());
+        assertEquals(0, commands.getOpaqueCount());
+        assertEquals(1, commands.getTranslucentCount());
+        assertEquals(WATER_QUAD_COUNT, commands.getQuadCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals(WATER_QUADS * INDICES_PER_QUAD, written.get(INDEX_COUNT));
+        assertEquals(WATER_QUAD_COUNT * INDICES_PER_QUAD, written.get(INDEX_COUNT));
         assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + WATER_START) * CORNERS_PER_QUAD,
                 written.get(VERTEX_OFFSET));
     }
@@ -153,12 +153,12 @@ class DrawCommandsTest {
                 wanted -> wanted == key ? near : wanted == farKey ? far : null, frame, EVERYWHERE, AROUND, null, INSIDE,
                 FAR_ABOVE, INSIDE);
 
-        assertEquals(2, commands.opaqueCount());
+        assertEquals(2, commands.getOpaqueCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUADS) * CORNERS_PER_QUAD,
+        assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUAD_COUNT) * CORNERS_PER_QUAD,
                 written.get(VERTEX_OFFSET));
-        assertEquals((FAR_SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUADS) * CORNERS_PER_QUAD,
+        assertEquals((FAR_SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUAD_COUNT) * CORNERS_PER_QUAD,
                 written.get(COMMAND_INTS + VERTEX_OFFSET));
     }
 
@@ -169,7 +169,7 @@ class DrawCommandsTest {
 
         translucent(wanted -> wanted == key ? near : wanted == farKey ? far : null, mesh(farKey), mesh(key));
 
-        assertEquals(2, commands.translucentCount());
+        assertEquals(2, commands.getTranslucentCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
         assertEquals((FAR_SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + WATER_START) * CORNERS_PER_QUAD,
@@ -185,11 +185,11 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(mesh(key)), NO_BORDERS, slots(held), frame, EVERYWHERE, AROUND, null,
                 INSIDE, INSIDE, INSIDE);
 
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(1, commands.translucentCount());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(1, commands.getTranslucentCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals(WATER_QUADS * INDICES_PER_QUAD, written.get(2 * COMMAND_INTS + INDEX_COUNT));
+        assertEquals(WATER_QUAD_COUNT * INDICES_PER_QUAD, written.get(2 * COMMAND_INTS + INDEX_COUNT));
     }
 
     @Test
@@ -197,7 +197,7 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(mesh(key)), NO_BORDERS, slots(both(key, SEGMENT)), frame,
                 EVERYWHERE, AROUND, occlusion(NEARER_THAN_EVERYTHING), INSIDE, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
@@ -205,22 +205,22 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(mesh(key)), NO_BORDERS, slots(both(key, SEGMENT)), frame,
                 EVERYWHERE, AROUND, occlusion(FARTHER_THAN_EVERYTHING), INSIDE, INSIDE, INSIDE);
 
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(1, commands.translucentCount());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(1, commands.getTranslucentCount());
     }
 
     @Test
     void aMeshWithoutTranslucentQuadsAddsNoCommand() {
         translucent(slots(slot(key, SEGMENT)), mesh(key));
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void aTranslucentMeshTheArenaDoesNotHoldContributesNothing() {
         translucent(missing -> null, mesh(key));
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
@@ -228,7 +228,7 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(), NO_BORDERS, slots(border(key, SEGMENT)), frame, EVERYWHERE,
                 AROUND, null, INSIDE, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
@@ -236,8 +236,8 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(), wanted -> wanted == key ? EAST_BIT : RenderList.NO_BORDER_FACES,
                 slots(border(key, SEGMENT)), frame, EVERYWHERE, AROUND, null, INSIDE, INSIDE, INSIDE);
 
-        assertEquals(1, commands.opaqueCount());
-        assertEquals(BORDER_QUADS, commands.quads());
+        assertEquals(1, commands.getOpaqueCount());
+        assertEquals(BORDER_QUAD_COUNT, commands.getQuadCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
         assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + WATER_START) * CORNERS_PER_QUAD,
@@ -249,7 +249,7 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(), wanted -> EAST_BIT, slots(border(key, SEGMENT)), frame,
                 EVERYWHERE, AROUND, null, FAR_BELOW, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
@@ -257,45 +257,45 @@ class DrawCommandsTest {
         commands.write(List.of(mesh(key)), List.of(mesh(key)), NO_BORDERS, slots(both(key, SEGMENT)), frame, FAR_EAST,
                 AROUND, null, INSIDE, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void theFrameFrustumTestsTheCellFromTheCamera() {
         commands.write(List.of(mesh(key)), List.of(), NO_BORDERS, slots(slot(key, SEGMENT)), frame, AROUND_THE_CAMERA,
                 AROUND, null, INSIDE, INSIDE, INSIDE);
-        assertEquals(2, commands.opaqueCount());
+        assertEquals(2, commands.getOpaqueCount());
 
         commands.write(List.of(mesh(key)), List.of(), NO_BORDERS, slots(slot(key, SEGMENT)), frame, AROUND_THE_CAMERA,
                 AROUND, null, FAR_EAST_CAMERA, INSIDE, INSIDE);
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void aShadowWriteDrawsTheGroupFacingAwayFromTheCamera() {
         shadow(slots(slot(key, SEGMENT)), List.of(), EVERYWHERE, EVERY_CASTER, INSIDE, FAR_BELOW);
 
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(UP_QUADS + DOWN_QUADS, commands.quads());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
     void aShadowWriteKeepsTheTranslucentGroupOutOfTheOpaqueRange() {
         shadow(slots(both(key, SEGMENT)), List.of(), EVERYWHERE, EVERY_CASTER, INSIDE, INSIDE);
 
-        assertEquals(0, commands.translucentCount());
-        assertEquals(UP_QUADS + DOWN_QUADS, commands.quads());
+        assertEquals(0, commands.getTranslucentCount());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
     void aShadowWriteDrawsTheTranslucentListAfterTheOpaqueRange() {
         shadow(slots(both(key, SEGMENT)), List.of(mesh(key)), EVERYWHERE, EVERY_CASTER, INSIDE, INSIDE);
 
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(1, commands.translucentCount());
-        assertEquals(UP_QUADS + DOWN_QUADS + WATER_QUADS, commands.quads());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(1, commands.getTranslucentCount());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT + WATER_QUAD_COUNT, commands.getQuadCount());
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals(WATER_QUADS * INDICES_PER_QUAD, written.get(2 * COMMAND_INTS + INDEX_COUNT));
+        assertEquals(WATER_QUAD_COUNT * INDICES_PER_QUAD, written.get(2 * COMMAND_INTS + INDEX_COUNT));
         assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + WATER_START) * CORNERS_PER_QUAD,
                 written.get(2 * COMMAND_INTS + VERTEX_OFFSET));
     }
@@ -304,55 +304,55 @@ class DrawCommandsTest {
     void aShadowWriteKeepsABorderGroupWithoutItsMarkOut() {
         shadow(slots(border(key, SEGMENT)), List.of(), EVERYWHERE, EVERY_CASTER, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void aShadowWriteLeavesAMeshOutsideItsFrustumOut() {
         shadow(slots(both(key, SEGMENT)), List.of(mesh(key)), FAR_EAST, EVERY_CASTER, INSIDE, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void aShadowWriteKeepsAMeshWhoseLightFallsIntoView() {
         shadow(slots(both(key, SEGMENT)), List.of(mesh(key)), EVERYWHERE, casters(-1.0F), FAR_EAST_CAMERA, INSIDE);
 
-        assertEquals(UP_QUADS + DOWN_QUADS + WATER_QUADS, commands.quads());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT + WATER_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
     void aShadowWriteLeavesAMeshWhoseLightNeverReachesTheViewOut() {
         shadow(slots(both(key, SEGMENT)), List.of(mesh(key)), EVERYWHERE, casters(1.0F), FAR_EAST_CAMERA, INSIDE);
 
-        assertEquals(0, commands.count());
+        assertEquals(0, commands.getCount());
     }
 
     @Test
     void theSolidRunOfAMeshOutsideTheNearBoxComesFirstAndTheRestFollows() {
         write(slots(solidUp(key, SEGMENT)), ELSEWHERE, FAR_ABOVE);
 
-        assertEquals(1, commands.solidCount());
-        assertEquals(2, commands.opaqueCount());
-        assertEquals(UP_QUADS, commands.quads());
+        assertEquals(1, commands.getSolidCount());
+        assertEquals(2, commands.getOpaqueCount());
+        assertEquals(UP_QUAD_COUNT, commands.getQuadCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        int upStart = SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUADS;
-        assertEquals(SOLID_UP_QUADS * INDICES_PER_QUAD, written.get(INDEX_COUNT));
+        int upStart = SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUAD_COUNT;
+        assertEquals(SOLID_UP_QUAD_COUNT * INDICES_PER_QUAD, written.get(INDEX_COUNT));
         assertEquals(upStart * CORNERS_PER_QUAD, written.get(VERTEX_OFFSET));
-        assertEquals((UP_QUADS - SOLID_UP_QUADS) * INDICES_PER_QUAD, written.get(COMMAND_INTS + INDEX_COUNT));
-        assertEquals((upStart + SOLID_UP_QUADS) * CORNERS_PER_QUAD, written.get(COMMAND_INTS + VERTEX_OFFSET));
+        assertEquals((UP_QUAD_COUNT - SOLID_UP_QUAD_COUNT) * INDICES_PER_QUAD, written.get(COMMAND_INTS + INDEX_COUNT));
+        assertEquals((upStart + SOLID_UP_QUAD_COUNT) * CORNERS_PER_QUAD, written.get(COMMAND_INTS + VERTEX_OFFSET));
     }
 
     @Test
     void aMeshMeetingTheNearBoxDrawsItsSolidQuadsWithTheRest() {
         write(slots(solidUp(key, SEGMENT)), AROUND, FAR_ABOVE);
 
-        assertEquals(0, commands.solidCount());
-        assertEquals(1, commands.opaqueCount());
+        assertEquals(0, commands.getSolidCount());
+        assertEquals(1, commands.getOpaqueCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals(UP_QUADS * INDICES_PER_QUAD, written.get(INDEX_COUNT));
+        assertEquals(UP_QUAD_COUNT * INDICES_PER_QUAD, written.get(INDEX_COUNT));
     }
 
     @Test
@@ -364,14 +364,14 @@ class DrawCommandsTest {
                 wanted -> wanted == key ? near : wanted == farKey ? far : null, frame, EVERYWHERE, ELSEWHERE, null,
                 INSIDE, FAR_ABOVE, INSIDE);
 
-        assertEquals(2, commands.solidCount());
-        assertEquals(4, commands.opaqueCount());
+        assertEquals(2, commands.getSolidCount());
+        assertEquals(4, commands.getOpaqueCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
         int[] firstQuads = {SEGMENT, FAR_SEGMENT, SEGMENT, FAR_SEGMENT};
-        int[] skipped = {0, 0, SOLID_UP_QUADS, SOLID_UP_QUADS};
+        int[] skipped = {0, 0, SOLID_UP_QUAD_COUNT, SOLID_UP_QUAD_COUNT};
         for (int command = 0; command < firstQuads.length; command++) {
-            int firstQuad = firstQuads[command] * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUADS + skipped[command];
+            int firstQuad = firstQuads[command] * ArenaAllocator.QUADS_PER_SEGMENT + DOWN_QUAD_COUNT + skipped[command];
             assertEquals(firstQuad * CORNERS_PER_QUAD, written.get(command * COMMAND_INTS + VERTEX_OFFSET));
         }
     }
@@ -379,20 +379,20 @@ class DrawCommandsTest {
     @Test
     void aWhollySolidGroupLeavesNoRestCommand() {
         MeshSlot slot = solidUp(key, SEGMENT);
-        slot.groupSolid()[Direction.UP.get3DDataValue()] = UP_QUADS;
+        slot.groupSolid()[Direction.UP.get3DDataValue()] = UP_QUAD_COUNT;
 
         write(slots(slot), ELSEWHERE, FAR_ABOVE);
 
-        assertEquals(1, commands.solidCount());
-        assertEquals(1, commands.opaqueCount());
+        assertEquals(1, commands.getSolidCount());
+        assertEquals(1, commands.getOpaqueCount());
     }
 
     @Test
     void aShadowWriteDrawsSolidQuadsWithTheRest() {
         shadow(slots(solidUp(key, SEGMENT)), List.of(), EVERYWHERE, EVERY_CASTER, INSIDE, FAR_ABOVE);
 
-        assertEquals(0, commands.solidCount());
-        assertEquals(UP_QUADS + DOWN_QUADS, commands.quads());
+        assertEquals(0, commands.getSolidCount());
+        assertEquals(UP_QUAD_COUNT + DOWN_QUAD_COUNT, commands.getQuadCount());
     }
 
     @Test
@@ -402,22 +402,22 @@ class DrawCommandsTest {
         int[] pieceStart = new int[QuadGroups.COUNT];
         int[] pieceCount = new int[QuadGroups.COUNT];
         int up = Direction.UP.get3DDataValue();
-        groupStart[up] = DOWN_QUADS;
-        groupCount[up] = UP_QUADS;
+        groupStart[up] = DOWN_QUAD_COUNT;
+        groupCount[up] = UP_QUAD_COUNT;
         pieceStart[up] = PIECES_BEFORE_UP;
-        pieceCount[up] = UP_PIECES;
-        MeshSlot slot = new MeshSlot(key, SEGMENT, DOWN_QUADS + UP_QUADS, NO_STREAM, NO_COLORS, groupStart,
+        pieceCount[up] = UP_PIECE_COUNT;
+        MeshSlot slot = new MeshSlot(key, SEGMENT, DOWN_QUAD_COUNT + UP_QUAD_COUNT, NO_STREAM, NO_COLORS, groupStart,
                 groupCount, new int[QuadGroups.COUNT], pieceStart, pieceCount, NO_PIECES);
 
         commands.writeShadow(List.of(mesh(key)), List.of(), NO_BORDERS, slots(slot), frame, EVERYWHERE,
                 EVERY_CASTER, true, INSIDE, FAR_ABOVE, INSIDE);
 
         IntBuffer written = commands.buffer().asIntBuffer();
-        assertEquals(1, commands.opaqueCount());
-        assertEquals(UP_PIECES * INDICES_PER_QUAD, written.get(INDEX_COUNT));
+        assertEquals(1, commands.getOpaqueCount());
+        assertEquals(UP_PIECE_COUNT * INDICES_PER_QUAD, written.get(INDEX_COUNT));
         assertEquals(PIECES_BEFORE_UP * DrawCommands.VERTICES_PER_QUAD, written.get(VERTEX_OFFSET));
-        assertEquals(slot.baseQuad(), written.get(FIRST_INSTANCE));
-        assertEquals(UP_PIECES * INDICES_PER_QUAD, commands.largestIndices());
+        assertEquals(slot.getBaseQuad(), written.get(FIRST_INSTANCE));
+        assertEquals(UP_PIECE_COUNT * INDICES_PER_QUAD, commands.getLargestIndexCount());
     }
 
     private void shadow(MeshSlots slots, List<MeshSummary> translucent, FrustumIntersection frustum,
@@ -437,18 +437,18 @@ class DrawCommandsTest {
         int[] groupStart = new int[QuadGroups.COUNT];
         int[] groupCount = new int[QuadGroups.COUNT];
         for (int group = 0; group < QuadGroups.DIRECTIONAL_COUNT; group++) {
-            groupStart[group] = group * UP_QUADS;
-            groupCount[group] = UP_QUADS;
+            groupStart[group] = group * UP_QUAD_COUNT;
+            groupCount[group] = UP_QUAD_COUNT;
         }
 
-        write(slots(new MeshSlot(key, SEGMENT, QuadGroups.DIRECTIONAL_COUNT * UP_QUADS, NO_STREAM, NO_COLORS,
+        write(slots(new MeshSlot(key, SEGMENT, QuadGroups.DIRECTIONAL_COUNT * UP_QUAD_COUNT, NO_STREAM, NO_COLORS,
                 groupStart, groupCount, new int[QuadGroups.COUNT], groupStart, groupCount, NO_PIECES)), INSIDE);
 
-        assertEquals(QuadGroups.DIRECTIONAL_COUNT, commands.opaqueCount());
+        assertEquals(QuadGroups.DIRECTIONAL_COUNT, commands.getOpaqueCount());
 
         IntBuffer written = commands.buffer().asIntBuffer();
         for (int group = 0; group < QuadGroups.DIRECTIONAL_COUNT; group++) {
-            assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + group * UP_QUADS) * CORNERS_PER_QUAD,
+            assertEquals((SEGMENT * ArenaAllocator.QUADS_PER_SEGMENT + group * UP_QUAD_COUNT) * CORNERS_PER_QUAD,
                     written.get(group * COMMAND_INTS + VERTEX_OFFSET));
         }
     }
@@ -482,16 +482,16 @@ class DrawCommandsTest {
     private static MeshSlot slot(long key, int segment) {
         int[] groupStart = new int[QuadGroups.COUNT];
         int[] groupCount = new int[QuadGroups.COUNT];
-        groupCount[Direction.DOWN.get3DDataValue()] = DOWN_QUADS;
-        groupStart[Direction.UP.get3DDataValue()] = DOWN_QUADS;
-        groupCount[Direction.UP.get3DDataValue()] = UP_QUADS;
-        return new MeshSlot(key, segment, DOWN_QUADS + UP_QUADS, NO_STREAM, NO_COLORS, groupStart, groupCount,
+        groupCount[Direction.DOWN.get3DDataValue()] = DOWN_QUAD_COUNT;
+        groupStart[Direction.UP.get3DDataValue()] = DOWN_QUAD_COUNT;
+        groupCount[Direction.UP.get3DDataValue()] = UP_QUAD_COUNT;
+        return new MeshSlot(key, segment, DOWN_QUAD_COUNT + UP_QUAD_COUNT, NO_STREAM, NO_COLORS, groupStart, groupCount,
                 new int[QuadGroups.COUNT], groupStart, groupCount, NO_PIECES);
     }
 
     private static MeshSlot solidUp(long key, int segment) {
         MeshSlot slot = slot(key, segment);
-        slot.groupSolid()[Direction.UP.get3DDataValue()] = SOLID_UP_QUADS;
+        slot.groupSolid()[Direction.UP.get3DDataValue()] = SOLID_UP_QUAD_COUNT;
         return slot;
     }
 
@@ -499,8 +499,8 @@ class DrawCommandsTest {
         int[] groupStart = new int[QuadGroups.COUNT];
         int[] groupCount = new int[QuadGroups.COUNT];
         groupStart[QuadGroups.TRANSLUCENT] = WATER_START;
-        groupCount[QuadGroups.TRANSLUCENT] = WATER_QUADS;
-        return new MeshSlot(key, segment, WATER_START + WATER_QUADS, NO_STREAM, NO_COLORS, groupStart, groupCount,
+        groupCount[QuadGroups.TRANSLUCENT] = WATER_QUAD_COUNT;
+        return new MeshSlot(key, segment, WATER_START + WATER_QUAD_COUNT, NO_STREAM, NO_COLORS, groupStart, groupCount,
                 new int[QuadGroups.COUNT], groupStart, groupCount, NO_PIECES);
     }
 
@@ -508,8 +508,8 @@ class DrawCommandsTest {
         int[] groupStart = new int[QuadGroups.COUNT];
         int[] groupCount = new int[QuadGroups.COUNT];
         groupStart[QuadGroups.border(Direction.EAST)] = WATER_START;
-        groupCount[QuadGroups.border(Direction.EAST)] = BORDER_QUADS;
-        return new MeshSlot(key, segment, WATER_START + BORDER_QUADS, NO_STREAM, NO_COLORS, groupStart, groupCount,
+        groupCount[QuadGroups.border(Direction.EAST)] = BORDER_QUAD_COUNT;
+        return new MeshSlot(key, segment, WATER_START + BORDER_QUAD_COUNT, NO_STREAM, NO_COLORS, groupStart, groupCount,
                 new int[QuadGroups.COUNT], groupStart, groupCount, NO_PIECES);
     }
 
@@ -518,8 +518,8 @@ class DrawCommandsTest {
         int[] groupStart = opaque.groupStart().clone();
         int[] groupCount = opaque.groupCount().clone();
         groupStart[QuadGroups.TRANSLUCENT] = WATER_START;
-        groupCount[QuadGroups.TRANSLUCENT] = WATER_QUADS;
-        return new MeshSlot(key, segment, WATER_START + WATER_QUADS, NO_STREAM, NO_COLORS, groupStart, groupCount,
+        groupCount[QuadGroups.TRANSLUCENT] = WATER_QUAD_COUNT;
+        return new MeshSlot(key, segment, WATER_START + WATER_QUAD_COUNT, NO_STREAM, NO_COLORS, groupStart, groupCount,
                 new int[QuadGroups.COUNT], groupStart, groupCount, NO_PIECES);
     }
 

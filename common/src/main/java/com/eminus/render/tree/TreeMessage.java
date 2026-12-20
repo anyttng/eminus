@@ -15,10 +15,13 @@ public sealed interface TreeMessage {
     record CellMeshed(CellMesh mesh, long request) implements TreeMessage {
     }
 
+    record ModelsCovered(int count) implements TreeMessage {
+    }
+
     record CellFailed(long key, long request) implements TreeMessage {
     }
 
-    record CellRefused(long key, long request, boolean kept) implements TreeMessage {
+    record CellRefused(long key, long request, boolean isKept) implements TreeMessage {
     }
 
     record ColumnCovered(int chunkX, int chunkZ) implements TreeMessage {

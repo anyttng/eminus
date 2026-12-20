@@ -30,7 +30,8 @@ public final class ModelRecords implements AutoCloseable {
     public static final Format TEXEL_FORMAT = Format.RGBA32_FLOAT;
 
     private static final String LABEL = "eminus-model-records";
-    private static final Set<BufferUsage> USAGE = EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_DST);
+    private static final Set<BufferUsage> USAGE =
+            EnumSet.of(BufferUsage.TEXEL, BufferUsage.COPY_SRC, BufferUsage.COPY_DST);
 
     private final Gpu gpu;
     private final Buffer buffer;
@@ -50,11 +51,20 @@ public final class ModelRecords implements AutoCloseable {
         return new ModelRecords(gpu, gpu.buffer(LABEL, USAGE, (long) capacity * BYTES), capacity);
     }
 
-    public TexelView texels() {
+    public ModelRecords grown(int grownCapacity, int modelCount) {
+        ModelRecords grown = create(gpu, grownCapacity);
+        if (modelCount > 0) {
+            gpu.copy(buffer, 0L, grown.buffer, 0L, (long) modelCount * BYTES);
+        }
+
+        return grown;
+    }
+
+    public TexelView getTexels() {
         return texels;
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
@@ -94,7 +104,7 @@ public final class ModelRecords implements AutoCloseable {
         scratch.putFloat(model.packId())
                 .putFloat(model.shades())
                 .putFloat(model.unmippedFaces())
-                .putFloat(model.layer() ? 1.0F : 0.0F)
+                .putFloat(model.isLayer() ? 1.0F : 0.0F)
                 .putFloat(ModelMetadata.overlapping(metadata));
         while (scratch.hasRemaining()) {
             scratch.putFloat(0.0F);

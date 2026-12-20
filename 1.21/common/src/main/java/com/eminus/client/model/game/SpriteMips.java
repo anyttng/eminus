@@ -16,11 +16,11 @@ public final class SpriteMips {
 
         for (int level = 0; level < images.length; level++) {
             NativeImage image = images[level];
-            int width = image.getWidth();
-            levels[level] = new int[width * image.getHeight()];
+            int widthTexels = image.getWidth();
+            levels[level] = new int[widthTexels * image.getHeight()];
             for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < width; x++) {
-                    levels[level][y * width + x] = FastColor.ABGR32.fromArgb32(image.getPixelRGBA(x, y));
+                for (int x = 0; x < widthTexels; x++) {
+                    levels[level][y * widthTexels + x] = FastColor.ABGR32.fromArgb32(image.getPixelRGBA(x, y));
                 }
             }
         }
@@ -29,10 +29,10 @@ public final class SpriteMips {
     }
 
     // Sodium and Iris overwrite this method, so the far atlas calls it rather than copying vanilla's blend.
-    public static int blend(int first, int second, int third, int fourth, boolean cutout) {
+    public static int blend(int first, int second, int third, int fourth, boolean isCutout) {
         return FastColor.ABGR32.fromArgb32(MipmapGeneratorAccessor.eminus$alphaBlend(
                 FastColor.ABGR32.fromArgb32(first), FastColor.ABGR32.fromArgb32(second),
-                FastColor.ABGR32.fromArgb32(third), FastColor.ABGR32.fromArgb32(fourth), cutout));
+                FastColor.ABGR32.fromArgb32(third), FastColor.ABGR32.fromArgb32(fourth), isCutout));
     }
 
     private SpriteMips() {

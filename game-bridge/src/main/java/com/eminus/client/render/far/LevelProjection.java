@@ -13,11 +13,11 @@ public final class LevelProjection {
         cameraProjection.invert(inverse).mul(levelProjection, fold);
     }
 
-    public Matrix4fc projection() {
+    public Matrix4fc getProjection() {
         return projection;
     }
 
-    public Matrix4fc fold() {
+    public Matrix4fc getFold() {
         return fold;
     }
 }

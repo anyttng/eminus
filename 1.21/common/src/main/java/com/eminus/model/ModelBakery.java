@@ -47,14 +47,15 @@ public final class ModelBakery implements ModelSource {
     private final StateBaker baker;
     private final PackBlocks packBlocks;
     private final MipBlend blend;
-    private final Dictionary<BakedModel> models = new Dictionary<>((id, model) -> { });
+    private final Map<Integer, AtlasFaces> atlasFaces = new ConcurrentHashMap<>();
+    private final Dictionary<BakedModel> models = new Dictionary<>(this::prepareAtlasFaces);
     private final Map<BlockState, Integer> idByState = new ConcurrentHashMap<>();
     private final Map<BlockState, Integer> fluidIdByState = new ConcurrentHashMap<>();
     private final Set<BlockState> positionalStates = ConcurrentHashMap.newKeySet();
     private final Set<BlockState> overlaidFluidStates = ConcurrentHashMap.newKeySet();
     private final Map<Request, Integer> idByParts = new ConcurrentHashMap<>();
     private final IdTable submergedIds = new IdTable(0, MISSING);
-    private final IdTable opaqueIds = new IdTable(0, MISSING);
+    private final IdTable coarseIds = new IdTable(0, MISSING);
     private final IdTable overlayIds = new IdTable(0, NO_OVERLAY);
     private final Map<Integer, Integer> oneSidedIds = new ConcurrentHashMap<>();
     private final Map<Long, Integer> inwardIds = new ConcurrentHashMap<>();
@@ -65,7 +66,7 @@ public final class ModelBakery implements ModelSource {
     private final Thread thread = new Thread(this::serve, THREAD_NAME);
     private final BakedModel placeholder = BakedModel.solid(PLACEHOLDER_COLOR);
 
-    private volatile boolean running = true;
+    private volatile boolean isRunning = true;
 
     private ModelBakery(StateBaker baker, PackBlocks packBlocks, MipBlend blend) {
         this.baker = baker;
@@ -92,11 +93,11 @@ public final class ModelBakery implements ModelSource {
         return known == null ? MISSING : known;
     }
 
-    public boolean positional(BlockState state) {
+    public boolean isPositional(BlockState state) {
         return positionalStates.contains(state);
     }
 
-    public boolean fluidOverlaid(BlockState state) {
+    public boolean isFluidOverlaid(BlockState state) {
         return overlaidFluidStates.contains(state);
     }
 
@@ -105,8 +106,8 @@ public final class ModelBakery implements ModelSource {
         return twin == MISSING ? modelId : twin;
     }
 
-    public int opaqueModelId(int modelId) {
-        int twin = opaqueIds.get(modelId);
+    public int coarseModelId(int modelId) {
+        int twin = coarseIds.get(modelId);
         return twin == MISSING ? modelId : twin;
     }
 
@@ -120,23 +121,33 @@ public final class ModelBakery implements ModelSource {
     }
 
     public int oneSidedModelId(int modelId) {
-        return oneSidedIds.computeIfAbsent(modelId, id -> models.register(model(id).oneSided()));
+        return oneSidedIds.computeIfAbsent(modelId, id -> models.register(getModel(id).oneSided()));
     }
 
     public int inwardModelId(int seabedModelId, int fluidModelId) {
         long pair = (long) seabedModelId << Integer.SIZE | (fluidModelId & LOW_WORD);
         return inwardIds.computeIfAbsent(pair,
-                key -> models.register(model(seabedModelId).inward(model(fluidModelId))));
+                key -> models.register(getModel(seabedModelId).inward(getModel(fluidModelId))));
     }
 
     @Override
-    public BakedModel model(int modelId) {
+    public BakedModel getModel(int modelId) {
         return Objects.requireNonNull(models.value(modelId), "model ids come from register");
     }
 
     @Override
-    public int modelCount() {
-        return models.size();
+    public int getModelCount() {
+        return models.getSize();
+    }
+
+    @Override
+    public AtlasFaces takeAtlasFaces(int modelId) {
+        AtlasFaces prepared = atlasFaces.remove(modelId);
+        return prepared != null ? prepared : AtlasFaces.of(getModel(modelId), blend);
+    }
+
+    private void prepareAtlasFaces(int modelId, BakedModel model) {
+        atlasFaces.put(modelId, AtlasFaces.of(model, blend));
     }
 
     public int request(BlockState state, Runnable whenBaked) {
@@ -163,7 +174,7 @@ public final class ModelBakery implements ModelSource {
     }
 
     public void stop() {
-        running = false;
+        isRunning = false;
         thread.interrupt();
 
         try {
@@ -196,7 +207,7 @@ public final class ModelBakery implements ModelSource {
     }
 
     private void serve() {
-        while (running) {
+        while (isRunning) {
             Request request;
 
             try {
@@ -258,21 +269,21 @@ public final class ModelBakery implements ModelSource {
         }
     }
 
-    private @Nullable BakedState bakeOpaqueTwin(BlockState state) {
+    private @Nullable BakedState bakeCoarseTwin(BlockState state) {
         try {
-            return baker.bakeOpaqueTwin(state);
+            return baker.bakeCoarseTwin(state);
         } catch (Throwable failure) {
-            Eminus.LOGGER.error("Baking the opaque twin of {} threw; coarser levels draw its own model.", state,
+            Eminus.LOGGER.error("Baking the coarse twin of {} threw; coarser levels draw its own model.", state,
                     failure);
             return null;
         }
     }
 
-    private @Nullable BakedModel bakeOpaqueTwinParts(BlockState state, List<Object> parts) {
+    private @Nullable BakedModel bakeCoarseTwinParts(BlockState state, List<Object> parts) {
         try {
-            return baker.bakeOpaqueTwinParts(state, parts);
+            return baker.bakeCoarseTwinParts(state, parts);
         } catch (Throwable failure) {
-            Eminus.LOGGER.error("Baking the opaque twin of a variant of {} threw; coarser levels draw its own model.",
+            Eminus.LOGGER.error("Baking the coarse twin of a variant of {} threw; coarser levels draw its own model.",
                     state, failure);
             return null;
         }
@@ -281,9 +292,9 @@ public final class ModelBakery implements ModelSource {
     private void publishParts(Request request, List<Object> parts) {
         int packId = packBlocks.ids().applyAsInt(request.state());
         int partsId = register(bakeParts(request.state(), parts), packId);
-        BakedModel twin = bakeOpaqueTwinParts(request.state(), parts);
+        BakedModel twin = bakeCoarseTwinParts(request.state(), parts);
         if (twin != null) {
-            opaqueIds.put(partsId, register(twin, packId));
+            coarseIds.put(partsId, register(twin, packId));
         }
 
         idByParts.put(request, partsId);
@@ -295,9 +306,9 @@ public final class ModelBakery implements ModelSource {
         BakedModel fluid = baked.fluid();
         int fluidId = fluid == null ? NO_FLUID : models.register(stamped(fluid, fluidPackId));
         int blockId = registerBlock(baked, statePackId);
-        BakedState twin = bakeOpaqueTwin(state);
+        BakedState twin = bakeCoarseTwin(state);
         if (twin != null) {
-            opaqueIds.put(blockId, registerBlock(twin, statePackId));
+            coarseIds.put(blockId, registerBlock(twin, statePackId));
         }
 
         if (baked.submerged() != null) {
@@ -305,11 +316,11 @@ public final class ModelBakery implements ModelSource {
                     models.register(stamped(baked.submerged(), fluid == null ? statePackId : fluidPackId)));
         }
 
-        if (baked.positional()) {
+        if (baked.isPositional()) {
             positionalStates.add(state);
         }
 
-        if (baker.fluidOverlaid(state)) {
+        if (baker.isFluidOverlaid(state)) {
             overlaidFluidStates.add(state);
         }
 
@@ -326,7 +337,7 @@ public final class ModelBakery implements ModelSource {
         if (!model.pieces().isEmpty() && !piecesByModel.containsKey(modelId)) {
             int[] ids = new int[model.pieces().size()];
             for (int piece = 0; piece < ids.length; piece++) {
-                ids[piece] = models.register(stamped(model.pieces().get(piece), packId));
+                ids[piece] = register(model.pieces().get(piece), packId);
             }
 
             piecesByModel.put(modelId, ids);

@@ -15,30 +15,31 @@ public final class PyramidDownsampler {
 
     public static void build(SectionPyramid pyramid, StateOpacity opacity, StateLayers layers) {
         for (int level = DetailLevel.MIN + 1; level <= DetailLevel.MAX; level++) {
-            reduce(pyramid.level(level - 1), pyramid.level(level), SectionPyramid.sideOf(level),
+            reduce(pyramid.getLevel(level - 1), pyramid.getLevel(level), SectionPyramid.sideOf(level),
                     DetailLevel.blocksPerVoxel(level - 1), opacity, layers);
         }
     }
 
-    private static void reduce(long[] source, long[] target, int targetSide, int sourceBlocks, StateOpacity opacity,
-            StateLayers layers) {
-        int sourceSide = targetSide * 2;
+    private static void reduce(long[] source, long[] target, int targetSideVoxels, int sourceBlocks,
+            StateOpacity opacity, StateLayers layers) {
+        int sourceSideVoxels = targetSideVoxels * 2;
 
-        for (int y = 0; y < targetSide; y++) {
-            for (int z = 0; z < targetSide; z++) {
-                for (int x = 0; x < targetSide; x++) {
-                    long entry = combine(source, sourceSide, sourceBlocks, x * 2, y * 2, z * 2, opacity);
-                    target[SectionPyramid.indexAt(targetSide, x, y, z)] = VoxelEntry.isAir(entry) ? entry
-                            : layered(entry, source, sourceSide, sourceBlocks, x * 2, y * 2, z * 2, opacity, layers);
+        for (int y = 0; y < targetSideVoxels; y++) {
+            for (int z = 0; z < targetSideVoxels; z++) {
+                for (int x = 0; x < targetSideVoxels; x++) {
+                    long entry = combine(source, sourceSideVoxels, sourceBlocks, x * 2, y * 2, z * 2, opacity);
+                    target[SectionPyramid.indexAt(targetSideVoxels, x, y, z)] = VoxelEntry.isAir(entry) ? entry
+                            : layered(entry, source, sourceSideVoxels, sourceBlocks, x * 2, y * 2, z * 2, opacity,
+                                    layers);
                 }
             }
         }
     }
 
-    private static long layered(long entry, long[] source, int side, int sourceBlocks, int originX, int originY,
+    private static long layered(long entry, long[] source, int sideVoxels, int sourceBlocks, int originX, int originY,
             int originZ, StateOpacity opacity, StateLayers layers) {
-        int block = layers.layerBlock(VoxelEntry.state(entry));
-        if (layers.holdsFluid(block)) {
+        int block = layers.getLayerBlock(VoxelEntry.state(entry));
+        if (layers.hasFluid(block)) {
             return entry;
         }
 
@@ -50,7 +51,7 @@ public final class PyramidDownsampler {
         for (int dy = 1; dy >= 0; dy--) {
             for (int dz = 1; dz >= 0; dz--) {
                 for (int dx = 1; dx >= 0; dx--) {
-                    long child = source[SectionPyramid.indexAt(side, originX + dx, originY + dy, originZ + dz)];
+                    long child = source[SectionPyramid.indexAt(sideVoxels, originX + dx, originY + dy, originZ + dz)];
                     if (VoxelEntry.isAir(child)) {
                         continue;
                     }
@@ -58,26 +59,26 @@ public final class PyramidDownsampler {
                     int state = VoxelEntry.state(child);
                     int from = spanStart(child, dy, sourceBlocks);
                     int to = spanEnd(child, dy, sourceBlocks);
-                    int height = layers.layerBlocks(state);
-                    boolean layer = height != StateLayers.NOT_LAYERED;
-                    int fluidTo = layer ? to - height : layers.holdsFluid(state) ? to : from;
+                    int heightBlocks = layers.getLayerBlocks(state);
+                    boolean isLayer = heightBlocks != StateLayers.NOT_LAYERED;
+                    int fluidTo = isLayer ? to - heightBlocks : layers.hasFluid(state) ? to : from;
                     if (fluidTo > from) {
                         fluidBottom = Math.min(fluidBottom, from);
                         if (fluidTo > fluidTop) {
                             fluidTop = fluidTo;
-                            fluid = layers.layerFluid(state);
+                            fluid = layers.getLayerFluid(state);
                         }
                     }
 
-                    if (fluidTo < to && (layer || opacity.opacity(state) > CLEAR
-                            || opacity.coversGround(child, sourceBlocks))) {
+                    if (fluidTo < to && (isLayer || opacity.getOpacity(state) > CLEAR
+                            || opacity.isCoveringGround(child, sourceBlocks))) {
                         solidBottom = Math.min(solidBottom, fluidTo);
                     }
                 }
             }
         }
 
-        int top = 2 * sourceBlocks - VoxelEntry.highGap(entry);
+        int top = 2 * sourceBlocks - VoxelEntry.highGapBlocks(entry);
         if (fluid == NONE_FOUND || fluidBottom >= solidBottom || top <= solidBottom) {
             return entry;
         }
@@ -85,9 +86,9 @@ public final class PyramidDownsampler {
         return VoxelEntry.withState(entry, layers.layered(block, fluid, top - solidBottom));
     }
 
-    private static long combine(long[] source, int side, int sourceBlocks, int originX, int originY, int originZ,
+    private static long combine(long[] source, int sideVoxels, int sourceBlocks, int originX, int originY, int originZ,
             StateOpacity opacity) {
-        long top = source[SectionPyramid.indexAt(side, originX + 1, originY + 1, originZ + 1)];
+        long top = source[SectionPyramid.indexAt(sideVoxels, originX + 1, originY + 1, originZ + 1)];
         long best = top;
         int bestOpacity = NONE_FOUND;
         int bestLowest = 0;
@@ -96,7 +97,7 @@ public final class PyramidDownsampler {
         int highest = 0;
         int denseLowest = 2 * sourceBlocks;
         int denseHighest = 0;
-        boolean coverSeen = false;
+        boolean isCoverSeen = false;
         long airLight = 0L;
         long clearLight = 0L;
         long gappedDenseLight = 0L;
@@ -105,30 +106,30 @@ public final class PyramidDownsampler {
         for (int dy = 1; dy >= 0; dy--) {
             for (int dz = 1; dz >= 0; dz--) {
                 for (int dx = 1; dx >= 0; dx--) {
-                    long entry = source[SectionPyramid.indexAt(side, originX + dx, originY + dy, originZ + dz)];
+                    long entry = source[SectionPyramid.indexAt(sideVoxels, originX + dx, originY + dy, originZ + dz)];
                     if (VoxelEntry.isAir(entry)) {
                         airLight += lightOf(entry);
                         continue;
                     }
 
                     int state = VoxelEntry.state(entry);
-                    int value = opacity.opacity(state);
+                    int value = opacity.getOpacity(state);
                     int from = spanStart(entry, dy, sourceBlocks);
                     int to = spanEnd(entry, dy, sourceBlocks);
-                    boolean gapped = VoxelEntry.gaps(entry) != VoxelEntry.NO_GAPS;
-                    boolean cover = value == CLEAR && opacity.cover(state);
+                    boolean isGapped = VoxelEntry.gaps(entry) != VoxelEntry.NO_GAPS;
+                    boolean isCover = value == CLEAR && opacity.isCover(state);
                     lowest = Math.min(lowest, from);
                     highest = Math.max(highest, to);
-                    if (value > CLEAR || (cover && opacity.coversGround(entry, sourceBlocks))) {
+                    if (value > CLEAR || (isCover && opacity.isCoveringGround(entry, sourceBlocks))) {
                         denseLowest = Math.min(denseLowest, from);
-                        denseHighest = Math.max(denseHighest, cover ? to - 1 : to);
-                        gappedDenseLight += gapped ? lightOf(entry) : 0L;
+                        denseHighest = Math.max(denseHighest, isCover ? to - 1 : to);
+                        gappedDenseLight += isGapped ? lightOf(entry) : 0L;
                     } else {
                         clearLight += lightOf(entry);
-                        gappedClearLight += gapped ? lightOf(entry) : 0L;
+                        gappedClearLight += isGapped ? lightOf(entry) : 0L;
                     }
 
-                    coverSeen |= cover;
+                    isCoverSeen |= isCover;
                     if (value > bestOpacity) {
                         bestOpacity = value;
                         best = entry;
@@ -139,10 +140,11 @@ public final class PyramidDownsampler {
             }
         }
 
-        if (coverSeen && denseHighest > 0) {
-            long cover = coverOn(source, side, sourceBlocks, originX, originY, originZ, denseHighest, opacity);
-            if (cover != NO_COVER) {
-                return gapped(cover, denseLowest, 2 * sourceBlocks - denseHighest - 1,
+        if (isCoverSeen && denseHighest > 0) {
+            long coverEntry = coverOn(source, sideVoxels, sourceBlocks, originX, originY, originZ, denseHighest,
+                    opacity);
+            if (coverEntry != NO_COVER) {
+                return gapped(coverEntry, denseLowest, 2 * sourceBlocks - denseHighest - 1,
                         airLight + clearLight + gappedDenseLight);
             }
         }
@@ -152,7 +154,7 @@ public final class PyramidDownsampler {
                     airLight + clearLight + gappedDenseLight);
         }
 
-        if (bestOpacity == CLEAR && opacity.cover(VoxelEntry.state(best))) {
+        if (bestOpacity == CLEAR && opacity.isCover(VoxelEntry.state(best))) {
             return gapped(best, bestLowest, 2 * sourceBlocks - bestHighest, airLight + gappedClearLight);
         }
 
@@ -163,13 +165,13 @@ public final class PyramidDownsampler {
         return VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, VoxelEntry.biome(top), averageLight(airLight));
     }
 
-    private static long coverOn(long[] source, int side, int sourceBlocks, int originX, int originY, int originZ,
+    private static long coverOn(long[] source, int sideVoxels, int sourceBlocks, int originX, int originY, int originZ,
             int groundTop, StateOpacity opacity) {
         for (int dy = 1; dy >= 0; dy--) {
             for (int dz = 1; dz >= 0; dz--) {
                 for (int dx = 1; dx >= 0; dx--) {
-                    long entry = source[SectionPyramid.indexAt(side, originX + dx, originY + dy, originZ + dz)];
-                    if (spanEnd(entry, dy, sourceBlocks) - 1 == groundTop && opacity.cover(VoxelEntry.state(entry))) {
+                    long entry = source[SectionPyramid.indexAt(sideVoxels, originX + dx, originY + dy, originZ + dz)];
+                    if (spanEnd(entry, dy, sourceBlocks) - 1 == groundTop && opacity.isCover(VoxelEntry.state(entry))) {
                         return entry;
                     }
                 }
@@ -180,15 +182,15 @@ public final class PyramidDownsampler {
     }
 
     private static int spanStart(long entry, int dy, int sourceBlocks) {
-        return dy * sourceBlocks + VoxelEntry.lowGap(entry);
+        return dy * sourceBlocks + VoxelEntry.lowGapBlocks(entry);
     }
 
     private static int spanEnd(long entry, int dy, int sourceBlocks) {
-        return (dy + 1) * sourceBlocks - VoxelEntry.highGap(entry);
+        return (dy + 1) * sourceBlocks - VoxelEntry.highGapBlocks(entry);
     }
 
-    private static long gapped(long winner, int lowGap, int highGap, long emptyLight) {
-        long entry = VoxelEntry.withGaps(winner, lowGap, highGap);
+    private static long gapped(long winner, int lowGapBlocks, int highGapBlocks, long emptyLight) {
+        long entry = VoxelEntry.withGaps(winner, lowGapBlocks, highGapBlocks);
         if (VoxelEntry.gaps(entry) == VoxelEntry.NO_GAPS || lightCount(emptyLight) == 0) {
             return entry;
         }

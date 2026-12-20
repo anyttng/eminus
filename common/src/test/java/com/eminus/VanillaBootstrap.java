@@ -4,16 +4,16 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 
 public final class VanillaBootstrap {
-    private static boolean done;
+    private static boolean isDone;
 
     public static synchronized void ensure() {
-        if (done) {
+        if (isDone) {
             return;
         }
 
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        done = true;
+        isDone = true;
     }
 
     private VanillaBootstrap() {

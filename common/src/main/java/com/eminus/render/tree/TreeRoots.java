@@ -28,23 +28,23 @@ public final class TreeRoots {
 
     private double anchorX;
     private double anchorZ;
-    private int radius = NO_RADIUS;
+    private int radiusCells = NO_RADIUS;
     private int centerX;
     private int centerZ;
 
-    public boolean update(double eyeX, double eyeZ, int radius, Columns columns) {
-        if (this.radius != radius || moved(eyeX, eyeZ)) {
-            recenter(eyeX, eyeZ, radius);
+    public boolean tryUpdate(double eyeX, double eyeZ, int radiusCells, Columns columns) {
+        if (this.radiusCells != radiusCells || hasMoved(eyeX, eyeZ)) {
+            recenter(eyeX, eyeZ, radiusCells);
         }
 
-        return drain(columns);
+        return tryDrain(columns);
     }
 
-    public int columns() {
+    public int getColumnCount() {
         return present.size();
     }
 
-    public boolean pending() {
+    public boolean isPending() {
         return !toAdd.isEmpty() || !toRemove.isEmpty();
     }
 
@@ -60,25 +60,25 @@ public final class TreeRoots {
         return (int) column;
     }
 
-    private boolean moved(double eyeX, double eyeZ) {
+    private boolean hasMoved(double eyeX, double eyeZ) {
         double dx = eyeX - anchorX;
         double dz = eyeZ - anchorZ;
         return dx * dx + dz * dz >= MOVE_BLOCKS_SQUARED;
     }
 
-    private void recenter(double eyeX, double eyeZ, int radius) {
+    private void recenter(double eyeX, double eyeZ, int radiusCells) {
         anchorX = eyeX;
         anchorZ = eyeZ;
-        this.radius = radius;
+        this.radiusCells = radiusCells;
         centerX = CellFrame.cellX((int) Math.floor(eyeX), DetailLevel.MAX);
         centerZ = CellFrame.cellZ((int) Math.floor(eyeZ), DetailLevel.MAX);
         toAdd.clear();
         toRemove.clear();
 
-        for (int cellX = centerX - radius; cellX <= centerX + radius; cellX++) {
-            for (int cellZ = centerZ - radius; cellZ <= centerZ + radius; cellZ++) {
+        for (int cellX = centerX - radiusCells; cellX <= centerX + radiusCells; cellX++) {
+            for (int cellZ = centerZ - radiusCells; cellZ <= centerZ + radiusCells; cellZ++) {
                 long column = column(cellX, cellZ);
-                if (inDisc(cellX, cellZ) && !present.contains(column)) {
+                if (isInDisc(cellX, cellZ) && !present.contains(column)) {
                     toAdd.add(column);
                 }
             }
@@ -87,36 +87,36 @@ public final class TreeRoots {
         LongIterator kept = present.iterator();
         while (kept.hasNext()) {
             long column = kept.nextLong();
-            if (!inDisc(cellX(column), cellZ(column))) {
+            if (!isInDisc(cellX(column), cellZ(column))) {
                 toRemove.add(column);
             }
         }
 
-        toAdd.sort((LongComparator) (left, right) -> Long.compare(distanceSquared(right), distanceSquared(left)));
+        toAdd.sort((LongComparator) (left, right) -> Long.compare(distanceSquaredCells(right), distanceSquaredCells(left)));
     }
 
-    private boolean inDisc(int cellX, int cellZ) {
+    private boolean isInDisc(int cellX, int cellZ) {
         int dx = cellX - centerX;
         int dz = cellZ - centerZ;
-        return dx * dx + dz * dz <= radius * radius;
+        return dx * dx + dz * dz <= radiusCells * radiusCells;
     }
 
-    private long distanceSquared(long column) {
+    private long distanceSquaredCells(long column) {
         long dx = (long) cellX(column) - centerX;
         long dz = (long) cellZ(column) - centerZ;
         return dx * dx + dz * dz;
     }
 
-    private boolean drain(Columns columns) {
+    private boolean tryDrain(Columns columns) {
         int budget = COLUMNS_PER_UPDATE;
-        boolean changed = false;
+        boolean isChanged = false;
 
         while (budget > 0 && !toRemove.isEmpty()) {
             long column = toRemove.removeLong(toRemove.size() - 1);
             present.remove(column);
             columns.removed(cellX(column), cellZ(column));
             budget--;
-            changed = true;
+            isChanged = true;
         }
 
         while (budget > 0 && !toAdd.isEmpty()) {
@@ -124,9 +124,9 @@ public final class TreeRoots {
             present.add(column);
             columns.added(cellX(column), cellZ(column));
             budget--;
-            changed = true;
+            isChanged = true;
         }
 
-        return changed;
+        return isChanged;
     }
 }

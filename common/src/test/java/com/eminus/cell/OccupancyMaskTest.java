@@ -22,13 +22,13 @@ class OccupancyMaskTest {
         int mask = OccupancyMask.EMPTY;
         assertTrue(OccupancyMask.isEmpty(mask));
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             mask = OccupancyMask.set(mask, octant);
         }
 
         assertFalse(OccupancyMask.isEmpty(mask));
 
-        for (int octant = 0; octant < OccupancyMask.OCTANTS; octant++) {
+        for (int octant = 0; octant < OccupancyMask.OCTANT_COUNT; octant++) {
             assertTrue(OccupancyMask.isSet(mask, octant));
             mask = OccupancyMask.clear(mask, octant);
             assertFalse(OccupancyMask.isSet(mask, octant));
@@ -49,20 +49,20 @@ class OccupancyMaskTest {
             for (int y : corners) {
                 for (int z : corners) {
                     int bit = OccupancyMask.grandchildOf(x, y, z);
-                    long grandchild = CellKey.child(CellKey.child(parent, bit / OccupancyMask.OCTANTS),
-                            bit % OccupancyMask.OCTANTS);
-                    int side = DetailLevel.blocksPerCell(level - 2);
-                    assertInside(CellFrame.originXOf(parent) + x * voxelBlocks, CellFrame.originXOf(grandchild), side);
-                    assertInside(frame.originYOf(parent) + y * voxelBlocks, frame.originYOf(grandchild), side);
-                    assertInside(CellFrame.originZOf(parent) + z * voxelBlocks, CellFrame.originZOf(grandchild), side);
-                    assertEquals(1 << (bit % OccupancyMask.OCTANTS),
-                            OccupancyMask.grandchildren(1L << bit, bit / OccupancyMask.OCTANTS));
+                    long grandchild = CellKey.child(CellKey.child(parent, bit / OccupancyMask.OCTANT_COUNT),
+                            bit % OccupancyMask.OCTANT_COUNT);
+                    int sideBlocks = DetailLevel.blocksPerCell(level - 2);
+                    assertInside(CellFrame.originXOf(parent) + x * voxelBlocks, CellFrame.originXOf(grandchild), sideBlocks);
+                    assertInside(frame.originYOf(parent) + y * voxelBlocks, frame.originYOf(grandchild), sideBlocks);
+                    assertInside(CellFrame.originZOf(parent) + z * voxelBlocks, CellFrame.originZOf(grandchild), sideBlocks);
+                    assertEquals(1 << (bit % OccupancyMask.OCTANT_COUNT),
+                            OccupancyMask.grandchildren(1L << bit, bit / OccupancyMask.OCTANT_COUNT));
                 }
             }
         }
     }
 
-    private static void assertInside(int block, int origin, int side) {
-        assertTrue(block >= origin && block < origin + side, block + " lies outside " + origin + " + " + side);
+    private static void assertInside(int block, int origin, int sideBlocks) {
+        assertTrue(block >= origin && block < origin + sideBlocks, block + " lies outside " + origin + " + " + sideBlocks);
     }
 }

@@ -14,10 +14,12 @@ import com.eminus.Eminus;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.cache.CellHandle;
+import com.eminus.handoff.NearField;
 import com.eminus.ingest.CellChangeListener;
 import com.eminus.mesh.CellMesh;
 import com.eminus.mesh.MeshListener;
 import com.eminus.mesh.MeshSummary;
+import com.eminus.mesh.MeshTask;
 
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +34,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private static final String PRESSURE_ON = "on";
     private static final String PRESSURE_OFF = "off";
     private static final int ONE_REFERENCE = 1;
+    private static final long NO_LEAD_KEY = 0L;
 
     private final TreeBuilds builds;
     private final TreeExtent extent;
@@ -49,30 +52,36 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private final TreeBatches batches = new TreeBatches();
     private final FailedBuilds failed = new FailedBuilds();
     private final RefusedMeshes refused = new RefusedMeshes();
+    private final ModelWaits modelWaits = new ModelWaits();
     private final Matrix4f lastViewProjection = new Matrix4f();
     private final Set<Class<? extends TreeMessage>> thrownKinds = new HashSet<>();
     private final Thread thread = new Thread(this::serve, THREAD_NAME);
 
     private TreeBatch batch = new TreeBatch();
-    private boolean treeChanged = true;
+    private boolean hasTreeChanged = true;
+    private boolean hasMeshRevised;
     private int lastRequested;
-    private boolean lastStarved;
+    private boolean isLastWalkStarved;
     private int lastWaiting;
+    private int lastArriving;
     private FrontState lastFront = FrontState.none(0, 0, 0);
     private int lastDrawn;
-    private long pressureEvictions;
-    private boolean outOfViewDue;
-    private boolean lastTablePressure;
-    private boolean lastArenaPressure;
-    private boolean urgent;
+    private long pressureEvictionCount;
+    private long leadKey = NO_LEAD_KEY;
+    private long leadRequest = MeshTask.NO_REQUEST;
+    private boolean isOutOfViewDue;
+    private boolean isLastTableUnderPressure;
+    private boolean isLastArenaUnderPressure;
+    private boolean isLastPastLowWater;
+    private boolean isUrgent;
     private @Nullable CameraFrame camera;
     private double lastEyeX;
     private double lastEyeY;
     private double lastEyeZ;
 
-    private volatile long walks;
-    private volatile boolean horizonBounded;
-    private volatile boolean running = true;
+    private volatile long walkCount;
+    private volatile boolean isHorizonBounded;
+    private volatile boolean isRunning = true;
 
     private TreeManager(TreeBuilds builds, TreeExtent extent, int capacity) {
         this.builds = builds;
@@ -99,7 +108,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     @Override
     public void changed(CellHandle handle, int faceMask, int edgeMask, int occupancy, long sequence) {
         messages.add(new TreeMessage.CellChanged(handle, faceMask, edgeMask, occupancy, sequence));
-        if (!running) {
+        if (!isRunning) {
             drainUnapplied();
         }
     }
@@ -119,8 +128,12 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         messages.add(new TreeMessage.CellFailed(key, request));
     }
 
-    public void refused(long key, long request, boolean kept) {
-        messages.add(new TreeMessage.CellRefused(key, request, kept));
+    public void modelsCovered(int count) {
+        messages.add(new TreeMessage.ModelsCovered(count));
+    }
+
+    public void refused(long key, long request, boolean isKept) {
+        messages.add(new TreeMessage.CellRefused(key, request, isKept));
     }
 
     public void frame(CameraFrame frame) {
@@ -139,16 +152,16 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         return answer;
     }
 
-    public TreeBatches batches() {
+    public TreeBatches getBatches() {
         return batches;
     }
 
-    public long walks() {
-        return walks;
+    public long getWalkCount() {
+        return walkCount;
     }
 
-    public boolean horizonBounded() {
-        return horizonBounded;
+    public boolean isHorizonBounded() {
+        return isHorizonBounded;
     }
 
     public CompletableFuture<TreeState> snapshot() {
@@ -164,7 +177,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     }
 
     public void stop() {
-        running = false;
+        isRunning = false;
         thread.interrupt();
 
         try {
@@ -173,13 +186,13 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             Thread.currentThread().interrupt();
         }
 
-        if (urgent) {
-            urgent = false;
+        if (isUrgent) {
+            isUrgent = false;
             builds.urgent(false);
         }
 
         drainUnapplied();
-        for (TreeNode node : nodes.all()) {
+        for (TreeNode node : nodes.getAll()) {
             changes.release(node);
         }
     }
@@ -199,7 +212,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     }
 
     private void serve() {
-        while (running) {
+        while (isRunning) {
             TreeMessage message;
 
             try {
@@ -233,32 +246,33 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             }
         }
 
-        treeChanged = true;
+        hasTreeChanged = true;
     }
 
     private void apply(TreeMessage message) {
         switch (message) {
             case TreeMessage.CellChanged changed -> {
-                if (changes.changed(changed.handle(), changed.faceMask(), changed.edgeMask(), changed.occupancy(),
+                if (changes.tryApplyChange(changed.handle(), changed.faceMask(), changed.edgeMask(), changed.occupancy(),
                         changed.sequence(), camera)) {
-                    treeChanged = true;
+                    hasTreeChanged = true;
                 }
             }
-            case TreeMessage.CellMeshed meshed -> applyMesh(meshed.mesh(), meshed.request());
+            case TreeMessage.CellMeshed meshed -> landMesh(meshed.mesh(), meshed.request());
+            case TreeMessage.ModelsCovered covered -> coverModels(covered.count());
             case TreeMessage.CellFailed failure -> applyFailure(failure.key(), failure.request());
-            case TreeMessage.CellRefused refusal -> applyRefusal(refusal.key(), refusal.request(), refusal.kept());
+            case TreeMessage.CellRefused refusal -> applyRefusal(refusal.key(), refusal.request(), refusal.isKept());
             case TreeMessage.ColumnCovered covered -> changes.covered(covered.chunkX(), covered.chunkZ(), camera);
             case TreeMessage.FrameReady ready -> applyFrame();
             case TreeMessage.Resize resize -> {
                 nodes.resize(resize.capacity());
                 horizon.reset();
-                treeChanged = true;
+                hasTreeChanged = true;
             }
             case TreeMessage.Describe describe ->
-                    describe.answer().complete(NodeRow.describe(nodes, describe.rows(), walks));
+                    describe.answer().complete(NodeRow.describe(nodes, describe.rows(), walkCount));
             case TreeMessage.Snapshot snapshot -> snapshot.answer().complete(state());
             case TreeMessage.Churn churned ->
-                    churned.answer().complete(churn.reading(nodes.size(), nodes.capacity(), horizon));
+                    churned.answer().complete(churn.reading(nodes.getSize(), nodes.getCapacity(), horizon));
         }
     }
 
@@ -268,52 +282,77 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
     private TreeState state() {
         int building = 0;
-        for (TreeNode node : nodes.all()) {
-            if (node.building()) {
+        int revising = 0;
+        for (TreeNode node : nodes.getAll()) {
+            if (node.isBuilding()) {
                 building++;
+            }
+
+            if (node.isRevising()) {
+                revising++;
             }
         }
 
-        int backlog = builds.backlog();
-        boolean batchWaiting = !batch.isEmpty() || batches.waiting();
-        boolean settled = settled(building, backlog, batchWaiting);
+        int backlog = builds.getBacklog();
+        boolean isBatchWaiting = !batch.isEmpty() || batches.isWaiting();
+        boolean isChangeWaiting = (!batch.isEmpty() && !batch.isRevisionOnly()) || batches.isChangeWaiting();
+        boolean isSettled = isSettled(building - revising, isChangeWaiting);
 
-        return new TreeState(walks, nodes.size(), nodes.free(), lastDrawn, backlog, building, lastRequested,
-                lastStarved, treeChanged, batchWaiting, pressureEvictions, settled, lastWaiting, lastFront,
-                levels());
+        return new TreeState(walkCount, nodes.getSize(), nodes.free(), lastDrawn, backlog, building, revising,
+                lastRequested, isLastWalkStarved, hasTreeChanged || hasMeshRevised, isBatchWaiting,
+                pressureEvictionCount, isSettled, lastWaiting, lastArriving, lastFront, levels());
     }
 
     private List<LevelState> levels() {
         int[] levelNodes = new int[DetailLevel.COUNT];
         int[] levelMeshed = new int[DetailLevel.COUNT];
+        int[] levelUndrawnMeshed = new int[DetailLevel.COUNT];
         long[] levelQuads = new long[DetailLevel.COUNT];
+        NearField nearField = camera == null ? NearField.NONE : camera.nearField();
 
-        for (TreeNode node : nodes.all()) {
-            int level = node.level() - DetailLevel.MIN;
+        for (TreeNode node : nodes.getAll()) {
+            int level = node.getLevel() - DetailLevel.MIN;
             levelNodes[level]++;
-            MeshSummary mesh = node.mesh();
+            MeshSummary mesh = node.getMesh();
             if (mesh != null) {
                 levelMeshed[level]++;
                 levelQuads[level] += mesh.quadCount();
+                levelUndrawnMeshed[level] += NearFieldCells.isDrawing(nearField, extent.frame(), node.getKey()) ? 0 : 1;
             }
         }
 
         List<LevelState> levels = new ArrayList<>(DetailLevel.COUNT);
         for (int level = 0; level < DetailLevel.COUNT; level++) {
-            levels.add(new LevelState(level + DetailLevel.MIN, levelNodes[level], levelMeshed[level], levelQuads[level]));
+            levels.add(new LevelState(level + DetailLevel.MIN, levelNodes[level], levelMeshed[level],
+                    levelUndrawnMeshed[level], levelQuads[level]));
         }
 
         return List.copyOf(levels);
     }
 
-    private boolean settled(int building, int backlog, boolean batchWaiting) {
-        return building == 0 && failed.isEmpty() && !treeChanged && lastRequested == 0 && !lastStarved
-                && backlog == 0 && !batchWaiting && horizon.settled();
+    private boolean isSettled(int changingBuilds, boolean isChangeWaiting) {
+        return changingBuilds == 0 && failed.isEmpty() && !hasTreeChanged && lastRequested == 0 && !isLastWalkStarved
+                && !isChangeWaiting && horizon.isSettled();
+    }
+
+    private void landMesh(CellMesh mesh, long request) {
+        if (modelWaits.isCovered(mesh)) {
+            applyMesh(mesh, request);
+            return;
+        }
+
+        modelWaits.park(mesh, request);
+    }
+
+    private void coverModels(int count) {
+        for (ModelWaits.Waiting released : modelWaits.cover(count)) {
+            applyMesh(released.mesh(), released.request());
+        }
     }
 
     private void applyMesh(CellMesh mesh, long request) {
         TreeNode node = nodes.get(mesh.key());
-        if (node == null || node.request() != request) {
+        if (node == null || node.getRequest() != request) {
             return;
         }
 
@@ -321,25 +360,38 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             dispatch.settle(node);
         }
 
+        boolean wasRevising = node.isRevising();
+        MeshSummary before = node.getMesh();
         node.meshed(mesh.summary());
+        boolean isRevision = wasRevising && before != null && isRevisionOf(before, node);
         pruneStaleChildren(node);
-        batch.add(mesh, request);
-        treeChanged = true;
+        batch.add(mesh, request, isRevision);
+        if (isRevision) {
+            hasMeshRevised = true;
+        } else {
+            hasTreeChanged = true;
+        }
 
-        if (!node.takeRebuild()) {
+        if (!node.tryTakeRebuild()) {
             return;
         }
 
-        if (node.gaveWay()) {
+        if (node.hasGivenWay()) {
             changes.defer(node);
         } else {
             dispatch.build(node, dispatch.priority(node, camera), false);
         }
     }
 
+    private static boolean isRevisionOf(MeshSummary before, TreeNode node) {
+        MeshSummary after = node.getMesh();
+        return after != null && node.hasWholeMesh() && after.occupancy() == before.occupancy()
+                && after.grandchildren() == before.grandchildren() && node.getOccupancy() == after.occupancy();
+    }
+
     private void applyFailure(long key, long request) {
         TreeNode node = nodes.get(key);
-        if (node == null || node.request() != request || !node.building()) {
+        if (node == null || node.getRequest() != request || !node.isBuilding()) {
             return;
         }
 
@@ -347,25 +399,25 @@ public final class TreeManager implements CellChangeListener, MeshListener {
             dispatch.settle(node);
         }
 
-        if (failed.add(node, node.buildFailed(), System.nanoTime()) || node.mesh() != null) {
+        if (failed.tryAdd(node, node.buildFailed(), System.nanoTime()) || node.getMesh() != null) {
             return;
         }
 
         CellMesh empty = CellMesh.empty(key);
         node.meshed(empty.summary());
-        batch.add(empty, request);
-        treeChanged = true;
+        batch.add(empty, request, false);
+        hasTreeChanged = true;
     }
 
-    private void applyRefusal(long key, long request, boolean kept) {
+    private void applyRefusal(long key, long request, boolean isKept) {
         TreeNode node = nodes.get(key);
-        if (node == null || node.request() != request || node.building()) {
+        if (node == null || node.getRequest() != request || node.isBuilding()) {
             return;
         }
 
-        if (!kept) {
+        if (!isKept) {
             node.refused();
-            treeChanged = true;
+            hasTreeChanged = true;
         }
 
         refused.add(node);
@@ -373,22 +425,22 @@ public final class TreeManager implements CellChangeListener, MeshListener {
 
     private void rebuildRefused(CameraFrame camera) {
         for (TreeNode node : refused.take()) {
-            if (nodes.get(node.key()) == node && !node.building()) {
+            if (nodes.get(node.getKey()) == node && !node.isBuilding()) {
                 dispatch.build(node, dispatch.priority(node, camera), false);
             }
         }
 
-        treeChanged = true;
+        hasTreeChanged = true;
     }
 
     private void retryFailed() {
         for (TreeNode node : failed.take()) {
-            if (nodes.get(node.key()) == node && !node.building()) {
-                dispatch.build(node, dispatch.priority(node, camera), node.outOfViewBuild());
+            if (nodes.get(node.getKey()) == node && !node.isBuilding()) {
+                dispatch.build(node, dispatch.priority(node, camera), node.isOutOfViewBuild());
             }
         }
 
-        treeChanged = true;
+        hasTreeChanged = true;
     }
 
     private void applyFrame() {
@@ -398,105 +450,135 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         }
 
         CameraFrame camera = acceptFrame(posted);
-        if (failed.due(System.nanoTime())) {
+        if (failed.isDue(System.nanoTime())) {
             retryFailed();
         }
 
-        if (!camera.pressure() && !refused.isEmpty()) {
+        if (!camera.isUnderPressure() && !refused.isEmpty()) {
             rebuildRefused(camera);
         }
 
-        boolean still = still(camera);
-        if (!treeChanged && still && !outOfViewDue) {
+        boolean isStill = isStill(camera);
+        boolean isRevisionWalk = !hasTreeChanged && isStill && !isOutOfViewDue;
+        if (isRevisionWalk && !hasMeshRevised) {
             return;
         }
 
-        boolean evicted = evictStale(camera);
-        long walk = walks + 1;
-        walkTree(camera, still, walk);
+        boolean hasEvicted = tryEvictStale(camera);
+        long walk = walkCount + 1;
+        walkTree(camera, isStill, walk);
         dispatchRequested();
-        list(camera);
-        treeChanged = evicted;
+        list(camera, isRevisionWalk);
+        leadFront();
+        hasTreeChanged = hasEvicted;
+        hasMeshRevised = false;
         remember(camera, walk);
     }
 
     private CameraFrame acceptFrame(CameraFrame posted) {
         this.camera = posted;
-        if (roots.update(posted.eyeX(), posted.eyeZ(), posted.farCells(), columns)) {
-            treeChanged = true;
+        if (roots.tryUpdate(posted.eyeX(), posted.eyeZ(), posted.farCells(), columns)) {
+            hasTreeChanged = true;
         }
 
-        if (posted.pressure() != lastArenaPressure) {
-            lastArenaPressure = posted.pressure();
-            treeChanged = true;
+        if (posted.isUnderPressure() != isLastArenaUnderPressure) {
+            isLastArenaUnderPressure = posted.isUnderPressure();
+            hasTreeChanged = true;
         }
 
-        boolean tablePressure = nodes.pressure();
-        if (tablePressure != lastTablePressure) {
-            lastTablePressure = tablePressure;
-            treeChanged = true;
+        boolean isTableUnderPressure = nodes.isUnderPressure();
+        if (isTableUnderPressure != isLastTableUnderPressure) {
+            isLastTableUnderPressure = isTableUnderPressure;
+            hasTreeChanged = true;
             Eminus.LOGGER.info("[eminus/tree] table pressure={} nodes={} capacity={} walk={}",
-                    tablePressure ? PRESSURE_ON : PRESSURE_OFF, nodes.size(), nodes.capacity(), walks);
+                    isTableUnderPressure ? PRESSURE_ON : PRESSURE_OFF, nodes.getSize(), nodes.getCapacity(), walkCount);
         }
 
-        CameraFrame camera = tablePressure && !posted.pressure() ? posted.underPressure() : posted;
+        boolean isPastLowWater = posted.isPastLowWater() || nodes.isPastLowWater();
+        if (isPastLowWater != isLastPastLowWater) {
+            isLastPastLowWater = isPastLowWater;
+            hasTreeChanged = true;
+        }
+
+        CameraFrame pressed = isTableUnderPressure && !posted.isUnderPressure() ? posted.underPressure() : posted;
+        CameraFrame camera = isPastLowWater && !pressed.isPastLowWater() ? pressed.pastLowWater() : pressed;
         this.camera = camera;
+        dispatch.frame(camera.nearField());
         churn.moved(camera.eyeX(), camera.eyeZ());
-        if (horizon.frame(camera, lastRequested == 0 && !lastStarved && dispatch.inFlight() == 0)) {
-            treeChanged = true;
+        if (horizon.tryLift(camera, lastRequested == 0 && !isLastWalkStarved && dispatch.inFlight() == 0)) {
+            hasTreeChanged = true;
         }
 
         return camera;
     }
 
-    private boolean evictStale(CameraFrame camera) {
-        List<TreeNode> stale = cleaner.pick(nodes.all(), camera, extent.frame(), horizon);
+    private boolean tryEvictStale(CameraFrame camera) {
+        List<TreeNode> stale = cleaner.pick(nodes.getAll(), camera, extent.frame(), horizon);
         for (int index = 0; index < stale.size(); index++) {
             TreeNode node = stale.get(index);
-            if (nodes.get(node.key()) == node) {
-                churn.evicted(index < cleaner.unwantedPicked());
+            if (nodes.get(node.getKey()) == node) {
+                churn.evicted(index < cleaner.getUnwantedPickedCount());
                 evict(node, true);
-                pressureEvictions++;
+                pressureEvictionCount += camera.isUnderPressure() ? 1 : 0;
             }
         }
 
         return !stale.isEmpty();
     }
 
-    private void walkTree(CameraFrame camera, boolean still, long walk) {
+    private void walkTree(CameraFrame camera, boolean isStill, long walk) {
         int free = nodes.free();
         int budget = dispatch.budget(free);
-        int outOfViewBudget = still ? dispatch.outOfViewBudget(free) : 0;
-        traversal.walk(nodes.roots(), camera, budget, outOfViewBudget, walk);
-        lastRequested = traversal.requested().size() + traversal.outOfViewRequested().size();
-        lastStarved = traversal.starved();
-        lastWaiting = traversal.waitingInView();
-        outOfViewDue = !still;
+        int outOfViewBudget = isStill ? dispatch.outOfViewBudget(free) : 0;
+        traversal.walk(nodes.getRoots(), camera, budget, outOfViewBudget, walk);
+        lastRequested = traversal.getRequested().size() + traversal.getOutOfViewRequested().size();
+        isLastWalkStarved = traversal.isStarved();
+        lastWaiting = traversal.getWaitingInViewCount();
+        lastArriving = traversal.getArrivingInViewCount();
+        isOutOfViewDue = !isStill;
     }
 
     private void dispatchRequested() {
-        List<TreeNode> requested = traversal.requested();
-        List<TreeNode> outOfView = traversal.outOfViewRequested();
+        List<TreeNode> requested = traversal.getRequested();
+        List<TreeNode> outOfView = traversal.getOutOfViewRequested();
         for (int index = 0; index < requested.size(); index++) {
             churn.requested(requested.get(index));
-            dispatch.build(requested.get(index), traversal.requestedPriority(index), false);
+            dispatch.build(requested.get(index), traversal.getRequestedPriority(index), false);
         }
 
         for (int index = 0; index < outOfView.size(); index++) {
             churn.requested(outOfView.get(index));
-            dispatch.build(outOfView.get(index), ProjectedSize.outOfView(traversal.outOfViewSize(index)), true);
+            dispatch.build(outOfView.get(index), ProjectedSize.outOfView(traversal.getOutOfViewSizePixels(index)), true);
         }
     }
 
-    private void list(CameraFrame camera) {
+    private void list(CameraFrame camera, boolean isRevisionWalk) {
         RenderList listed = traversal.list(camera);
-        for (TreeNode node : traversal.rebuilds()) {
+        for (TreeNode node : traversal.getRebuilds()) {
             dispatch.build(node, dispatch.priority(node, camera), false);
         }
 
         lastFront = traversal.front(System.nanoTime());
-        batch.renderList(listed);
+        batch.renderList(listed, isRevisionWalk);
         lastDrawn = listed.meshes().size();
+    }
+
+    private void leadFront() {
+        TreeNode holder = traversal.getFrontHolder();
+        long key = NO_LEAD_KEY;
+        long request = MeshTask.NO_REQUEST;
+        if (holder != null && holder.isBuilding()) {
+            key = holder.getKey();
+            request = holder.getRequest();
+        }
+
+        if (key == leadKey && request == leadRequest) {
+            return;
+        }
+
+        leadKey = key;
+        leadRequest = request;
+        builds.leadBuild(key, request);
     }
 
     private void remember(CameraFrame camera, long walk) {
@@ -504,11 +586,11 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         lastEyeY = camera.eyeY();
         lastEyeZ = camera.eyeZ();
         lastViewProjection.set(camera.viewProjection());
-        horizonBounded = horizon.bounded();
-        walks = walk;
+        isHorizonBounded = horizon.isBounded();
+        walkCount = walk;
     }
 
-    private boolean still(CameraFrame camera) {
+    private boolean isStill(CameraFrame camera) {
         double dx = camera.eyeX() - lastEyeX;
         double dy = camera.eyeY() - lastEyeY;
         double dz = camera.eyeZ() - lastEyeZ;
@@ -518,11 +600,11 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     }
 
     private void pruneStaleChildren(TreeNode node) {
-        int stale = node.requestedOctants() & ~node.occupancy();
+        int stale = node.getRequestedOctants() & ~node.getOccupancy();
 
         while (stale != 0) {
             int octant = Integer.numberOfTrailingZeros(stale);
-            TreeNode child = node.child(octant);
+            TreeNode child = node.getChild(octant);
             if (child != null) {
                 evict(child);
             } else {
@@ -537,30 +619,30 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         evict(node, false);
     }
 
-    private void evict(TreeNode node, boolean underPressure) {
+    private void evict(TreeNode node, boolean isCleanerEviction) {
         nodes.remove(node, removed -> {
-            if (underPressure) {
+            if (isCleanerEviction) {
                 churn.removed(removed);
             }
 
-            if (removed.mesh() != null) {
-                batch.evict(removed.key());
+            if (removed.getMesh() != null) {
+                batch.evict(removed.getKey());
             }
 
-            if (removed.building() && !removed.isRoot()) {
+            if (removed.isBuilding() && !removed.isRoot()) {
                 dispatch.settle(removed);
             }
 
-            CellHandle pending = removed.pending();
+            CellHandle pending = removed.getPending();
             if (pending != null) {
-                builds.release(pending, removed.pendingReferences());
+                builds.release(pending, removed.getPendingReferenceCount());
             }
         });
-        treeChanged = true;
+        hasTreeChanged = true;
     }
 
     private void publish() {
-        if (!batch.isEmpty() && batches.offer(batch)) {
+        if (!batch.isEmpty() && batches.tryOffer(batch)) {
             batch = new TreeBatch();
         }
 
@@ -568,10 +650,10 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     }
 
     private void followRefining() {
-        boolean refining = dispatch.refining();
-        if (refining != urgent) {
-            urgent = refining;
-            builds.urgent(refining);
+        boolean isRefining = dispatch.isRefining();
+        if (isRefining != isUrgent) {
+            isUrgent = isRefining;
+            builds.urgent(isRefining);
         }
     }
 
@@ -580,12 +662,12 @@ public final class TreeManager implements CellChangeListener, MeshListener {
         public void added(int cellX, int cellZ) {
             for (int cellY = 0; cellY < extent.heightCells(); cellY++) {
                 TreeNode root = nodes.root(CellKey.pack(DetailLevel.MAX, cellX, cellY, cellZ));
-                if (root.mesh() == null && !root.building()) {
+                if (root.getMesh() == null && !root.isBuilding()) {
                     dispatch.build(root, dispatch.priority(root, camera), false);
                 }
             }
 
-            treeChanged = true;
+            hasTreeChanged = true;
         }
 
         @Override

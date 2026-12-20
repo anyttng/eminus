@@ -57,7 +57,7 @@ public final class BeamSet {
             beams.put(pos, copy);
             changed(pos);
         }
-        writes.execute(this::writeOne);
+        writes.execute(this::tryWriteOne);
     }
 
     public void remove(long pos) {
@@ -68,10 +68,10 @@ public final class BeamSet {
 
             changed(pos);
         }
-        writes.execute(this::writeOne);
+        writes.execute(this::tryWriteOne);
     }
 
-    public boolean holds(long pos) {
+    public boolean isHolding(long pos) {
         synchronized (lock) {
             return beams.containsKey(pos);
         }
@@ -108,9 +108,9 @@ public final class BeamSet {
     }
 
     public void flush() {
-        boolean more = true;
-        while (more) {
-            more = writeOne();
+        boolean hasMore = true;
+        while (hasMore) {
+            hasMore = tryWriteOne();
         }
     }
 
@@ -119,7 +119,7 @@ public final class BeamSet {
         dirty.add(pos);
     }
 
-    private boolean writeOne() {
+    private boolean tryWriteOne() {
         synchronized (writing) {
             long pos;
             List<BeamSection> current;

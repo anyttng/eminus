@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 public final class ColumnCoverage {
-    public static final int GRID_SIDE = DetailLevel.VOXELS_PER_SIDE + 2;
+    public static final int GRID_SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE + 2;
 
     private static final int CHUNK_SHIFT = 4;
     private static final int OUTSIDE = 1;
@@ -19,23 +19,23 @@ public final class ColumnCoverage {
 
     @FunctionalInterface
     public interface Loader {
-        void load(long chunk, int lowestLevel, boolean current);
+        void load(long chunk, int lowestLevel, boolean isCurrent);
     }
 
     private final Long2IntOpenHashMap lowest = new Long2IntOpenHashMap();
     private final LongOpenHashSet outdated = new LongOpenHashSet();
     private final int storedLevel;
     private final Persistence persistence;
-    private final boolean everything;
+    private final boolean isCoveringEverything;
 
     public ColumnCoverage(int storedLevel, Persistence persistence) {
         this(storedLevel, persistence, false);
     }
 
-    private ColumnCoverage(int storedLevel, Persistence persistence, boolean everything) {
+    private ColumnCoverage(int storedLevel, Persistence persistence, boolean isCoveringEverything) {
         this.storedLevel = storedLevel;
         this.persistence = persistence;
-        this.everything = everything;
+        this.isCoveringEverything = isCoveringEverything;
         lowest.defaultReturnValue(UNCOVERED);
     }
 
@@ -47,14 +47,14 @@ public final class ColumnCoverage {
         return (long) chunkX << Z_BITS | (chunkZ & Z_MASK);
     }
 
-    public synchronized void load(long chunk, int lowestLevel, boolean current) {
+    public synchronized void load(long chunk, int lowestLevel, boolean isCurrent) {
         lowest.put(chunk, Math.min(lowest.get(chunk), lowestLevel));
-        if (!current) {
+        if (!isCurrent) {
             outdated.add(chunk);
         }
     }
 
-    public synchronized boolean cover(int chunkX, int chunkZ) {
+    public synchronized boolean tryCover(int chunkX, int chunkZ) {
         long chunk = pack(chunkX, chunkZ);
         int held = lowest.get(chunk);
         if (!outdated.remove(chunk) && held <= storedLevel) {
@@ -65,8 +65,8 @@ public final class ColumnCoverage {
         return true;
     }
 
-    public synchronized boolean covers(int chunkX, int chunkZ) {
-        if (everything) {
+    public synchronized boolean isCovering(int chunkX, int chunkZ) {
+        if (isCoveringEverything) {
             return true;
         }
 
@@ -74,8 +74,8 @@ public final class ColumnCoverage {
         return lowest.get(chunk) <= storedLevel && !outdated.contains(chunk);
     }
 
-    public synchronized boolean holds(int chunkX, int chunkZ) {
-        return everything || lowest.get(pack(chunkX, chunkZ)) <= storedLevel;
+    public synchronized boolean isHolding(int chunkX, int chunkZ) {
+        return isCoveringEverything || lowest.get(pack(chunkX, chunkZ)) <= storedLevel;
     }
 
     public void persist(int chunkX, int chunkZ) {
@@ -89,14 +89,14 @@ public final class ColumnCoverage {
 
             for (int z = -OUTSIDE; z <= DetailLevel.VOXELS_PER_SIDE; z++) {
                 int chunkZ = CellFrame.blockZOf(key, z) >> CHUNK_SHIFT;
-                grid[index(x, z)] = everything || lowest.get(pack(chunkX, chunkZ)) <= level;
+                grid[index(x, z)] = isCoveringEverything || lowest.get(pack(chunkX, chunkZ)) <= level;
             }
         }
     }
 
-    public synchronized boolean missingColumns(long key) {
+    public synchronized boolean hasMissingColumns(long key) {
         int level = CellKey.level(key);
-        if (everything || level == DetailLevel.MAX) {
+        if (isCoveringEverything || level == DetailLevel.MAX) {
             return false;
         }
 
@@ -115,6 +115,6 @@ public final class ColumnCoverage {
     }
 
     public static int index(int voxelX, int voxelZ) {
-        return (voxelX + OUTSIDE) * GRID_SIDE + voxelZ + OUTSIDE;
+        return (voxelX + OUTSIDE) * GRID_SIDE_VOXELS + voxelZ + OUTSIDE;
     }
 }

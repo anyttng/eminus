@@ -8,9 +8,9 @@ final class ServiceSelector {
     static final int NONE = -1;
 
     interface Selectable {
-        int weight();
+        int getWeight();
 
-        boolean ready();
+        boolean isReady();
     }
 
     private int[] credits = new int[0];
@@ -22,8 +22,8 @@ final class ServiceSelector {
 
         int readyWeight = 0;
         for (Selectable service : services) {
-            if (service.ready()) {
-                readyWeight += service.weight();
+            if (service.isReady()) {
+                readyWeight += service.getWeight();
             }
         }
 
@@ -37,11 +37,11 @@ final class ServiceSelector {
 
         for (int index = 0; index < services.size(); index++) {
             Selectable service = services.get(index);
-            if (!service.ready()) {
+            if (!service.isReady()) {
                 continue;
             }
 
-            int effective = Math.max(service.weight(), floor);
+            int effective = Math.max(service.getWeight(), floor);
             credits[index] += effective;
             total += effective;
 

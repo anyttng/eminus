@@ -30,7 +30,7 @@ public final class IndirectCommands implements AutoCloseable {
                 capacity);
     }
 
-    public int capacity() {
+    public int getCapacity() {
         return capacity;
     }
 
@@ -39,7 +39,7 @@ public final class IndirectCommands implements AutoCloseable {
         gpu.write(buffer, START_OF_BUFFER, commands.buffer());
     }
 
-    public Buffer buffer() {
+    public Buffer getBuffer() {
         return buffer;
     }
 

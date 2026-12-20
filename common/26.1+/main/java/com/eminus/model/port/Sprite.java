@@ -1,31 +1,31 @@
 package com.eminus.model.port;
 
 public interface Sprite {
-    int width();
+    int getWidthTexels();
 
-    int height();
+    int getHeightTexels();
 
-    float u0();
+    float getU0();
 
-    float u1();
+    float getU1();
 
-    float v0();
+    float getV0();
 
-    float v1();
+    float getV1();
 
-    int[] argb();
+    int[] readArgb();
 
     MipStrategy mipStrategy();
 
     float alphaCutoffBias();
 
     default int index(float u, float v) {
-        return texel(v, v0(), v1(), height()) * width() + texel(u, u0(), u1(), width());
+        return texel(v, getV0(), getV1(), getHeightTexels()) * getWidthTexels() + texel(u, getU0(), getU1(), getWidthTexels());
     }
 
-    private static int texel(float coordinate, float start, float end, int size) {
+    private static int texel(float coordinate, float start, float end, int sizeTexels) {
         float span = end - start;
-        int index = span == 0.0F ? 0 : (int) ((coordinate - start) / span * size);
-        return Math.clamp(index, 0, size - 1);
+        int index = span == 0.0F ? 0 : (int) ((coordinate - start) / span * sizeTexels);
+        return Math.clamp(index, 0, sizeTexels - 1);
     }
 }

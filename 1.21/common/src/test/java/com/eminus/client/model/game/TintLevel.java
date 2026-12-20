@@ -35,7 +35,7 @@ record TintLevel(int biome) implements BlockAndTintGetter, TintBiome {
     }
 
     @Override
-    public boolean positional() {
+    public boolean isPositional() {
         return false;
     }
 

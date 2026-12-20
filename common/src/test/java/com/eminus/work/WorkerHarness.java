@@ -17,7 +17,7 @@ public final class WorkerHarness implements AutoCloseable {
         service = pool.register(SERVICE_NAME, 1, WorkService.UNLIMITED, () -> null);
     }
 
-    public WorkService<Void> service() {
+    public WorkService<Void> getService() {
         return service;
     }
 

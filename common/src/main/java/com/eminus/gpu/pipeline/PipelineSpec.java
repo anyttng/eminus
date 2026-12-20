@@ -14,7 +14,7 @@ public record PipelineSpec(
         Location fragmentShader,
         List<Binding> bindings,
         List<Define> defines,
-        ColorTarget color,
+        @Nullable ColorTarget color,
         @Nullable DepthTest depth) {
 
     public static Builder builder(Location location, Location vertexShader, Location fragmentShader) {
@@ -24,10 +24,10 @@ public record PipelineSpec(
     public record Define(String name, @Nullable Number value) {
     }
 
-    public record ColorTarget(Format format, @Nullable Blend blend, boolean writes) {
+    public record ColorTarget(Format format, @Nullable Blend blend, boolean isWriting) {
     }
 
-    public record DepthTest(DepthCompare compare, boolean writes) {
+    public record DepthTest(DepthCompare compare, boolean isWriting) {
     }
 
     public static final class Builder {
@@ -65,19 +65,19 @@ public record PipelineSpec(
             return this;
         }
 
-        public Builder withColorTarget(Format format, @Nullable Blend blend, boolean writes) {
-            color = new ColorTarget(format, blend, writes);
+        public Builder withColorTarget(Format format, @Nullable Blend blend, boolean isWriting) {
+            color = new ColorTarget(format, blend, isWriting);
             return this;
         }
 
-        public Builder withDepthTest(DepthCompare compare, boolean writes) {
-            depth = new DepthTest(compare, writes);
+        public Builder withDepthTest(DepthCompare compare, boolean isWriting) {
+            depth = new DepthTest(compare, isWriting);
             return this;
         }
 
         public PipelineSpec build() {
-            if (color == null) {
-                throw new IllegalStateException("Pipeline " + location + " declares no color target");
+            if (color == null && depth == null) {
+                throw new IllegalStateException("Pipeline " + location + " declares neither a color nor a depth target");
             }
 
             return new PipelineSpec(location, vertexShader, fragmentShader, List.copyOf(bindings),

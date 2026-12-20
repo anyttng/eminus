@@ -43,9 +43,9 @@ final class PackAlphaTest {
 
     private static @Nullable AlphaCut irisCut(ProgramSet programSet, PackProgram.Kind kind) {
         Optional<ProgramSource> program = GameProgram.resolve(programSet, kind);
-        boolean irisTests = program.flatMap(ProgramSource::getFragmentSource).map(IrisAlphaTestRule::applies)
+        boolean isIrisTesting = program.flatMap(ProgramSource::getFragmentSource).map(IrisAlphaTestRule::isApplicable)
                 .orElse(true);
-        AlphaTest test = irisTests ? program.flatMap(source -> source.getDirectives().getAlphaTestOverride())
+        AlphaTest test = isIrisTesting ? program.flatMap(source -> source.getDirectives().getAlphaTestOverride())
                 .orElse(GameProgram.alphaTest(kind)) : AlphaTest.ALWAYS;
         return test.function() == AlphaTestFunction.ALWAYS ? null
                 : new AlphaCut(compare(test.function()), test.reference());

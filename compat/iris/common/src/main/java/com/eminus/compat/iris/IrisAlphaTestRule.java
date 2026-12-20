@@ -12,14 +12,14 @@ final class IrisAlphaTestRule {
     private IrisAlphaTestRule() {
     }
 
-    static boolean applies(String fragmentSource) {
+    static boolean isApplicable(String fragmentSource) {
         Matcher version = VERSION.matcher(fragmentSource);
         if (!version.find()) {
             return false;
         }
         String profile = version.group(2);
-        boolean patchedAsCompatibility = !CORE_PROFILE.equals(profile)
+        boolean isPatchedAsCompatibility = !CORE_PROFILE.equals(profile)
                 && (Integer.parseInt(version.group(1)) < FIRST_CORE_VERSION || profile != null);
-        return patchedAsCompatibility && FIRST_OUTPUT.matcher(fragmentSource).find();
+        return isPatchedAsCompatibility && FIRST_OUTPUT.matcher(fragmentSource).find();
     }
 }

@@ -10,29 +10,29 @@ import org.jspecify.annotations.Nullable;
 public final class BeamWatch {
     public static final int LEVEL_PERIOD_TICKS = 80;
 
-    private boolean scanned;
-    private boolean settled;
+    private boolean hasScanned;
+    private boolean isSettled;
     private @Nullable List<BeamSection> reported;
 
-    public boolean settles(long gameTime, boolean scanEnded) {
-        if (!settled && scanned && gameTime % LEVEL_PERIOD_TICKS == 0L) {
-            settled = true;
+    public boolean trySettle(long gameTimeTicks, boolean hasScanEnded) {
+        if (!isSettled && hasScanned && gameTimeTicks % LEVEL_PERIOD_TICKS == 0L) {
+            isSettled = true;
         }
-        if (scanEnded) {
-            scanned = true;
+        if (hasScanEnded) {
+            hasScanned = true;
         }
 
-        return settled;
+        return isSettled;
     }
 
     public void unsettle() {
-        scanned = false;
-        settled = false;
+        hasScanned = false;
+        isSettled = false;
     }
 
     public @Nullable List<BeamSection> changed(List<BeaconBlockEntity.BeaconBeamSection> read) {
         List<BeamSection> last = reported;
-        if (last != null && same(last, read)) {
+        if (last != null && areSame(last, read)) {
             return null;
         }
 
@@ -44,7 +44,7 @@ public final class BeamWatch {
         return reported;
     }
 
-    private static boolean same(List<BeamSection> last, List<BeaconBlockEntity.BeaconBeamSection> read) {
+    private static boolean areSame(List<BeamSection> last, List<BeaconBlockEntity.BeaconBeamSection> read) {
         if (last.size() != read.size()) {
             return false;
         }
@@ -52,7 +52,7 @@ public final class BeamWatch {
         for (int index = 0; index < last.size(); index++) {
             BeamSection was = last.get(index);
             BeaconBlockEntity.BeaconBeamSection now = read.get(index);
-            if (was.argb() != now.getColor() || was.height() != now.getHeight()) {
+            if (was.argb() != now.getColor() || was.heightBlocks() != now.getHeight()) {
                 return false;
             }
         }

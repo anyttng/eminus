@@ -4,5 +4,5 @@ import org.jspecify.annotations.Nullable;
 
 @FunctionalInterface
 public interface MeshSlots {
-    @Nullable MeshSlot slot(long key);
+    @Nullable MeshSlot getSlot(long key);
 }
