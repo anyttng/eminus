@@ -73,7 +73,7 @@ Pass the position relative to the camera, as `gbufferModelViewInverse` gives it,
 | `eminusLodShadowProjection` | `mat4` | Takes that view into the map's clip space, as `shadowProjection` does for your map. |
 | `eminusLodShadowDistance` | `int` | Half the map's width in blocks, `0` on a frame with no map. |
 
-To filter the map your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first.
+To filter the map your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first. The map holds the LOD's opaque and cutout faces alone. Read translucent casters from your own `shadowtex0`, for the shadow's color and for any depth your blocker search takes.
 
 The map covers the square your shadow map covers, at its resolution. A pack whose `shadowFov` makes its shadow projection perspective gets no map.
 
