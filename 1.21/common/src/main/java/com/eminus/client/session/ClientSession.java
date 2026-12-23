@@ -150,6 +150,12 @@ public final class ClientSession {
         }
     }
 
+    public static void captureLevelView(Matrix4fc levelView) {
+        if (renderer != null) {
+            renderer.captureLevelView(levelView);
+        }
+    }
+
     public static void drawFarLayer() {
         FarRenderer drawn = ownTargetRenderer();
         if (drawn != null) {

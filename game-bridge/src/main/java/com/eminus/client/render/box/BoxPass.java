@@ -149,24 +149,24 @@ public final class BoxPass implements AutoCloseable {
         return target;
     }
 
-    public void drawFar(FarTarget target, Matrix4fc farViewProjection, GameFrame game) {
+    public void drawFar(FarTarget target, Matrix4fc farViewProjection, Matrix4fc view, GameFrame game) {
         if (count == 0) {
             return;
         }
 
-        write(farUniform, farViewProjection, game, NO_NEAR_PLANE, NO_FOG, 0.0F, 0.0F);
+        write(farUniform, farViewProjection, view, game, NO_NEAR_PLANE, NO_FOG, 0.0F, 0.0F);
         draw(far, farUniform, PassSpec.of(FAR_LABEL, target.getColor(), null)
                 .withDepth(target.getDepth(), OptionalDouble.empty()));
     }
 
-    public void drawNear(Texture color, Texture depth, Matrix4fc gameViewProjection, GameFrame game,
+    public void drawNear(Texture color, Texture depth, Matrix4fc gameViewProjection, Matrix4fc view, GameFrame game,
             float nearPlane) {
         if (count == 0) {
             return;
         }
 
         GameFog fog = game.fog();
-        write(nearUniform, gameViewProjection, game, nearPlane, fog.color(), fog.environmentalStart(),
+        write(nearUniform, gameViewProjection, view, game, nearPlane, fog.color(), fog.environmentalStart(),
                 fog.environmentalEnd());
         draw(near, nearUniform, PassSpec.of(NEAR_LABEL, color, null).withDepth(depth, OptionalDouble.empty()));
     }
@@ -189,7 +189,7 @@ public final class BoxPass implements AutoCloseable {
         }
     }
 
-    private void write(Buffer uniform, Matrix4fc viewProjection, GameFrame game, float nearPlane,
+    private void write(Buffer uniform, Matrix4fc viewProjection, Matrix4fc view, GameFrame game, float nearPlane,
             Vector4fc fogColor, float fogStart, float fogEnd) {
         CameraOrigin camera = CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ());
         FaceShade shade = game.shade();
@@ -197,7 +197,7 @@ public final class BoxPass implements AutoCloseable {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer written = BLOCK.into(stack.malloc(SIZE_BYTES))
                     .putMat4(PROJ_VIEW, viewProjection)
-                    .putMat4(VIEW, game.viewRotation())
+                    .putMat4(VIEW, view)
                     .putVec4(FOG_COLOR, fogColor)
                     .putIVec3(CAMERA_BLOCK_POS, camera.blockX(), camera.blockY(), camera.blockZ())
                     .putVec3(CAMERA_OFFSET, camera.offsetX(), camera.offsetY(), camera.offsetZ())

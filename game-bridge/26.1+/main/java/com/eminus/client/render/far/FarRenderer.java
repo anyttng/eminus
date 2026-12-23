@@ -91,7 +91,7 @@ public final class FarRenderer implements AutoCloseable {
     private final DrawCommands commands = new DrawCommands(START_COMMANDS);
     private final MeshOrder order = new MeshOrder();
     private final FarProjection projection = new FarProjection();
-    private final LevelProjection levelProjection = new LevelProjection();
+    private final LevelMatrices levelMatrices = new LevelMatrices();
     private final Matrix4f farProjection = new Matrix4f();
     private final Matrix4f farViewProjection = new Matrix4f();
     private final Matrix4f gameViewProjection = new Matrix4f();
@@ -215,7 +215,11 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     public void captureLevelProjection(Matrix4fc levelProjection, Matrix4fc cameraProjection) {
-        this.levelProjection.capture(levelProjection, cameraProjection);
+        levelMatrices.captureProjection(levelProjection, cameraProjection);
+    }
+
+    public void captureLevelView(Matrix4fc levelView) {
+        levelMatrices.captureView(levelView);
     }
 
     public boolean isDetailLimited() {
@@ -254,10 +258,11 @@ public final class FarRenderer implements AutoCloseable {
                 translucent.draw(target, arena, models, lightmap, atlas, indirect.getBuffer(), commands.getOpaqueCount(),
                         commands.getTranslucentCount(), frame.getBuffer(), nearSections.getTexels());
             }
-            overlays.drawFar(target, farViewProjection, game);
+            overlays.drawFar(target, farViewProjection, levelMatrices.getView(), game);
             composite.draw(target, main, mainDepth, farViewProjection, gameViewProjection, fog, fogColor);
         }
-        overlays.drawNear(main, mainDepth, gameViewProjection, game, NearPlane.blocks(game.renderDistanceChunks()));
+        overlays.drawNear(main, mainDepth, gameViewProjection, levelMatrices.getView(), game,
+                NearPlane.blocks(game.renderDistanceChunks()));
     }
 
     public @Nullable FarDraw packFrame(Minecraft client) {
@@ -425,19 +430,19 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     private void project(GameFrame game, Texture main) {
-        projection.projection(NearPlane.blocks(game.renderDistanceChunks()), game.fovDegrees(), levelProjection.getFold(),
+        projection.projection(NearPlane.blocks(game.renderDistanceChunks()), game.fovDegrees(), levelMatrices.getFold(),
                 main.getWidthTexels(), main.getHeightTexels(), farProjection);
-        farViewProjection.set(farProjection).mul(game.viewRotation());
-        FarProjection.gameViewProjection(levelProjection.getProjection(), game.viewRotation(), gameViewProjection);
+        farViewProjection.set(farProjection).mul(levelMatrices.getView());
+        FarProjection.gameViewProjection(levelMatrices.getProjection(), levelMatrices.getView(), gameViewProjection);
     }
 
     private void postWalk(Minecraft client, GameFrame game, Texture main, Settings settings) {
         frameCount++;
-        Quaternionf rotation = game.viewRotation().getNormalizedRotation(new Quaternionf());
+        Quaternionf rotation = game.cameraRotation().getNormalizedRotation(new Quaternionf());
         float marginRadians = turnMargin.frame(rotation);
         Matrix4f walkViewProjection = projection.walkViewProjection(NearPlane.blocks(game.renderDistanceChunks()),
-                game.fovDegrees(), marginRadians, levelProjection.getFold(), game.viewRotation(), main.getWidthTexels(), main.getHeightTexels(),
-                new Matrix4f());
+                game.fovDegrees(), marginRadians, levelMatrices.getFold(), levelMatrices.getView(),
+                main.getWidthTexels(), main.getHeightTexels(), new Matrix4f());
 
         ClientLevel level = Objects.requireNonNull(client.level, "a far frame steps with a level");
         tree.frame(new CameraFrame(game.eyeX(), game.eyeY(), game.eyeZ(), walkViewProjection,
@@ -486,12 +491,12 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     private void writeFrame(GameFrame game, Settings settings) {
-        frame.write(farViewProjection, game.viewRotation(), runtime.getFrame().getMinBlockY(),
+        frame.write(farViewProjection, levelMatrices.getView(), runtime.getFrame().getMinBlockY(),
                 models.getAtlas(), nearSections.getSections(), game.shade(), game.hasSmoothLighting(), game.hasRgss(),
                 game.anisotropy(), CameraOrigin.of(game.eyeX(), game.eyeY(), game.eyeZ()), target.getWidthPixels(),
                 target.getHeightPixels(), cuts);
         draw.frame(indirect.getBuffer(), commands.getOpaqueCount(), commands.getTranslucentCount(), gpu.getLightmap(),
-                FarQuads.atlasSampler(game.terrainFilter()), farProjection, game.viewRotation(),
+                FarQuads.atlasSampler(game.terrainFilter()), farProjection, levelMatrices.getView(),
                 FarDistance.cellsToBlocks(settings.farRenderCells()));
     }
 

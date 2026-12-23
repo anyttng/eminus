@@ -49,13 +49,14 @@ final class FarOverlays implements AutoCloseable {
         beams.update(runtime.getBeams(), level, game);
     }
 
-    void drawFar(FarTarget target, Matrix4fc farViewProjection, GameFrame game) {
-        boxes.drawFar(target, farViewProjection, game);
+    void drawFar(FarTarget target, Matrix4fc farViewProjection, Matrix4fc view, GameFrame game) {
+        boxes.drawFar(target, farViewProjection, view, game);
         beams.draw(target, farViewProjection, game);
     }
 
-    void drawNear(Texture color, Texture depth, Matrix4fc gameViewProjection, GameFrame game, float nearPlane) {
-        boxes.drawNear(color, depth, gameViewProjection, game, nearPlane);
+    void drawNear(Texture color, Texture depth, Matrix4fc gameViewProjection, Matrix4fc view, GameFrame game,
+            float nearPlane) {
+        boxes.drawNear(color, depth, gameViewProjection, view, game, nearPlane);
     }
 
     @Override

@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 import org.jspecify.annotations.Nullable;
 
@@ -59,6 +60,11 @@ public class LevelRendererMixin {
     private void executeClassicTransparency(ChunkSectionsToRender chunkSectionsToRender,
             ChunkSectionsToRender.@Nullable ImprovedFogTextures improvedFogTextures,
             FeatureRenderDispatcher.PreparedFrame featureFrame, RenderPass renderPass, boolean hasWaterMask) {
+    }
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void eminus$captureLevelView(CallbackInfo callback, @Local(argsOnly = true) CameraRenderState cameraState) {
+        ClientSession.captureLevelView(cameraState.viewRotationMatrix);
     }
 
     @WrapOperation(method = MAIN_PASS, at = @At(value = "INVOKE", target = CLASSIC_TRANSPARENCY))

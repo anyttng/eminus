@@ -15,6 +15,7 @@
     "GameRendererMixin",
     "GlDeviceAccessor",
     "GpuDeviceAccessor",
+    "LevelRendererMixin",
     "MinecraftMixin",
     "SpriteContentsAccessor",
     "StairBlockAccessor",

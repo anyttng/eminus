@@ -6,7 +6,7 @@ public record GameFrame(
         double eyeX,
         double eyeY,
         double eyeZ,
-        Matrix4fc viewRotation,
+        Matrix4fc cameraRotation,
         float fovDegrees,
         boolean isCameraInAir,
         GameFog fog,

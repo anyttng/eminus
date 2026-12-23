@@ -23,6 +23,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
@@ -43,6 +44,11 @@ public class LevelRendererMixin {
     @Shadow
     private void executeClassicTransparency(ChunkSectionsToRender chunkSectionsToRender,
             FeatureRenderDispatcher.PreparedFrame featureFrame, RenderPass renderPass) {
+    }
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void eminus$captureLevelView(CallbackInfo callback, @Local(argsOnly = true) CameraRenderState cameraState) {
+        ClientSession.captureLevelView(cameraState.viewRotationMatrix);
     }
 
     // The far layer needs its own passes between solid and translucent terrain, which 26.3 draws in one open pass.

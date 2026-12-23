@@ -26,11 +26,12 @@ public class GameRendererMixin {
             + "Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V";
 
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = LEVEL_RENDER))
-    private void eminus$captureLevelProjection(LevelRenderer renderer, DeltaTracker deltaTracker,
+    private void eminus$captureLevelMatrices(LevelRenderer renderer, DeltaTracker deltaTracker,
             boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture,
             Matrix4f viewRotation, Matrix4f levelProjection, Operation<Void> original, @Local double fov) {
         GameFrames.captureFov(fov);
         ClientSession.captureLevelProjection(levelProjection, gameRenderer.getProjectionMatrix(fov));
+        ClientSession.captureLevelView(viewRotation);
         original.call(renderer, deltaTracker, renderBlockOutline, camera, gameRenderer, lightTexture, viewRotation,
                 levelProjection);
     }
