@@ -190,6 +190,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
         GameHandles.Bindings game = GameHandles.bindings();
         GameHandles.bindFramebuffers(copyRead, copyDraw);
+        GameHandles.scissor(targetX, targetY, widthTexels, heightTexels);
         attachCopy(GL30C.GL_READ_FRAMEBUFFER, ((OpenGlTexture) source).getId(), mip);
         attachCopy(GL30C.GL_DRAW_FRAMEBUFFER, ((OpenGlTexture) target).getId(), mip);
         GL30C.glBlitFramebuffer(sourceX, sourceY, sourceX + widthTexels, sourceY + heightTexels, targetX, targetY,
@@ -303,6 +304,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
         GameHandles.Bindings game = GameHandles.bindings();
         GameHandles.bindFramebuffers(framebuffer(carrier, (OpenGlTexture) from),
                 framebuffer(carrier, (OpenGlTexture) to));
+        GameHandles.scissor(0, 0, to.getWidthTexels(), to.getHeightTexels());
         GL30C.glBlitFramebuffer(0, 0, from.getWidthTexels(), from.getHeightTexels(), 0, 0, to.getWidthTexels(), to.getHeightTexels(),
                 GL11C.GL_DEPTH_BUFFER_BIT, GL11C.GL_NEAREST);
         GameHandles.restore(game);

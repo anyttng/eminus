@@ -1,7 +1,5 @@
 package com.eminus.client.gpu.opengl;
 
-import java.nio.IntBuffer;
-
 import com.eminus.gpu.buffer.Buffer;
 import com.eminus.gpu.buffer.TexelView;
 import com.eminus.gpu.pass.Pass;
@@ -34,45 +32,19 @@ final class OpenGlPass implements Pass {
     private static final int NO_TARGETS = 0;
     private static final int ONE_TARGET = 1;
 
-    private static final int RECT_INTS = 4;
-    private static final int RECT_X = 0;
-    private static final int RECT_Y = 1;
-    private static final int RECT_WIDTH = 2;
-    private static final int RECT_HEIGHT = 3;
-
     private final OpenGlGpu gpu;
     private final int colorTargetCount;
-    private final Found found;
+    private final FoundArea found;
     private @Nullable OpenGlPipeline pipeline;
 
-    private record Found(int viewportX, int viewportY, int viewportWidthPixels, int viewportHeightPixels, boolean isScissored,
-            int scissorX, int scissorY, int scissorWidthPixels, int scissorHeightPixels) {
-        static Found now() {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer viewport = stack.mallocInt(RECT_INTS);
-                IntBuffer scissor = stack.mallocInt(RECT_INTS);
-                GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, viewport);
-                GL11C.glGetIntegerv(GL11C.GL_SCISSOR_BOX, scissor);
-                return new Found(viewport.get(RECT_X), viewport.get(RECT_Y), viewport.get(RECT_WIDTH),
-                        viewport.get(RECT_HEIGHT), GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST), scissor.get(RECT_X),
-                        scissor.get(RECT_Y), scissor.get(RECT_WIDTH), scissor.get(RECT_HEIGHT));
-            }
-        }
-
-        void restore() {
-            GameHandles.viewport(viewportX, viewportY, viewportWidthPixels, viewportHeightPixels);
-            GameHandles.scissor(isScissored, scissorX, scissorY, scissorWidthPixels, scissorHeightPixels);
-        }
-    }
-
-    private OpenGlPass(OpenGlGpu gpu, int colorTargetCount, Found found) {
+    private OpenGlPass(OpenGlGpu gpu, int colorTargetCount, FoundArea found) {
         this.gpu = gpu;
         this.colorTargetCount = colorTargetCount;
         this.found = found;
     }
 
     static OpenGlPass openForeign(OpenGlGpu gpu, int framebuffer, int widthPixels, int heightPixels, int colorTargetCount) {
-        Found found = Found.now();
+        FoundArea found = FoundArea.now();
         GameHandles.bindFramebuffer(framebuffer);
         GameHandles.viewport(0, 0, widthPixels, heightPixels);
         GameHandles.scissor(0, 0, widthPixels, heightPixels);
@@ -84,7 +56,7 @@ final class OpenGlPass implements Pass {
         OpenGlTexture depth = (OpenGlTexture) spec.depth();
         Texture target = spec.getTarget();
         int framebuffer = gpu.framebuffer(color, depth);
-        Found found = Found.now();
+        FoundArea found = FoundArea.now();
         GameHandles.bindFramebuffer(framebuffer);
         GameHandles.viewport(0, 0, target.getWidthTexels(), target.getHeightTexels());
         GameHandles.scissor(0, 0, target.getWidthTexels(), target.getHeightTexels());
