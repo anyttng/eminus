@@ -12,7 +12,8 @@ public record Settings(
         boolean hasFog,
         boolean hasFade,
         ShaderPackLod shaderPackLod,
-        boolean areLodAnimationsOn) {
+        boolean areLodAnimationsOn,
+        LodShadows lodShadows) {
 
     public static final boolean IS_INGESTION_ON_BY_DEFAULT = true;
     public static final LodChoice DEFAULT_LOD_CHOICE = LodChoice.ULTRA;
@@ -23,6 +24,7 @@ public record Settings(
     public static final boolean HAS_FADE_BY_DEFAULT = true;
     public static final ShaderPackLod DEFAULT_SHADER_PACK_LOD = ShaderPackLod.DEFAULT;
     public static final boolean ARE_LOD_ANIMATIONS_ON_BY_DEFAULT = true;
+    public static final LodShadows DEFAULT_LOD_SHADOWS = LodShadows.NEAR;
 
     public static final int MIN_FAR_RENDER_CELLS = 1;
     public static final int MAX_FAR_RENDER_CELLS = 64;
@@ -43,7 +45,8 @@ public record Settings(
                 HAS_FOG_BY_DEFAULT,
                 HAS_FADE_BY_DEFAULT,
                 DEFAULT_SHADER_PACK_LOD,
-                ARE_LOD_ANIMATIONS_ON_BY_DEFAULT);
+                ARE_LOD_ANIMATIONS_ON_BY_DEFAULT,
+                DEFAULT_LOD_SHADOWS);
     }
 
     public static int defaultWorkerThreadCount(int coreCount) {
@@ -56,17 +59,17 @@ public record Settings(
 
     public Settings withIngestion(boolean isIngestionOn) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withLodChoice(LodChoice value) {
         return new Settings(isIngestionOn, value, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withCustomLod(LodQuality value) {
         return new Settings(isIngestionOn, lodChoice, value, farRenderCells, workerThreadCount, detailDistance, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withEditedLod(UnaryOperator<LodQuality> edit) {
@@ -75,36 +78,41 @@ public record Settings(
 
     public Settings withFarRenderCells(int value) {
         return new Settings(isIngestionOn, lodChoice, customLod, value, workerThreadCount, detailDistance, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withWorkerThreadCount(int value) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, value, detailDistance, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withDetailDistance(DetailDistance value) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, value, hasFog, hasFade,
-                shaderPackLod, areLodAnimationsOn);
+                shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withFog(boolean hasFog) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
-                hasFade, shaderPackLod, areLodAnimationsOn);
+                hasFade, shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withFade(boolean hasFade) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
-                hasFade, shaderPackLod, areLodAnimationsOn);
+                hasFade, shaderPackLod, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withShaderPackLod(ShaderPackLod value) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
-                hasFade, value, areLodAnimationsOn);
+                hasFade, value, areLodAnimationsOn, lodShadows);
     }
 
     public Settings withLodAnimations(boolean areLodAnimationsOn) {
         return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
-                hasFade, shaderPackLod, areLodAnimationsOn);
+                hasFade, shaderPackLod, areLodAnimationsOn, lodShadows);
+    }
+
+    public Settings withLodShadows(LodShadows value) {
+        return new Settings(isIngestionOn, lodChoice, customLod, farRenderCells, workerThreadCount, detailDistance, hasFog,
+                hasFade, shaderPackLod, areLodAnimationsOn, value);
     }
 }

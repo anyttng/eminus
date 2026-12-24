@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "LOD 动画",
   "gui.eminus.settings.lod_animations.hint.on": "为 Eminus 制作的光影包可以像近处一样让 LOD 中的草、树叶和水摆动。",
   "gui.eminus.settings.lod_animations.hint.off": "LOD 中没有任何摆动，可节省其消耗的 GPU 时间。",
+  "gui.eminus.settings.lod_shadows": "LOD 阴影",
+  "gui.eminus.settings.lod_shadows.hint.near": "LOD 阴影在光影包自身阴影结束处结束，可节省 GPU 时间。",
+  "gui.eminus.settings.lod_shadows.hint.far": "为 Eminus 制作的光影包可以在 LOD 最精细的整个部分绘制阴影。",
+  "gui.eminus.settings.lod_shadows.near": "近处",
+  "gui.eminus.settings.lod_shadows.far": "远处",
   "chat.eminus.lod_version_changed": "LOD 版本已更改。你重新到访的地方会更新 LOD。"
 }

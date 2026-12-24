@@ -15,8 +15,15 @@ final class LodShadowReaders {
     }
 
     static boolean isReadBy(ProgramSet programs) {
-        return Stream.concat(graphicsSources(programs), computeSources(programs))
-                .anyMatch(LodShadowLookup::isNamedIn);
+        return sources(programs).anyMatch(LodShadowLookup::isNamedIn);
+    }
+
+    static boolean isWideReadBy(ProgramSet programs) {
+        return sources(programs).anyMatch(LodShadowLookup::isWideNamedIn);
+    }
+
+    private static Stream<String> sources(ProgramSet programs) {
+        return Stream.concat(graphicsSources(programs), computeSources(programs));
     }
 
     private static Stream<String> graphicsSources(ProgramSet programs) {

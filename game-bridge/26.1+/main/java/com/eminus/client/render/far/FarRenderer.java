@@ -38,6 +38,7 @@ import com.eminus.render.far.CompositeFog;
 import com.eminus.render.far.DrawCommands;
 import com.eminus.render.far.MeshOrder;
 import com.eminus.render.far.TurnMargin;
+import com.eminus.render.far.WideShadowReach;
 import com.eminus.render.tree.CameraFrame;
 import com.eminus.render.tree.NodeRow;
 import com.eminus.render.tree.RenderList;
@@ -338,14 +339,18 @@ public final class FarRenderer implements AutoCloseable {
     }
 
     public @Nullable LodShadowMap drawLodShadow(Minecraft client, Matrix4fc shadowView, Matrix4fc shadowProjection,
-            int resolutionTexels) {
+            int resolutionTexels, boolean areWideMapsRead) {
         if (!tryStep(client) || !isTerrainDrawn || game == null) {
             return clearLodShadow();
         }
 
         GameFrame current = game;
+        int wideReachBlocks = areWideMapsRead ? WideShadowReach.blocks(SettingsService.get().getSettings(),
+                FarProjection.focalPixels(client.options.fov().get(), gpu.getMainColor().getHeightTexels()))
+                : WideShadowReach.NONE;
         return lodShadow.tryWrite(order.getMeshes(), renderList::borderFaces, arena, runtime.getFrame(), current, models,
-                farViewProjection, shadowView, shadowProjection, resolutionTexels)
+                farViewProjection, shadowView, shadowProjection, resolutionTexels,
+                wideReachBlocks)
                 && lodShadow.tryDraw(arena, models, FarQuads.atlasSampler(current.terrainFilter()), resolutionTexels)
                 ? lodShadow : clearLodShadow();
     }

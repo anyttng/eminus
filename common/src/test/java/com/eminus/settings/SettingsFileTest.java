@@ -49,7 +49,7 @@ class SettingsFileTest {
     void anEditedValueLoadsBack() {
         Path file = configDir.resolve(SettingsService.FILE_NAME);
         Settings edited = new Settings(false, LodChoice.LOW, new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.OFF, false, CornerOcclusion.EVERY_LEVEL, true), 24, 3, DetailDistance.HIGH, false, true,
-                ShaderPackLod.DISTANT_HORIZONS, false);
+                ShaderPackLod.DISTANT_HORIZONS, false, LodShadows.FAR);
 
         SettingsFile.save(file, edited);
 
@@ -86,7 +86,7 @@ class SettingsFileTest {
     void theSavedFileCarriesTheSettingCommentsAndStillReadsBack() throws IOException {
         Path file = configDir.resolve(SettingsService.FILE_NAME);
         Settings written = new Settings(true, LodChoice.HIGH, new LodQuality(1, LeafMode.SEE_THROUGH, GrassAndFlowers.OFF, false, CornerOcclusion.EVERY_LEVEL, false), 24, 3, DetailDistance.LOW, false, false, ShaderPackLod.DEFAULT,
-                true);
+                true, LodShadows.NEAR);
 
         SettingsFile.save(file, written);
         String content = Files.readString(file, StandardCharsets.UTF_8);

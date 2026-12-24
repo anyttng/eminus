@@ -8,16 +8,17 @@ import com.eminus.settings.DetailDistance;
 import com.eminus.settings.GrassAndFlowers;
 import com.eminus.settings.LeafMode;
 import com.eminus.settings.LodChoice;
+import com.eminus.settings.LodShadows;
 import com.eminus.settings.Settings;
 import com.eminus.settings.ShaderPackLod;
 
 import org.junit.jupiter.api.Test;
 
 class FarRendererTest {
-    private static final Settings BUILT = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true);
+    private static final Settings BUILT = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR);
     @Test
     void aFarDistanceChangeResizesAndKeepsTheRenderer() {
-        Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 32, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true);
+        Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 32, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR);
 
         assertFalse(FarRenderer.shouldRecreate(BUILT, updated));
         assertTrue(FarRenderer.shouldResize(BUILT, updated));
@@ -25,7 +26,7 @@ class FarRendererTest {
 
     @Test
     void aDetailDistanceChangeResizesAndKeepsTheRenderer() {
-        Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.HIGH, true, true, ShaderPackLod.DEFAULT, true);
+        Settings updated = new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.HIGH, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR);
 
         assertFalse(FarRenderer.shouldRecreate(BUILT, updated));
         assertTrue(FarRenderer.shouldResize(BUILT, updated));
@@ -81,11 +82,11 @@ class FarRendererTest {
 
     @Test
     void aFogOrFadeChangeKeepsTheRenderer() {
-        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, false, ShaderPackLod.DEFAULT, true)));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(true, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, false, ShaderPackLod.DEFAULT, true, LodShadows.NEAR)));
     }
 
     @Test
     void anIngestionOrWorkerChangeKeepsTheRenderer() {
-        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(false, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 8, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true)));
+        assertFalse(FarRenderer.shouldRecreate(BUILT, new Settings(false, LodChoice.ULTRA, Settings.DEFAULT_CUSTOM_LOD, 16, 8, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR)));
     }
 }

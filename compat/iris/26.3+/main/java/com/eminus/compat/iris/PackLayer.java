@@ -46,6 +46,7 @@ final class PackLayer {
     private final @Nullable ShaderProperties properties;
     private final AlphaCuts overFrame;
     private final boolean isLodShadowRead;
+    private final boolean isWideLodShadowRead;
 
     private @Nullable FarRenderer builtFor;
     private @Nullable PackProgram opaque;
@@ -76,11 +77,13 @@ final class PackLayer {
             properties = null;
             overFrame = AlphaCuts.OWN;
             isLodShadowRead = false;
+            isWideLodShadowRead = false;
             return;
         }
 
         programSet = pack.getProgramSet(dimension);
         isLodShadowRead = LodShadowReaders.isReadBy(programSet);
+        isWideLodShadowRead = LodShadowReaders.isWideReadBy(programSet);
         PackPath contract = ContractPath.detect(pack, dimension, programSet);
         path = contract != null ? contract : DhPath.detect(pack, pipeline, programSet);
         properties = ((ShaderPackAccessor) pack).eminus$shaderProperties();
@@ -201,6 +204,10 @@ final class PackLayer {
     @SuppressWarnings("ReferenceEquality")
     static boolean isCastingShadow(FarRenderer renderer) {
         return current != null && current.builtFor == renderer && current.shadow != null && current.isLodShadowRead;
+    }
+
+    static boolean isWideLodShadowRead() {
+        return current != null && current.isWideLodShadowRead;
     }
 
     @SuppressWarnings("ReferenceEquality")

@@ -59,7 +59,8 @@ final class OpenGlPass implements Pass {
         FoundArea found = FoundArea.now();
         GameHandles.bindFramebuffer(framebuffer);
         GameHandles.viewport(0, 0, target.getWidthTexels(), target.getHeightTexels());
-        GameHandles.scissor(0, 0, target.getWidthTexels(), target.getHeightTexels());
+        PassSpec.Area area = spec.getArea();
+        GameHandles.scissor(area.x(), area.y(), area.widthTexels(), area.heightTexels());
         if (color != null) {
             GL20C.glDrawBuffers(GL30C.GL_COLOR_ATTACHMENT0);
         }

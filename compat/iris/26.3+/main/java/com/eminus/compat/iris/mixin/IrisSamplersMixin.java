@@ -55,6 +55,9 @@ public class IrisSamplersMixin {
                 IS_DEFAULT_SAMPLER, PackContract.MERGED_OPAQUE_DEPTH_SAMPLER);
         samplers.addTextureSampler(IrisFarViews.binding(PackContract.LOD_SHADOW_SAMPLER, IrisFarViews::getLodShadow),
                 IS_DEFAULT_SAMPLER, PackContract.LOD_SHADOW_SAMPLER, PackContract.LOD_SHADOW_LOOKUP_SAMPLER);
+        samplers.addTextureSampler(
+                IrisFarViews.binding(PackContract.LOD_SHADOW_WIDE_SAMPLER, IrisFarViews::getWideLodShadow),
+                IS_DEFAULT_SAMPLER, PackContract.LOD_SHADOW_WIDE_SAMPLER, PackContract.LOD_SHADOW_LOOKUP_WIDE_SAMPLER);
     }
 
     @ModifyArg(method = { WORLD_DEPTH_SAMPLERS, COMPOSITE_SAMPLERS },

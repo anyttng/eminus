@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "Animacje LOD",
   "gui.eminus.settings.lod_animations.hint.on": "shadery zrobione dla Eminus mogą kołysać trawę, liście i wodę w LOD tak jak w pobliżu.",
   "gui.eminus.settings.lod_animations.hint.off": "w LOD nic się nie rusza, co oszczędza czas GPU.",
+  "gui.eminus.settings.lod_shadows": "Cienie LOD",
+  "gui.eminus.settings.lod_shadows.hint.near": "cienie LOD kończą się tam, gdzie własne cienie shaderów, co oszczędza czas GPU.",
+  "gui.eminus.settings.lod_shadows.hint.far": "shadery zrobione dla Eminus mogą rysować cienie w całej najdokładniejszej części LOD.",
+  "gui.eminus.settings.lod_shadows.near": "Bliskie",
+  "gui.eminus.settings.lod_shadows.far": "Dalekie",
   "chat.eminus.lod_version_changed": "Wersja LOD się zmieniła. LOD odświeża się w miejscach, do których wracasz."
 }

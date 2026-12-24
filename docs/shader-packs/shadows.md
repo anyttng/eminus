@@ -58,23 +58,46 @@ The game log then carries one line naming the program and the reason. Ship the c
 
 ## The LOD shadow map
 
-In your `deferred` lighting, read the shadow of a pixel only the LOD drew from `eminus_lodShadow` in place of your own shadow map. Eminus draws the map only for a pack whose programs name `eminus_lodShadow` or a name beginning with `eminusLodShadow`.
+In your `deferred` lighting, read the shadow of a pixel only the LOD drew from `eminus_lodShadow` in place of your own shadow map. Eminus draws a first map as wide as your own shadow map. While the player has LOD Shadows set to Far, wide maps follow it to the end of the LOD's `level` 0. The setting is Near by default. Eminus draws a map only for a pack whose programs name `eminus_lodShadow` or a name beginning with `eminusLodShadow`, and the wide maps only for a pack that names `eminus_lodShadow` or a name beginning with `eminusLodShadowWide`.
 
 ```glsl
+float eminus_lodShadow(vec3 scenePos, vec3 normal);
 float eminus_lodShadow(vec3 scenePos);
 ```
 
-Pass the position relative to the camera, as `gbufferModelViewInverse` gives it, with the bias your own lookup adds already applied. It returns `1.0` where the point is lit and `0.0` where a LOD face shades it, read from one texel with no filtering and no bias of its own. It returns `1.0` outside the map and on a frame with no map. Call it in any program that runs after your shadow pass, `shadowcomp` included, and Eminus supplies it there. In your `shadow` programs it returns `1.0`.
+Call the first form to shade every pixel the LOD drew. Pass the position relative to the camera, as `gbufferModelViewInverse` gives it, with no bias added, and the surface's normal in the same space at length `1.0`. It reads the sharpest map that covers the point and moves the point one texel of that map along the normal.
+
+The second form reads the first map alone, which covers the square your own shadow map covers. Add the bias your own lookup adds to the position before you pass it.
+
+Both return `1.0` where the point is lit and `0.0` where a LOD face shades it, read from one texel with no filtering. They return `1.0` outside the maps they read and on a frame with no map. Call them in any program that runs after your shadow pass, `shadowcomp` included, and Eminus supplies them there. In your `shadow` programs they return `1.0`.
+
+### Reading the maps yourself
 
 | Name | Type | Meaning |
 | --- | --- | --- |
-| `eminusLodShadowTex` | `sampler2D` | The LOD's depth seen from the light, read as `shadowtex0` reads. Read it with `texelFetch`. |
-| `eminusLodShadowModelView` | `mat4` | Takes a position relative to the camera into the map's view. |
-| `eminusLodShadowProjection` | `mat4` | Takes that view into the map's clip space, as `shadowProjection` does for your map. |
-| `eminusLodShadowDistance` | `int` | Half the map's width in blocks, `0` on a frame with no map. |
+| `eminusLodShadowTex` | `sampler2D` | The first map, the LOD's depth seen from the light, read as `shadowtex0` reads. Read it with `texelFetch`. |
+| `eminusLodShadowModelView` | `mat4` | Takes a position relative to the camera into the first map's view. |
+| `eminusLodShadowProjection` | `mat4` | Takes that view into the first map's clip space, as `shadowProjection` does for your map. |
+| `eminusLodShadowDistance` | `int` | Half the first map's width in blocks, `0` on a frame with no map. |
+| `eminusLodShadowReach` | `int` | How far the maps reach in blocks, `0` on a frame with no map. Equals `eminusLodShadowDistance` with no wide map. Fade your LOD shadows out before it. |
+| `eminusLodShadowWideTex` | `sampler2D` | The wide maps in one row, map `0` at the left. Each is a square as tall as the texture. Read it with `texelFetch`. |
+| `eminusLodShadowWideCount` | `int` | How many wide maps this frame has, `0` to `4`. It is `0` while the player has LOD Shadows set to Near. |
+| `eminusLodShadowWideModelView0` to `eminusLodShadowWideModelView3` | `mat4` | Takes a position relative to the camera into that wide map's view. |
+| `eminusLodShadowWideProjection0` to `eminusLodShadowWideProjection3` | `mat4` | Takes that view into that map's own clip space, `-1` to `1` across its square alone. |
 
-To filter the map your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first. The map holds the LOD's opaque and cutout faces alone. Read translucent casters from your own `shadowtex0`, for the shadow's color and for any depth your blocker search takes.
+To filter the maps your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first. Test the first map, then the wide maps from `0` up, and read the first one that covers the point. A wide map leaves out the faces that shade only points inside the map before it, so it answers for no point an earlier map covers.
 
-The map covers the square your shadow map covers, at its resolution. A pack whose `shadowFov` makes its shadow projection perspective gets no map.
+Move the coordinates into a wide map's square before the fetch:
+
+```glsl
+int side = textureSize(eminusLodShadowWideTex, 0).y;
+ivec2 texel = ivec2(screen.xy * float(side)) + ivec2(map * side, 0);
+```
+
+Keep a filter within `8` texels of the point, and keep its samples inside the map's own square, where the next map begins. A texel is `2.0 / (projection[0][0] * side)` blocks wide, wider in each map than in the one before, so scale your bias by it.
+
+The maps hold the LOD's opaque and cutout faces alone. Read translucent casters from your own `shadowtex0`, for the shadow's color and for any depth your blocker search takes.
+
+The first map has your shadow map's resolution. A wide map has it too unless the row would not fit the graphics card's largest texture, so take its size from `textureSize`. A pack whose `shadowFov` makes its shadow projection perspective gets no map.
 
 Do not declare a name that begins with `eminus_lodShadow`.

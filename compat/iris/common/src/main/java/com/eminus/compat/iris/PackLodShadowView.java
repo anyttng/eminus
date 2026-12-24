@@ -1,6 +1,7 @@
 package com.eminus.compat.iris;
 
 import com.eminus.render.far.SnappedLightView;
+import com.eminus.render.far.WideShadowMaps;
 
 import net.irisshaders.iris.compat.dh.DHCompat;
 import net.irisshaders.iris.shaderpack.properties.PackDirectives;
@@ -23,7 +24,12 @@ public final class PackLodShadowView {
     private static final int FAR_SIDE = 1;
     private static final int BLOCKS_PER_CHUNK = 16;
 
+    private static final boolean IS_PACK_RANGE_ZERO_TO_ONE = false;
+    private static final Matrix4fc NO_MATRIX = new Matrix4f();
+
     private static final SnappedLightView LIGHT = new SnappedLightView();
+    private static final SnappedLightView WIDE_LIGHT = new SnappedLightView();
+    private static final Matrix4f WIDE_PROJECTION = new Matrix4f();
 
     private PackLodShadowView() {
     }
@@ -42,6 +48,37 @@ public final class PackLodShadowView {
             return NO_MAP;
         }
         return Math.round(LIGHT.getTexelBlocks() * directives.getShadowDirectives().getResolution() / HALVES_PER_WIDTH);
+    }
+
+    public static int reachBlocks(PackDirectives directives) {
+        int distanceBlocks = distanceBlocks(directives);
+        return distanceBlocks == NO_MAP ? NO_MAP
+                : Math.max(distanceBlocks, IrisFarState.getWideLodShadowReachBlocks());
+    }
+
+    public static int wideCount(PackDirectives directives) {
+        return distanceBlocks(directives) == NO_MAP ? NO_MAP : wideMaps(directives).getCount();
+    }
+
+    public static Matrix4fc wideView(PackDirectives directives, int map) {
+        if (map >= wideCount(directives)) {
+            return NO_MATRIX;
+        }
+        Vector3d camera = CameraUniforms.getUnshiftedCameraPosition();
+        WIDE_LIGHT.snapWide(LIGHT.getView(), wideMaps(directives).getTexelBlocks(map), camera.x, camera.y, camera.z);
+        return WIDE_LIGHT.getView();
+    }
+
+    public static Matrix4fc wideProjection(PackDirectives directives, int map) {
+        return map >= wideCount(directives) ? NO_MATRIX
+                : wideMaps(directives).projection(map, IS_PACK_RANGE_ZERO_TO_ONE, WIDE_PROJECTION);
+    }
+
+    private static WideShadowMaps wideMaps(PackDirectives directives) {
+        PackShadowDirectives shadow = directives.getShadowDirectives();
+        return WideShadowMaps.of(1.0F / packProjection(shadow).m00(),
+                IrisFarState.getWideLodShadowReachBlocks(), shadow.getResolution(),
+                IrisFarState.getMaxWideLodShadowSideTexels());
     }
 
     private static boolean trySnap(PackDirectives directives) {

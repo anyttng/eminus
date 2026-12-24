@@ -11,6 +11,7 @@ import com.eminus.settings.FarDistance;
 import com.eminus.settings.GrassAndFlowers;
 import com.eminus.settings.LodChoice;
 import com.eminus.settings.LodQuality;
+import com.eminus.settings.LodShadows;
 import com.eminus.settings.ShaderPackLod;
 
 import net.minecraft.ChatFormatting;
@@ -31,6 +32,7 @@ public final class SettingsText {
     public static final String FADE_KEY = "gui.eminus.settings.fade";
     public static final String SHADER_PACK_LOD_KEY = "gui.eminus.settings.shader_pack_lod";
     public static final String LOD_ANIMATIONS_KEY = "gui.eminus.settings.lod_animations";
+    public static final String LOD_SHADOWS_KEY = "gui.eminus.settings.lod_shadows";
     public static final String GENERAL_CATEGORY_KEY = "gui.eminus.settings.category.general";
     public static final String APPEARANCE_CATEGORY_KEY = "gui.eminus.settings.category.appearance";
     public static final String BUILDING_CATEGORY_KEY = "gui.eminus.settings.category.building";
@@ -106,6 +108,15 @@ public final class SettingsText {
         return valuesHint(SHADER_PACK_LOD_KEY, values);
     }
 
+    public static Component lodShadowsHint() {
+        List<ValueHint> values = new ArrayList<>();
+        for (LodShadows shadows : LodShadows.values()) {
+            values.add(new ValueHint(lodShadows(shadows), shadows.getKey()));
+        }
+
+        return valuesHint(LOD_SHADOWS_KEY, values);
+    }
+
     public static Component texturesHint() {
         return valuesHint(TEXTURES_KEY, List.of(new ValueHint(textures(true), FULL),
                 new ValueHint(textures(false), HALF)));
@@ -172,8 +183,10 @@ public final class SettingsText {
     }
 
     public static MutableComponent withRestart(Component hint, OptionCost cost) {
-        return Component.empty().append(hint).append(PARAGRAPH)
-                .append(Component.translatable(RESTART_KEY + cost.getRestart().getKey()).withStyle(NOTE_STYLE));
+        MutableComponent text = Component.empty().append(hint);
+        OptionCost.Restart restart = cost.getRestart();
+        return restart == null ? text : text.append(PARAGRAPH)
+                .append(Component.translatable(RESTART_KEY + restart.getKey()).withStyle(NOTE_STYLE));
     }
 
     public static Component detailDistanceHint() {
@@ -221,6 +234,10 @@ public final class SettingsText {
 
     public static Component shaderPackLod(ShaderPackLod lod) {
         return Component.translatable(SHADER_PACK_LOD_KEY + "." + lod.getKey());
+    }
+
+    public static Component lodShadows(LodShadows shadows) {
+        return Component.translatable(LOD_SHADOWS_KEY + "." + shadows.getKey());
     }
 
     public static Component farRenderDistance(int cells) {

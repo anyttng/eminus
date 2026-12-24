@@ -57,6 +57,25 @@ class ShadowCasterVolumeTest {
         assertTrue(canCast(TOWARDS_THE_CAMERA, 0.0F, 0.0F, -100.0F));
     }
 
+    @Test
+    void aBoxWhollyInsideTheInnerSquareIsLeftOut() {
+        assertFalse(canCastPast(20.0F, 19.0F));
+    }
+
+    @Test
+    void aBoxAcrossTheEdgeOfTheInnerSquareCasts() {
+        assertTrue(canCastPast(20.0F, 20.0F));
+    }
+
+    private boolean canCastPast(float innerHalfWidthBlocks, float x) {
+        Matrix4f fromAbove = new Matrix4f().rotateX(RIGHT_ANGLE);
+        ShadowSquare square = new ShadowSquare(fromAbove, fromAbove, fromAbove, ShadowSquare.SAMPLE_REACH_BLOCKS,
+                new ShadowSquare.Inner(fromAbove, innerHalfWidthBlocks));
+        return new ShadowCasterVolume().set(new Matrix4f().perspective(RIGHT_ANGLE, 1.0F, NEAR, FAR)
+                        .rotateX(RIGHT_ANGLE), DOWN, square)
+                .canCast(x - HALF, -100.0F - HALF, -HALF, x + HALF, -100.0F + HALF, HALF);
+    }
+
     private boolean canCast(Vector3f lightTravel, float x, float y, float z) {
         return new ShadowCasterVolume().set(camera, lightTravel)
                 .canCast(x - HALF, y - HALF, z - HALF, x + HALF, y + HALF, z + HALF);

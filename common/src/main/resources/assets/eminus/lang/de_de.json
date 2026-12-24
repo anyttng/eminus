@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "LOD-Animationen",
   "gui.eminus.settings.lod_animations.hint.on": "ein für Eminus gemachtes Shaderpack darf Gras, Laub und Wasser im LOD wiegen lassen wie in der Nähe.",
   "gui.eminus.settings.lod_animations.hint.off": "im LOD bewegt sich nichts, das spart GPU-Zeit.",
+  "gui.eminus.settings.lod_shadows": "LOD-Schatten",
+  "gui.eminus.settings.lod_shadows.hint.near": "LOD-Schatten enden dort, wo auch die eigenen Schatten des Shaderpacks enden, das spart GPU-Zeit.",
+  "gui.eminus.settings.lod_shadows.hint.far": "ein für Eminus gemachtes Shaderpack darf im ganzen feinsten Teil des LOD Schatten zeichnen.",
+  "gui.eminus.settings.lod_shadows.near": "Nah",
+  "gui.eminus.settings.lod_shadows.far": "Fern",
   "chat.eminus.lod_version_changed": "Die LOD-Version hat sich geändert. Das LOD wird an Orten aktualisiert, die du wieder besuchst."
 }
