@@ -21,6 +21,17 @@ struct EminusFragment {
 ivec2 eminus_cell;
 
 EminusFragment eminus_fragment() {
+#ifdef EMINUS_OVERLAP_PASS
+#ifdef DH_PROGRAM
+    bool isPastEdge = eminus_past_edge(eminus_placedUnit, vec2(1.0));
+#else
+    bool isPastEdge = (eminus_occlusion.y & EMINUS_OVERLAPS_FLAG) != 0u
+            && eminus_past_edge(eminus_occlusionPoint.xy, eminus_occlusionSize);
+#endif
+    float drawnDepth = eminus_fragment_depth();
+    eminus_store_depth(EMINUS_FARTHER(drawnDepth,
+            eminus_overlap_push(isPastEdge, eminus_face, drawnDepth, EMINUS_FARTHEST, fwidth(drawnDepth))));
+#endif
 #ifndef DH_PROGRAM
     vec2 occlusionFootprint = fwidth(eminus_occlusionPoint.xy);
 #endif
@@ -72,7 +83,7 @@ EminusFragment eminus_fragment() {
     fragment.glcolor = vec4(eminus_tint, 1.0);
 #else
     float occlusion = eminus_corner_occlusion(eminus_occlusion.x, eminus_occlusionPoint.xy, eminus_occlusionSize,
-            eminus_occlusion.y != 0u, occlusionFootprint, eminus_occlusionPoint.z);
+            (eminus_occlusion.y & EMINUS_MAIN_DIAGONAL_FLAG) != 0u, occlusionFootprint, eminus_occlusionPoint.z);
 #ifdef SEPARATE_AO
     fragment.glcolor = vec4(eminus_tint, occlusion);
 #else

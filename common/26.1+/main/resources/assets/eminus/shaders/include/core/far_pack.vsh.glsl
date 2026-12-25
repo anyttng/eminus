@@ -65,6 +65,9 @@ void eminus_vertex() {
     eminus_lmcoord = lmcoord;
     eminus_blockId = blockId;
     eminus_faceUV = vertex.faceUV;
+#ifdef DH_PROGRAM
+    eminus_placedUnit = vertex.placedUnit;
+#endif
     eminus_nearPoint = vertex.facePoint;
     eminus_voxelPoint = vertex.voxelPoint;
     eminus_viewPos = (EminusView * vec4(position, 1.0)).xyz;
@@ -84,7 +87,7 @@ void eminus_vertex() {
 #ifndef DH_PROGRAM
     eminus_occlusionPoint = vec3(vertex.occlusionPoint, vertex.occlusionInner);
     eminus_occlusionSize = vertex.occlusionSize;
-    eminus_occlusion = uvec2(vertex.occlusion, vertex.mainDiagonal ? 1u : 0u);
+    eminus_occlusion = uvec2(vertex.occlusion, eminus_quad_flags(vertex.mainDiagonal, vertex.overlaps));
 #endif
 
 #ifdef DH_PROGRAM

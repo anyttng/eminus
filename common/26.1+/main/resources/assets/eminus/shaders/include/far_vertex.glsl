@@ -25,6 +25,8 @@ struct EminusQuadVertex {
     vec2 occlusionSize;
     float occlusionInner;
     vec3 bladeNormal;
+    vec2 placedUnit;
+    bool overlaps;
 };
 
 const int EMINUS_CORNERS_PER_QUAD = 4;
@@ -444,6 +446,8 @@ EminusQuadVertex eminus_quad_vertex(int vertexId) {
     int cellBlocks = VOXELS_PER_SIDE << level;
     ivec3 origin = ivec3(cellX * cellBlocks, cellY * cellBlocks + EminusMinBlockY, cellZ * cellBlocks);
     vertex.culled = false;
+    vertex.placedUnit = unit;
+    vertex.overlaps = false;
 
     if (face >= FIRST_BLADE_FACE) {
         float slide = mix(boundsMin.x, boundsMax.x, unit.x);
@@ -467,9 +471,11 @@ EminusQuadVertex eminus_quad_vertex(int vertexId) {
                 fluid ? eminus_fluid_corners(corners, boundsMax.y) : vec4(0.0));
         vec3 voxelBase = vec3(origin - EminusCameraBlockPos) + EminusCameraOffset + (vec3(voxel) + offset) * blocks;
         int overlapFaces = int(texelFetch(EminusModelRecords, modelId * MODEL_TEXELS + OVERLAP_TEXEL).w);
-        bool overlaps = (overlapFaces & (1 << face)) != 0;
-        vec2 placedUnit = overlaps ? eminus_overlap_unit(shape, voxelBase, unit) : unit;
-        local += eminus_face_corner(shape, placedUnit, extent, vertex.occlusionPoint, vertex.occlusionInner);
+        vertex.overlaps = (overlapFaces & (1 << face)) != 0;
+        if (vertex.overlaps) {
+            vertex.placedUnit = eminus_overlap_unit(shape, voxelBase, unit);
+        }
+        local += eminus_face_corner(shape, vertex.placedUnit, extent, vertex.occlusionPoint, vertex.occlusionInner);
         vertex.occlusionSize = vec2(width, height) * blocks;
 
         // The plane's own normal, not the axis: the corners of a sloped face lie at different depths along the axis.

@@ -20,7 +20,7 @@ void main() {
     tintColor = vertex.tint;
     occlusionPoint = vec3(vertex.occlusionPoint, vertex.occlusionInner);
     occlusionSize = vertex.occlusionSize;
-    occlusionWord = uvec2(vertex.occlusion, vertex.mainDiagonal ? 1u : 0u);
+    occlusionWord = uvec2(vertex.occlusion, eminus_quad_flags(vertex.mainDiagonal, vertex.overlaps));
 
     vec4 color = far_lightmap(Lightmap, ivec2(vertex.blockLight * LIGHT_STEP, vertex.skyLight * LIGHT_STEP));
     uint shades = uint(texelFetch(EminusModelRecords, vertex.modelId * MODEL_TEXELS + SHADES_TEXEL).y);

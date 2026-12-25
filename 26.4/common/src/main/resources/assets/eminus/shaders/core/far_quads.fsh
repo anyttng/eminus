@@ -1,5 +1,6 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
+#extension GL_ARB_conservative_depth : enable
 
 #include <eminus:far_frame.glsl>
 
@@ -32,9 +33,8 @@ layout(location = 4) in vec3 nearPoint;
 #include <eminus:far_near.glsl>
 #endif
 
-#if defined(IN_FRONT_OF_OPAQUE) || defined(BEHIND_FRONT)
 #include <eminus:far_depth.glsl>
-#endif
+#include <eminus:far_overlap.glsl>
 
 #ifdef IN_FRONT_OF_OPAQUE
 uniform sampler2D EminusOpaqueDepth;
@@ -45,5 +45,14 @@ uniform sampler2D EminusFrontDepth;
 #endif
 
 layout(location = 0) out vec4 fragColor;
+
+// Without the promise the depth only moves back, the driver shades every hidden fragment.
+#if defined(GL_ARB_conservative_depth) && defined(EMINUS_OVERLAP_PASS)
+#ifdef DEPTH_REVERSED
+layout(depth_less) out float gl_FragDepth;
+#else
+layout(depth_greater) out float gl_FragDepth;
+#endif
+#endif
 
 #include <eminus:core/far_quads.fsh.glsl>

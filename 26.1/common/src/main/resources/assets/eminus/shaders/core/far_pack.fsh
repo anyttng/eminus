@@ -12,14 +12,19 @@ uniform usamplerBuffer EminusNearSections;
 #moj_import <eminus:far_near.glsl>
 #moj_import <eminus:far_corners.glsl>
 #moj_import <eminus:far_alpha.glsl>
+#moj_import <eminus:far_overlap.glsl>
 #ifdef PACK_SHADOW_PROGRAM
 #moj_import <eminus:far_pack_inputs.glsl>
 #endif
 
 #ifdef EMINUS_DEPTH_REVERSED
 #define EMINUS_NEARER(a, b) ((a) > (b))
+#define EMINUS_FARTHER(depth, bias) ((depth) - (bias))
+#define EMINUS_FARTHEST 0.0
 #else
 #define EMINUS_NEARER(a, b) ((a) < (b))
+#define EMINUS_FARTHER(depth, bias) ((depth) + (bias))
+#define EMINUS_FARTHEST 1.0
 #endif
 
 #ifdef IN_FRONT_OF_OPAQUE
@@ -28,6 +33,10 @@ uniform sampler2D EminusOpaqueDepth;
 
 float eminus_fragment_depth() {
     return gl_FragCoord.z;
+}
+
+void eminus_store_depth(float depth) {
+    gl_FragDepth = depth;
 }
 
 #ifdef BEHIND_FRONT
@@ -48,7 +57,9 @@ flat in ivec3 eminus_cellOrigin;
 flat in int eminus_face;
 flat in float eminus_emission;
 flat in int eminus_blockId;
-#ifndef DH_PROGRAM
+#ifdef DH_PROGRAM
+in vec2 eminus_placedUnit;
+#else
 in vec3 eminus_occlusionPoint;
 flat in vec2 eminus_occlusionSize;
 flat in uvec2 eminus_occlusion;

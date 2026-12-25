@@ -117,7 +117,7 @@ public final class OpaquePass implements AutoCloseable {
     }
 
     private static PipelineSpec target(PipelineSpec.Builder builder, DepthConvention depth) {
-        return builder.withDefine("FULL_COVERAGE")
+        return depth.define(builder).withDefine("FULL_COVERAGE")
                 .withColorTarget(FarTarget.COLOR_FORMAT, null, true)
                 .withDepthTest(depth.compare(), true)
                 .build();
