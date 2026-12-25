@@ -85,6 +85,8 @@ Both return `1.0` where the point is lit and `0.0` where a LOD face shades it, r
 | `eminusLodShadowWideModelView0` to `eminusLodShadowWideModelView3` | `mat4` | Takes a position relative to the camera into that wide map's view. |
 | `eminusLodShadowWideProjection0` to `eminusLodShadowWideProjection3` | `mat4` | Takes that view into that map's own clip space, `-1` to `1` across its square alone. |
 
+Put your use of `eminusLodShadowReach` and of every name beginning with `eminusLodShadowWide` under a test of `EMINUS_CONTRACT_VERSION >= 11`.
+
 To filter the maps your own way, read these names in place of `shadowtex0`, `shadowModelView` and `shadowProjection`, and test `eminusLodShadowDistance` first. Test the first map, then the wide maps from `0` up, and read the first one that covers the point. A wide map leaves out the faces that shade only points inside the map before it, so it answers for no point an earlier map covers.
 
 Move the coordinates into a wide map's square before the fetch:
