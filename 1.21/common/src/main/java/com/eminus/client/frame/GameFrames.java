@@ -2,6 +2,7 @@ package com.eminus.client.frame;
 
 import java.util.Objects;
 
+import com.eminus.client.session.ClientSession;
 import com.eminus.compat.sodium.SodiumCutout;
 import com.eminus.compat.sodium.SodiumMixinPlugin;
 import com.eminus.mixin.LevelRendererAccessor;
@@ -40,6 +41,10 @@ public final class GameFrames {
 
     private static float fov;
     private static boolean isRenderDistanceFog;
+    private static float gameFogStart;
+    private static float gameFogEnd;
+    private static boolean isDimensionFog;
+    private static boolean isFogSetByMod;
     private static float dimensionFogStart;
     private static float adaptedFogStart;
     private static boolean isFogAdapted;
@@ -66,8 +71,43 @@ public final class GameFrames {
         fov = (float) levelFov;
     }
 
-    public static void markRenderDistanceFog(boolean isMarked) {
-        isRenderDistanceFog = isMarked;
+    public static void clearFogBranch() {
+        isRenderDistanceFog = false;
+        isDimensionFog = false;
+        isFogAdapted = false;
+    }
+
+    public static void markRenderDistanceFog() {
+        isRenderDistanceFog = true;
+    }
+
+    public static void captureGameFog() {
+        gameFogStart = RenderSystem.getShaderFogStart();
+        gameFogEnd = RenderSystem.getShaderFogEnd();
+    }
+
+    public static void settleFogBranch() {
+        boolean isGamePair = isGamePair(RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), gameFogStart,
+                gameFogEnd);
+        isFogSetByMod = !isGamePair && (isRenderDistanceFog || isDimensionFog) && !isBossFog();
+        isRenderDistanceFog = isRenderDistanceFog && isGamePair;
+    }
+
+    public static void stretchModFog(double eyeY) {
+        if (!isFogSetByMod) {
+            return;
+        }
+
+        float end = RenderSystem.getShaderFogEnd();
+        float weight = ClientSession.fogAdaptWeight(end, eyeY);
+        if (weight > 0.0F) {
+            RenderSystem.setShaderFogEnd(CompositeFog.adaptedEnd(end, weight,
+                    SettingsService.get().getSettings().farRenderCells()));
+        }
+    }
+
+    static boolean isGamePair(float start, float end, float gameStart, float gameEnd) {
+        return start == gameStart && end == gameEnd;
     }
 
     public static boolean isBossFog() {
@@ -76,6 +116,7 @@ public final class GameFrames {
 
     public static void captureDimensionFogStart(float start) {
         dimensionFogStart = start;
+        isDimensionFog = true;
     }
 
     public static float adaptFog(float environmentalEnd, float weight) {
@@ -87,10 +128,6 @@ public final class GameFrames {
 
     public static float adaptFogStart(float start) {
         return isFogAdapted ? adaptedFogStart : start;
-    }
-
-    public static void clearAdaptedFog() {
-        isFogAdapted = false;
     }
 
     public static GameFog fog() {

@@ -11,6 +11,7 @@
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
+    "EnvironmentAttributeProbeAccessor",
     "GameRendererMixin",
     "LevelRendererMixin",
     "MinecraftMixin",

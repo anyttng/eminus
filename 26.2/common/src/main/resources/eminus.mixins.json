@@ -12,6 +12,7 @@
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
+    "EnvironmentAttributeProbeAccessor",
     "GameRendererMixin",
     "GlDeviceAccessor",
     "GpuDeviceAccessor",

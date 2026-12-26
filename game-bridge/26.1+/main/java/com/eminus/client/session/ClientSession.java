@@ -17,6 +17,7 @@ import com.eminus.ingest.IngestService;
 import com.eminus.ingest.IngestTrigger;
 import com.eminus.client.frame.GameFrame;
 import com.eminus.client.frame.GameFrames;
+import com.eminus.client.frame.GameOwnFog;
 import com.eminus.client.gpu.Gpus;
 import com.eminus.client.model.ClientBakery;
 import com.eminus.client.render.far.AlphaCuts;
@@ -100,6 +101,7 @@ public final class ClientSession {
         stopRenderer();
         SaveImports.stop();
         level = null;
+        GameOwnFog.forget();
         runtime = null;
         instance.shutdown();
         instance = null;

@@ -5,7 +5,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Slice;
 
 import com.eminus.client.frame.GameFrames;
+import com.eminus.client.frame.GameOwnFog;
 import com.eminus.client.session.ClientSession;
+import com.eminus.render.far.CompositeFog;
+import com.eminus.settings.SettingsService;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -29,6 +32,12 @@ public class AtmosphericFogEnvironmentMixin {
         }
 
         float weight = ClientSession.fogAdaptWeight(environmentalEnd, camera.position().y);
-        return weight > 0.0F ? GameFrames.adaptFog(fog, environmentalEnd, weight) : environmentalEnd;
+        if (weight == 0.0F) {
+            return environmentalEnd;
+        }
+
+        return GameOwnFog.isReplacedByMod(camera.attributeProbe())
+                ? CompositeFog.adaptedEnd(environmentalEnd, weight, SettingsService.get().getSettings().farRenderCells())
+                : GameFrames.adaptFog(fog, environmentalEnd, weight);
     }
 }
