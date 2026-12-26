@@ -16,6 +16,10 @@ public record FaceMip(MipStrategy strategy, float alphaCutoffBias) {
         return new FaceMip(sprite.mipStrategy(), sprite.alphaCutoffBias());
     }
 
+    FaceMip cutout() {
+        return strategy == MipStrategy.MEAN ? new FaceMip(MipStrategy.CUTOUT, alphaCutoffBias) : this;
+    }
+
     public static FaceMip[] uniform(FaceMip mip) {
         FaceMip[] mips = new FaceMip[BakedModel.FACE_COUNT];
         Arrays.fill(mips, mip);

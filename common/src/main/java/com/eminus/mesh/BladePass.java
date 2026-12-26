@@ -86,7 +86,8 @@ public final class BladePass {
             return;
         }
 
-        long data = data(entry, metadata, modelId, x, y, z);
+        int colorIndex = QuadTint.of(scratch, models, entry, modelId, x, y, z);
+        long data = Quad.data(light.of(entry, metadata), modelId, colorIndex);
         int group = QuadGroups.ofBlade(metadata);
         int word = occlusion.blade(x, y, z, metadata);
 
@@ -109,9 +110,11 @@ public final class BladePass {
             return;
         }
 
-        long data = data(entry, metadata, modelId, x, y, z);
+        CellVoxels voxels = scratch.getVoxels();
+        int stateId = VoxelEntry.state(entry);
         int present = ModelMetadata.present(metadata);
         int solid = models.getSolidFaces(modelId);
+        int colorIndex = QuadTint.of(scratch, models, entry, modelId, x, y, z);
 
         for (Direction face : FACES) {
             int index = face.get3DDataValue();
@@ -119,7 +122,11 @@ public final class BladePass {
                 continue;
             }
 
-            int word = occlusion.face(face, x, y, z, VoxelEntry.state(entry), metadata, models.getInsetVoxels(modelId, index));
+            float insetVoxels = models.getInsetVoxels(modelId, index);
+            boolean isCubic = FaceCubic.isCubic(models, stateId, metadata, insetVoxels);
+            long lit = isCubic ? voxels.getEntry(x + face.getStepX(), y + face.getStepY(), z + face.getStepZ()) : entry;
+            long data = Quad.data(light.of(lit, metadata), modelId, colorIndex);
+            int word = occlusion.face(face, x, y, z, stateId, metadata, insetVoxels);
             int group = QuadGroups.of(face, metadata);
             long quad = Quad.of(data, index, x, y, z, ONE_VOXEL, ONE_VOXEL);
             scratch.getBuffer().addOrdered(group, quad, word, (solid & 1 << index) != 0, level, models);
@@ -130,10 +137,5 @@ public final class BladePass {
                         (models.getSolidFaces(overlayId) & 1 << index) != 0, level, models);
             }
         }
-    }
-
-    private long data(long entry, int metadata, int modelId, int x, int y, int z) {
-        int colorIndex = QuadTint.of(scratch, models, entry, modelId, x, y, z);
-        return Quad.data(light.of(entry, metadata), modelId, colorIndex);
     }
 }

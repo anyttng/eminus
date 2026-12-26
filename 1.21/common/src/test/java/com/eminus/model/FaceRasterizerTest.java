@@ -31,6 +31,8 @@ class FaceRasterizerTest {
     private static final int YELLOW = 0xFFFF_FF00;
     private static final int TRANSPARENT = 0x0000_0000;
     private static final int OPAQUE = 0xFF00_0000;
+    private static final int NEARLY_CLEAR = 0x01FF_FFFF;
+    private static final int HALF_CLEAR = 0x80FF_FFFF;
     private static final float BAND_TOP = 0.5F;
     private static final float SNOW_TOP = 2.0F / 16.0F;
     private static final float HOLE_FROM = 0.25F;
@@ -481,6 +483,57 @@ class FaceRasterizerTest {
         assertEquals(FaceMask.ALL, ModelMetadata.occluding(model.metadata()));
         assertTrue(isPainting(model, Direction.UP.get3DDataValue(), TRANSPARENT));
         assertFalse(isPainting(model, Direction.UP.get3DDataValue(), WHITE));
+    }
+
+    @Test
+    void aPlaneWhollyOutsideTheBlockLeavesTheBoundsAtTheCube() {
+        List<ModelQuad> quads = new ArrayList<>(cube());
+        quads.add(quad(Direction.NORTH, new float[] {1, 1, 1, 0, 1, 0, 0, 1.5F, 0, 1, 1.5F, 1}, NO_UV));
+
+        BakedModel model = rasterizer.rasterize(quads, OPAQUE_WHITE, FaceRasterizerTest::noTints);
+
+        assertArrayEquals(new float[] {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F}, model.bounds());
+    }
+
+    @Test
+    void aPlaneCrossingTheBlocksEdgeStillWidensTheBounds() {
+        List<ModelQuad> quads = new ArrayList<>(cube());
+        quads.add(quad(Direction.SOUTH, new float[] {0, 0, 1, 1, 0, 1, 1, 1.5F, 1, 0, 1.5F, 1}, NO_UV));
+
+        BakedModel model = rasterizer.rasterize(quads, OPAQUE_WHITE, FaceRasterizerTest::noTints);
+
+        assertEquals(1.5F, model.bounds()[BakedModel.MAX_Y]);
+    }
+
+    @Test
+    void aTranslucentLayerWhoseTexelsAreClearOrFullBakesAsACutout() {
+        QuadTexels texels = (quad, u, v) -> v < BAND_TOP ? WHITE : NEARLY_CLEAR;
+
+        BakedModel model = rasterizer.rasterize(translucentCube(), texels, FaceRasterizerTest::noTints);
+
+        int face = Direction.SOUTH.get3DDataValue();
+        assertFalse(ModelMetadata.has(model.metadata(), ModelMetadata.TRANSLUCENT));
+        assertEquals(FaceMask.NONE, ModelMetadata.occluding(model.metadata()));
+        assertEquals(MipStrategy.CUTOUT, model.mips()[face].strategy());
+        assertTrue(isPainting(model, face, WHITE));
+        assertFalse(isPainting(model, face, NEARLY_CLEAR));
+    }
+
+    @Test
+    void aPartlySeeThroughTexelKeepsTheModelTranslucentUnlessItIsForcedOpaque() {
+        QuadTexels texels = (quad, u, v) -> HALF_CLEAR;
+
+        BakedModel glass = rasterizer.rasterize(translucentCube(), texels, FaceRasterizerTest::noTints);
+        assertTrue(ModelMetadata.has(glass.metadata(), ModelMetadata.TRANSLUCENT));
+
+        BakedModel opaque = rasterizer.rasterize(translucentCube(), texels, FaceRasterizerTest::noTints, true);
+        assertFalse(ModelMetadata.has(opaque.metadata(), ModelMetadata.TRANSLUCENT));
+    }
+
+    private static List<ModelQuad> translucentCube() {
+        Sprite sprite = new LayerSprite(MipStrategy.MEAN);
+        return cube().stream().map(quad -> new ModelQuad(quad.corners(), FACE_UV.clone(), sprite, ModelQuad.NO_TINT,
+                true, 0, quad.face(), quad.face(), true)).toList();
     }
 
     private static List<ModelQuad> cross() {
