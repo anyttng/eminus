@@ -40,6 +40,7 @@ public final class BladePass {
 
     public boolean tryRun() {
         CellVoxels voxels = scratch.getVoxels();
+        boolean isModelMissing = false;
 
         for (int y = 0; y < SIDE_VOXELS; y++) {
             for (int z = 0; z < SIDE_VOXELS; z++) {
@@ -51,7 +52,8 @@ public final class BladePass {
 
                     int modelId = scratch.getVoxelModels().at(models, VoxelEntry.state(entry), x, y, z, whenBaked);
                     if (modelId == MeshModels.MISSING) {
-                        return false;
+                        isModelMissing = true;
+                        continue;
                     }
 
                     int metadata = models.getMetadata(modelId);
@@ -66,7 +68,7 @@ public final class BladePass {
             }
         }
 
-        return true;
+        return !isModelMissing;
     }
 
     private void piece(long entry, int modelId, int x, int y, int z) {

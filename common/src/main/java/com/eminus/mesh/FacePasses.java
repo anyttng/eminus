@@ -11,6 +11,9 @@ import net.minecraft.core.Direction;
 
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+
 public final class FacePasses {
     @FunctionalInterface
     public interface Sink {
@@ -32,6 +35,7 @@ public final class FacePasses {
     private final FaceOcclusion occlusion;
     private final QuadLight light;
     private final int voxelBlocks;
+    private final IntOpenHashSet opaqueFluidStates = new IntOpenHashSet();
     private final FaceSide low = new FaceSide(FIRST_PLANE);
     private final FaceSide high = new FaceSide(LAST_PLANE);
 
@@ -75,11 +79,13 @@ public final class FacePasses {
 
     public boolean tryRun() {
         isModelMissing = false;
+        findOpaqueFluidStates();
         for (Direction.Axis along : Direction.Axis.values()) {
             axis = along;
             low.towards = Direction.get(Direction.AxisDirection.NEGATIVE, along);
             high.towards = Direction.get(Direction.AxisDirection.POSITIVE, along);
             scratch.getMasks().build(scratch.getVoxels(), opacity, models, voxelBlocks, along);
+            scratch.getMasks().findPlacing(scratch.getVoxels(), opaqueFluidStates, along);
 
             for (plane = 0; plane < SIDE_VOXELS; plane++) {
                 clearPlanes();
@@ -92,6 +98,18 @@ public final class FacePasses {
         }
 
         return !isModelMissing;
+    }
+
+    private void findOpaqueFluidStates() {
+        opaqueFluidStates.clear();
+        IntList states = scratch.getVoxels().getPaletteStates();
+        for (int at = 0; at < states.size(); at++) {
+            int state = states.getInt(at);
+            if ((opacity.getOpacity(state) >= StateTable.FULL_OPACITY || opacity.isCover(state))
+                    && scratch.getVoxelModels().fluid(models, state, whenBaked) != MeshModels.NO_FLUID) {
+                opaqueFluidStates.add(state);
+            }
+        }
     }
 
     private void clearPlanes() {
@@ -126,12 +144,9 @@ public final class FacePasses {
         RowMasks masks = scratch.getMasks();
 
         for (int atV = 0; atV < SIDE_VOXELS; atV++) {
-            for (int atU = 0; atU < SIDE_VOXELS; atU++) {
+            for (int left = masks.getPlacing(plane, atV); left != 0; left &= left - 1) {
+                int atU = Integer.numberOfTrailingZeros(left);
                 int row = atV * SIDE_VOXELS + atU;
-                if (!masks.isOccupied(row, plane)) {
-                    continue;
-                }
-
                 enter(atU, atV);
                 int modelId = drawnModels.at(stateId, x, y, z);
                 if (modelId == MeshModels.MISSING) {
