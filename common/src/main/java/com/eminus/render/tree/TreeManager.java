@@ -50,7 +50,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private final BlockingQueue<TreeMessage> messages = new LinkedBlockingQueue<>();
     private final AtomicReference<CameraFrame> frames = new AtomicReference<>();
     private final TreeBatches batches = new TreeBatches();
-    private final FailedBuilds failed = new FailedBuilds();
+    private final FailedBuilds failed;
     private final RefusedMeshes refused = new RefusedMeshes();
     private final ModelWaits modelWaits = new ModelWaits();
     private final Matrix4f lastViewProjection = new Matrix4f();
@@ -83,22 +83,27 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     private volatile boolean isHorizonBounded;
     private volatile boolean isRunning = true;
 
-    private TreeManager(TreeBuilds builds, TreeExtent extent, int capacity) {
+    private TreeManager(TreeBuilds builds, TreeExtent extent, int capacity, long retryNanos) {
         this.builds = builds;
         this.extent = extent;
         nodes = new NodeTable(capacity);
         traversal = new TreeTraversal(nodes, extent, horizon);
         dispatch = new TreeDispatch(builds, extent);
         changes = new TreeChanges(nodes, extent, builds, dispatch);
+        failed = new FailedBuilds(retryNanos);
     }
 
     public static TreeManager start(TreeBuilds builds, TreeExtent extent) {
         return start(builds, extent, NodeTable.CAPACITY);
     }
 
-    @SuppressWarnings("ThreadPriorityCheck")
     public static TreeManager start(TreeBuilds builds, TreeExtent extent, int capacity) {
-        TreeManager manager = new TreeManager(builds, extent, capacity);
+        return start(builds, extent, capacity, FailedBuilds.RETRY_NANOS);
+    }
+
+    @SuppressWarnings("ThreadPriorityCheck")
+    static TreeManager start(TreeBuilds builds, TreeExtent extent, int capacity, long retryNanos) {
+        TreeManager manager = new TreeManager(builds, extent, capacity, retryNanos);
         manager.thread.setDaemon(true);
         manager.thread.setPriority(THREAD_PRIORITY);
         manager.thread.start();

@@ -39,14 +39,13 @@ class TreeManagerGiveUpTest {
     private static final long CHILD = CellKey.child(TOP, 0);
     private static final long AWAIT_MILLIS = 10_000L;
     private static final long POLL_MILLIS = 5L;
-    private static final long PAST_THE_RETRY_MILLIS = 1_500L;
 
     private final FakeCellStore store = new FakeCellStore();
     private final WorkerHarness harness = new WorkerHarness(WORKER_THREAD_COUNT);
     private final CellCache cache = new CellCache(store, handle -> { }, () -> 0L);
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TestTrees.start(builds, new TreeExtent(new CellFrame(0), HEIGHT_CELLS, DetailLevel.MAX - 1));
+            TestTrees.startWithShortRetry(builds, new TreeExtent(new CellFrame(0), HEIGHT_CELLS, DetailLevel.MAX - 1));
     private final List<MeshSummary> roots = new ArrayList<>();
     private long sequence;
 
@@ -74,7 +73,7 @@ class TreeManagerGiveUpTest {
         RenderList list = awaitRenderList(drawn -> drawn.meshes().containsAll(roots));
         assertEquals(roots.size(), list.meshes().size());
 
-        walkFor(PAST_THE_RETRY_MILLIS);
+        walkFor(TestTrees.PAST_THE_SHORT_RETRY_MILLIS);
         assertTrue(builds.isIdle());
     }
 

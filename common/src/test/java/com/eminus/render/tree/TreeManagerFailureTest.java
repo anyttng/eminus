@@ -30,7 +30,6 @@ class TreeManagerFailureTest {
     private static final long WEST = CellKey.pack(DetailLevel.MAX, -1, 0, 0);
     private static final long AWAIT_MILLIS = 10_000L;
     private static final long POLL_MILLIS = 5L;
-    private static final long PAST_THE_RETRY_MILLIS = 1_500L;
     private static final long A_FEW_FRAMES_MILLIS = 100L;
     private static final int ONE_BUILDING = 1;
     private static final int NONE_BUILDING = 0;
@@ -39,7 +38,7 @@ class TreeManagerFailureTest {
 
     private final FakeBuilds builds = new FakeBuilds();
     private final TreeManager manager =
-            TestTrees.start(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
+            TestTrees.startWithShortRetry(builds, new TreeExtent(new CellFrame(0), 1, DetailLevel.MAX - 1));
 
     @AfterEach
     void stopEverything() {
@@ -66,7 +65,7 @@ class TreeManagerFailureTest {
         FakeBuilds.Call again = keepWalkingUntilACall(close(EYE));
 
         manager.failed(child.key(), child.request());
-        walkFor(PAST_THE_RETRY_MILLIS, close(EYE));
+        walkFor(TestTrees.PAST_THE_SHORT_RETRY_MILLIS, close(EYE));
 
         assertTrue(builds.isIdle());
         assertTrue(builds.isUrgent());
