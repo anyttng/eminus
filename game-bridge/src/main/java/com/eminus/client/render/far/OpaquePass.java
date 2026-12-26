@@ -116,7 +116,7 @@ public final class OpaquePass implements AutoCloseable {
         pyramid.close();
     }
 
-    private static PipelineSpec target(PipelineSpec.Builder builder, DepthConvention depth) {
+    static PipelineSpec target(PipelineSpec.Builder builder, DepthConvention depth) {
         return depth.define(builder).withDefine("FULL_COVERAGE")
                 .withColorTarget(FarTarget.COLOR_FORMAT, null, true)
                 .withDepthTest(depth.compare(), true)

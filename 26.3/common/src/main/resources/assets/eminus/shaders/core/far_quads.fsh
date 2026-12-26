@@ -1,4 +1,4 @@
-#version 330
+#version 420
 #extension GL_ARB_separate_shader_objects : require
 #extension GL_ARB_conservative_depth : enable
 

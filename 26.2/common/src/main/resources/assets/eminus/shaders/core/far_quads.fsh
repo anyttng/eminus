@@ -1,4 +1,4 @@
-#version 330
+#version 420
 #extension GL_ARB_conservative_depth : enable
 
 #moj_import <eminus:far_frame.glsl>
