@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
+import com.eminus.cell.FaceMask;
 import com.eminus.cell.VoxelEntry;
 import com.eminus.model.BakedModel;
 import com.eminus.model.ModelMetadata;
@@ -106,6 +107,31 @@ class FaceRectTest {
         long blade = Quad.of(DATA, Quad.bladeFace(0), 1, 1, 1, 1, 1);
 
         assertNull(FaceRect.of(blade, QuadPlacement.NONE, FINE_CELL, FRAME, ShapedModels.of(NO_INSETS, CUBE, 0)));
+    }
+
+    @Test
+    void faceOpaqueAtEveryLevelIsSolid() {
+        assertTrue(isWestSolid(FaceMask.ALL, 0));
+        assertTrue(isWestSolid(FaceMask.ALL, ModelMetadata.FLUID));
+    }
+
+    @Test
+    void faceWithHolesIsNotSolid() {
+        assertFalse(isWestSolid(FaceMask.ALL & ~(1 << WEST), 0));
+    }
+
+    @Test
+    void translucentOrMovedFaceIsNotSolid() {
+        assertFalse(isWestSolid(FaceMask.ALL, ModelMetadata.FLUID | ModelMetadata.TRANSLUCENT));
+        assertFalse(isWestSolid(FaceMask.ALL, ModelMetadata.MOVED));
+    }
+
+    private static boolean isWestSolid(int solidFaces, int metadata) {
+        BakedModel model = ShapedModels.of(NO_INSETS, CUBE, metadata);
+        FaceRect rect = FaceRect.of(Quad.of(DATA, WEST, 9, 22, 10, 1, 1), QuadPlacement.NONE, FINE_CELL, FRAME,
+                model.withVariants(model.variants(), solidFaces));
+        assertNotNull(rect);
+        return rect.isSolid();
     }
 
     private static FaceRect rect(long quad, int placement, long key, float[] insets, float[] bounds, int metadata) {
