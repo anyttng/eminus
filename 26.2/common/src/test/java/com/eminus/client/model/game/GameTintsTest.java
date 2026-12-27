@@ -17,6 +17,7 @@ import com.eminus.model.port.TintSource;
 
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.block.BlockTintSources;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedStoneWireBlock;
@@ -35,7 +36,7 @@ class GameTintsTest {
     private static final int VANILLA_ROW_COUNT = 31;
     private static final int SPRUCE_LEAVES = -10380959;
     private static final int FIRST_LAYER = 0;
-    private static final int SAMPLE_COLUMN = 0;
+    private static final BlockPos SAMPLED = new BlockPos(0, TintSource.SAMPLE_Y, 0);
     private static final int RGB_MASK = 0x00FF_FFFF;
     private static final int UNPOWERED = 0;
     private static final int FULL_POWER = 15;
@@ -54,7 +55,7 @@ class GameTintsTest {
 
         for (int biome : new int[] {FIRST_BIOME, SECOND_BIOME}) {
             assertEquals(TintLevel.color(biome, GRASS_RESOLVER),
-                    grass.color(stone, new TintLevel(biome), SAMPLE_COLUMN, SAMPLE_COLUMN) & RGB_MASK);
+                    grass.color(stone, new TintLevel(biome), SAMPLED) & RGB_MASK);
         }
     }
 

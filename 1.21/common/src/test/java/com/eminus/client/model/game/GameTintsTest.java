@@ -44,7 +44,7 @@ class GameTintsTest {
     private static final int SPRUCE_LEAVES = -10380959;
     private static final int FIRST_LAYER = 0;
     private static final int SECOND_LAYER = 1;
-    private static final int SAMPLE_COLUMN = 0;
+    private static final BlockPos SAMPLED = new BlockPos(0, TintSource.SAMPLE_Y, 0);
     private static final int RGB_MASK = 0x00FF_FFFF;
     private static final int WHITE = -1;
     private static final int UNPOWERED = 0;
@@ -68,7 +68,7 @@ class GameTintsTest {
 
         for (int biome : new int[] {FIRST_BIOME, SECOND_BIOME}) {
             assertEquals(TintLevel.color(biome, GRASS_RESOLVER),
-                    grass.color(grassBlock, new TintLevel(biome), SAMPLE_COLUMN, SAMPLE_COLUMN) & RGB_MASK);
+                    grass.color(grassBlock, new TintLevel(biome), SAMPLED) & RGB_MASK);
         }
     }
 
@@ -95,7 +95,7 @@ class GameTintsTest {
     @Test
     void vanillaColorsNeedARowPerBiomeSetAndPerConstant() {
         GameTints tints = new GameTints(blockColors, new LayerModels(FIRST_LAYER));
-        TintSource water = (state, biome, blockX, blockZ) ->
+        TintSource water = (state, biome, position) ->
                 net.minecraft.client.renderer.BiomeColors.getAverageWaterColor((BlockAndTintGetter) biome,
                         BlockPos.ZERO);
         BiomeColors colors = colors(THREE_BIOMES);
@@ -134,8 +134,7 @@ class GameTintsTest {
         GameTints tints = new GameTints(blockColors, new LayerModels());
 
         assertEquals(WHITE,
-                tints.source(stone, FIRST_LAYER).color(stone, new TintLevel(FIRST_BIOME), SAMPLE_COLUMN,
-                        SAMPLE_COLUMN));
+                tints.source(stone, FIRST_LAYER).color(stone, new TintLevel(FIRST_BIOME), SAMPLED));
     }
 
     private static BiomeColors colors(int count) {

@@ -6,6 +6,9 @@ import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.VoxelEntry;
+import com.eminus.model.port.TintSource;
+
+import net.minecraft.core.BlockPos;
 
 import com.uber.nullaway.annotations.Initializer;
 
@@ -32,6 +35,7 @@ public final class TintBlend {
     private final int[] green = new int[red.length];
     private final int[] blue = new int[red.length];
     private final int[] count = new int[red.length];
+    private final BlockPos.MutableBlockPos sampled = new BlockPos.MutableBlockPos();
 
     private CellVoxels voxels;
     private BiomeTints tints;
@@ -149,7 +153,8 @@ public final class TintBlend {
     }
 
     private int sample(int row, int biome, int x, int z) {
-        return tints.color(row, biome, originX + (x << level), originZ + (z << level));
+        sampled.set(originX + (x << level), TintSource.SAMPLE_Y, originZ + (z << level));
+        return tints.color(row, biome, sampled);
     }
 
     private static int sum(int[] table, int stride, int x, int z, int spanVoxels) {

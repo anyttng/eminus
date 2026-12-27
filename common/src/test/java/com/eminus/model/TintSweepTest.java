@@ -66,8 +66,8 @@ class TintSweepTest {
 
     @Test
     void aConstantSetTakesARowAndAWhiteOneTakesNone() {
-        TintSource spruce = (state, biome, x, z) -> SPRUCE;
-        TintSource blank = (state, biome, x, z) -> WHITE;
+        TintSource spruce = (state, biome, position) -> SPRUCE;
+        TintSource blank = (state, biome, position) -> WHITE;
         Map<Block, TintSource> byBlock = Map.of(blocks.get(0), spruce, blocks.get(1), blank);
 
         BiomeColors colors = colors();
@@ -82,8 +82,8 @@ class TintSweepTest {
 
     @Test
     void aSourceThatThrowsTakesNoRowAndTheOthersKeepTheirs() {
-        TintSource spruce = (state, biome, x, z) -> SPRUCE;
-        TintSource throwing = (state, biome, x, z) -> {
+        TintSource spruce = (state, biome, position) -> SPRUCE;
+        TintSource throwing = (state, biome, position) -> {
             throw new IllegalStateException();
         };
         Map<Block, TintSource> byBlock = Map.of(blocks.get(0), spruce, blocks.get(1), throwing);
@@ -149,7 +149,7 @@ class TintSweepTest {
     }
 
     private static TintSource varying(int set) {
-        return (state, biome, x, z) -> ((FakeBiome) biome).index() * BIOME_STEP + set;
+        return (state, biome, position) -> ((FakeBiome) biome).index() * BIOME_STEP + set;
     }
 
     private static @Nullable TintSource noFluidTints(FluidState fluid) {

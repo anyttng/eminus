@@ -13,6 +13,7 @@ import com.eminus.Eminus;
 import com.eminus.model.port.TintBiome;
 import com.eminus.model.port.TintSource;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,7 +24,7 @@ public final class BiomeColors {
     public static final int NO_ROW = -1;
     public static final int NO_BIOME = -1;
 
-    private static final int SAMPLE_COLUMN = 0;
+    private static final BlockPos SAMPLED = new BlockPos(0, TintSource.SAMPLE_Y, 0);
     private static final int RGB_MASK = 0x00FF_FFFF;
     private static final int WHITE = RGB_MASK;
 
@@ -83,7 +84,7 @@ public final class BiomeColors {
         int[] values = new int[biomes.size()];
         try {
             for (int index = 0; index < values.length; index++) {
-                values[index] = tint.color(state, biomes.get(index), SAMPLE_COLUMN, SAMPLE_COLUMN) & RGB_MASK;
+                values[index] = tint.color(state, biomes.get(index), SAMPLED) & RGB_MASK;
             }
         } catch (RuntimeException failure) {
             threw(tint, state, failure);
@@ -154,7 +155,7 @@ public final class BiomeColors {
         return biomes.get(biomeIndex).isPositional();
     }
 
-    public int colorAt(int row, int biomeIndex, int blockX, int blockZ) {
+    public int colorAt(int row, int biomeIndex, BlockPos position) {
         Colors colors = rows.get(row);
         TintBiome biome = biomes.get(biomeIndex);
         if (!biome.isPositional()) {
@@ -162,7 +163,7 @@ public final class BiomeColors {
         }
 
         try {
-            return colors.source().color(colors.state(), biome, blockX, blockZ) & RGB_MASK;
+            return colors.source().color(colors.state(), biome, position) & RGB_MASK;
         } catch (RuntimeException failure) {
             threw(colors.source(), colors.state(), failure);
             return WHITE;

@@ -9,10 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 record GameTintSource(BlockTintSource source) implements TintSource {
-    private static final int SAMPLE_Y = 0;
-
     @Override
-    public int color(BlockState state, TintBiome biome, int blockX, int blockZ) {
-        return source.colorInWorld(state, (BlockAndTintGetter) biome, new BlockPos(blockX, SAMPLE_Y, blockZ));
+    public int color(BlockState state, TintBiome biome, BlockPos position) {
+        return source.colorInWorld(state, (BlockAndTintGetter) biome, position);
     }
 }

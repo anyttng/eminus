@@ -1,6 +1,7 @@
 package com.eminus.mesh;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -150,6 +151,21 @@ class FacePassesVisitTest {
         assertNotNull(mesh(DetailLevel.MIN, FacePassesVisitTest::variedInStone, FacePassesVisitTest::stone));
 
         assertEquals(BURIED_AT.length, asked.size());
+        asked.forEach((position, count) -> assertEquals(1, count, "requests at " + Integer.toHexString(position)));
+    }
+
+    @Test
+    void aVoxelInTheOpenIsAskedForOnce() {
+        models.positional(VARIED, (blockX, blockY, blockZ) -> {
+            asked.merge(position(blockX, blockY, blockZ), 1, Integer::sum);
+            return VARIED_MODEL;
+        });
+
+        assertNotNull(mesh(DetailLevel.MIN,
+                (x, y, z) -> x == LAST && y == 0 && z == 0 ? block(VARIED) : VoxelEntry.AIR,
+                (x, y, z) -> x == 0 && y == 0 && z == 0 ? block(VARIED) : VoxelEntry.AIR));
+
+        assertFalse(asked.isEmpty());
         asked.forEach((position, count) -> assertEquals(1, count, "requests at " + Integer.toHexString(position)));
     }
 

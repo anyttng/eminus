@@ -1,5 +1,7 @@
 package com.eminus.mesh;
 
+import java.util.Arrays;
+
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
@@ -11,7 +13,11 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 public final class VoxelModels {
     private static final int COORDINATE_BITS = 8;
     private static final int COORDINATE_MASK = (1 << COORDINATE_BITS) - 1;
+    private static final int APRON_VOXELS = 1;
+    private static final int SIDE_VOXELS = DetailLevel.VOXELS_PER_SIDE + 2 * APRON_VOXELS;
+    private static final int UNRESOLVED = Integer.MIN_VALUE;
 
+    private final int[] resolved = new int[SIDE_VOXELS * SIDE_VOXELS * SIDE_VOXELS];
     private final IntOpenHashSet missingStates = new IntOpenHashSet();
     private final IntOpenHashSet missingPositions = new IntOpenHashSet();
 
@@ -25,26 +31,26 @@ public final class VoxelModels {
         this.frame = frame;
         this.key = key;
         isCoarse = CellKey.level(key) > DetailLevel.MIN;
+        Arrays.fill(resolved, UNRESOLVED);
         missingStates.clear();
         missingPositions.clear();
         awaitedCount = 0;
     }
 
     public int at(MeshModels models, int stateId, int x, int y, int z, Runnable whenBaked) {
-        if (missingStates.contains(stateId)) {
-            return MeshModels.MISSING;
+        if (!isHeld(x) || !isHeld(y) || !isHeld(z)) {
+            return resolve(models, stateId, x, y, z, whenBaked);
         }
 
-        int modelId = models.modelId(stateId, whenBaked);
-        if (modelId == MeshModels.MISSING) {
-            return missed(stateId);
+        int slot = ((y + APRON_VOXELS) * SIDE_VOXELS + z + APRON_VOXELS) * SIDE_VOXELS + x + APRON_VOXELS;
+        int known = resolved[slot];
+        if (known != UNRESOLVED) {
+            return known;
         }
 
-        if (modelId == MeshModels.POSITIONAL) {
-            modelId = positional(models, stateId, x, y, z, whenBaked);
-        }
-
-        return isCoarse ? models.getCoarseModelId(modelId) : modelId;
+        int modelId = resolve(models, stateId, x, y, z, whenBaked);
+        resolved[slot] = modelId;
+        return modelId;
     }
 
     public boolean tryResolve(MeshModels models, int stateId, Runnable whenBaked) {
@@ -71,6 +77,27 @@ public final class VoxelModels {
 
     public int getAwaitedCount() {
         return awaitedCount;
+    }
+
+    private static boolean isHeld(int at) {
+        return at >= -APRON_VOXELS && at < SIDE_VOXELS - APRON_VOXELS;
+    }
+
+    private int resolve(MeshModels models, int stateId, int x, int y, int z, Runnable whenBaked) {
+        if (missingStates.contains(stateId)) {
+            return MeshModels.MISSING;
+        }
+
+        int modelId = models.modelId(stateId, whenBaked);
+        if (modelId == MeshModels.MISSING) {
+            return missed(stateId);
+        }
+
+        if (modelId == MeshModels.POSITIONAL) {
+            modelId = positional(models, stateId, x, y, z, whenBaked);
+        }
+
+        return isCoarse ? models.getCoarseModelId(modelId) : modelId;
     }
 
     private int positional(MeshModels models, int stateId, int x, int y, int z, Runnable whenBaked) {
