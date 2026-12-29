@@ -183,12 +183,12 @@ public final class OpenGlGpu implements Gpu, Foreign {
     @Override
     public void copy(Texture source, Texture target, int mip, int sourceX, int sourceY, int targetX, int targetY,
             int widthTexels, int heightTexels) {
+        GameHandles.Bindings game = GameHandles.bindings();
         if (copyRead == NO_FRAMEBUFFER) {
             copyRead = createCopyFramebuffer(COPY_READ_LABEL);
             copyDraw = createCopyFramebuffer(COPY_DRAW_LABEL);
         }
 
-        GameHandles.Bindings game = GameHandles.bindings();
         GameHandles.bindFramebuffers(copyRead, copyDraw);
         GameHandles.scissor(targetX, targetY, widthTexels, heightTexels);
         attachCopy(GL30C.GL_READ_FRAMEBUFFER, ((OpenGlTexture) source).getId(), mip);
@@ -202,6 +202,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
     private int createCopyFramebuffer(String label) {
         int id = GL30C.glGenFramebuffers();
+        GameHandles.bindFramebuffer(id);
         objects.created(OpenGlObjects.Kind.FRAMEBUFFER, id, label);
         return id;
     }

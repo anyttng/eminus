@@ -202,6 +202,7 @@ public final class OpenGlGpu implements Gpu, Foreign {
 
     private int createCopyFramebuffer(String label) {
         int id = GL30C.glGenFramebuffers();
+        GameHandles.bindFramebuffer(id);
         objects.created(OpenGlObjects.Kind.FRAMEBUFFER, id, label);
         return id;
     }
