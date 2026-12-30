@@ -41,6 +41,7 @@ public final class SettingsFile {
     public static final String FADE_KEY = "fade";
     public static final String SHADER_PACK_LOD_KEY = "shader_pack_lod";
     public static final String LOD_ANIMATIONS_KEY = "lod_animations";
+    public static final String LOD_SHADOWS_KEY = "lod_shadows";
 
     private static final String LOD_QUALITY_COMMENT = """
             LOD quality: ultra, high, medium, low or custom. Every preset starts LOD at
@@ -112,6 +113,11 @@ public final class SettingsFile {
             block id, so the pack moves nothing it would pick by block, and saves the GPU
             time that costs on every LOD vertex.""";
 
+    private static final String LOD_SHADOWS_COMMENT = """
+            How far LOD shadows reach under a shader pack made for Eminus: near or far. Near
+            ends them where the pack's own shadows end; far carries them to the end of the LOD
+            built of whole blocks.""";
+
     private static final String TEXTURES_FULL = "full";
     private static final String TEXTURES_HALF = "half";
     private static final String SHAPES_FULL = "full";
@@ -148,7 +154,8 @@ public final class SettingsFile {
                 isTrueAt(json, FOG_KEY, defaults.hasFog()),
                 isTrueAt(json, FADE_KEY, defaults.hasFade()),
                 keyed(json, SHADER_PACK_LOD_KEY, defaults.shaderPackLod(), ShaderPackLod::fromKey),
-                isTrueAt(json, LOD_ANIMATIONS_KEY, defaults.areLodAnimationsOn()));
+                isTrueAt(json, LOD_ANIMATIONS_KEY, defaults.areLodAnimationsOn()),
+                keyed(json, LOD_SHADOWS_KEY, defaults.lodShadows(), LodShadows::fromKey));
         List<Entry> entries = entries(loaded);
         if (isHoldingStoredLevelOnly(json) || isHoldingFormerMinimal(json) || isHoldingFormerGrassToggle(json)
                 || isLackingAKeyAlone(json, entries)) {
@@ -204,6 +211,8 @@ public final class SettingsFile {
                 SHADER_PACK_LOD_COMMENT));
         entries.add(new Entry(LOD_ANIMATIONS_KEY, new JsonPrimitive(settings.areLodAnimationsOn()),
                 LOD_ANIMATIONS_COMMENT));
+        entries.add(new Entry(LOD_SHADOWS_KEY, new JsonPrimitive(settings.lodShadows().getKey()),
+                LOD_SHADOWS_COMMENT));
         return entries;
     }
 

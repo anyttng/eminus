@@ -5,6 +5,7 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 
 public final class ShadowCasterVolume {
     private static final int SIDE_COUNT = 4;
@@ -13,8 +14,6 @@ public final class ShadowCasterVolume {
     private static final int MAX_PLANES = SIDE_COUNT * 2;
     private static final int PLANE_FLOATS = 4;
     private static final float PARALLEL = 1.0E-6F;
-    // A pack's shadow lookup reaches past its receiver: normal bias, blocker search and a texel at the map's edge.
-    private static final float SAMPLE_REACH_BLOCKS = 4.0F;
 
     private final Vector3f[] sideNormals = new Vector3f[SIDE_COUNT];
     private final Vector3f[] edges = new Vector3f[SIDE_COUNT];
@@ -27,6 +26,8 @@ public final class ShadowCasterVolume {
     private final Matrix3f solve = new Matrix3f();
 
     private int planeCount;
+    private float sampleReachBlocks = ShadowSquare.SAMPLE_REACH_BLOCKS;
+    private ShadowSquare.@Nullable Inner inner;
 
     public ShadowCasterVolume() {
         for (int side = 0; side < SIDE_COUNT; side++) {
@@ -40,6 +41,12 @@ public final class ShadowCasterVolume {
         setForward();
         setPlanes(lightTravel);
         return this;
+    }
+
+    public ShadowCasterVolume set(Matrix4fc cameraViewProjection, Vector3fc lightTravel, ShadowSquare square) {
+        sampleReachBlocks = square.sampleReachBlocks();
+        inner = square.inner();
+        return set(cameraViewProjection, lightTravel);
     }
 
     private void setSides(Matrix4fc cameraViewProjection) {
@@ -95,13 +102,29 @@ public final class ShadowCasterVolume {
             float a = planes[index];
             float b = planes[index + 1];
             float c = planes[index + 2];
-            if (a * (a > 0.0F ? maxX + SAMPLE_REACH_BLOCKS : minX - SAMPLE_REACH_BLOCKS)
-                    + b * (b > 0.0F ? maxY + SAMPLE_REACH_BLOCKS : minY - SAMPLE_REACH_BLOCKS)
-                    + c * (c > 0.0F ? maxZ + SAMPLE_REACH_BLOCKS : minZ - SAMPLE_REACH_BLOCKS) + planes[index + 3] < 0.0F) {
+            if (a * (a > 0.0F ? maxX + sampleReachBlocks : minX - sampleReachBlocks)
+                    + b * (b > 0.0F ? maxY + sampleReachBlocks : minY - sampleReachBlocks)
+                    + c * (c > 0.0F ? maxZ + sampleReachBlocks : minZ - sampleReachBlocks) + planes[index + 3] < 0.0F) {
                 return false;
             }
         }
-        return true;
+        return inner == null || !isInside(inner, minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    private static boolean isInside(ShadowSquare.Inner inner, float minX, float minY, float minZ, float maxX,
+            float maxY, float maxZ) {
+        Matrix4fc view = inner.view();
+        return farthest(view.m00(), view.m10(), view.m20(), view.m30(), minX, minY, minZ, maxX, maxY, maxZ)
+                        <= inner.halfWidthBlocks()
+                && farthest(view.m01(), view.m11(), view.m21(), view.m31(), minX, minY, minZ, maxX, maxY, maxZ)
+                        <= inner.halfWidthBlocks();
+    }
+
+    private static float farthest(float a, float b, float c, float offset, float minX, float minY, float minZ,
+            float maxX, float maxY, float maxZ) {
+        float middle = (a * (minX + maxX) + b * (minY + maxY) + c * (minZ + maxZ)) / 2.0F + offset;
+        float half = (Math.abs(a) * (maxX - minX) + Math.abs(b) * (maxY - minY) + Math.abs(c) * (maxZ - minZ)) / 2.0F;
+        return Math.abs(middle) + half;
     }
 
     private boolean isBounding(int side, Vector3fc lightTravel) {

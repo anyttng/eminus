@@ -2,6 +2,7 @@ package com.eminus.client.model.game;
 
 import java.util.List;
 
+import com.eminus.model.GrassVariation;
 import com.eminus.model.port.BlockModels;
 import com.eminus.model.port.BlockTints;
 import com.eminus.model.port.FluidModels;
@@ -10,7 +11,6 @@ import com.eminus.model.port.TintBiome;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.biome.BiomeSpecialEffects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -45,8 +45,7 @@ public record GameModels(BlockModels blocks, BlockTints tints, FluidModels fluid
 
         return level.registryAccess().lookupOrThrow(Registries.BIOME).listElements()
                 .<TintBiome>map(biome -> new BakeLevel(biome.value(), biome.key().location().toString(),
-                        biome.value().getSpecialEffects().getGrassColorModifier()
-                                != BiomeSpecialEffects.GrassColorModifier.NONE))
+                        GrassVariation.isPositional(biome.value().getSpecialEffects().getGrassColorModifier())))
                 .toList();
     }
 }

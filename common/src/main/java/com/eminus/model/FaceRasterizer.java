@@ -54,6 +54,7 @@ public final class FaceRasterizer {
     private int occluding;
     private int occludable;
     private boolean shouldForceOpaque;
+    private boolean isTranslucent;
 
     public BakedModel rasterize(List<ModelQuad> quads, QuadTexels texels, IntFunction<Tint> tints) {
         return rasterize(quads, texels, tints, false);
@@ -67,6 +68,7 @@ public final class FaceRasterizer {
 
     private void reset(boolean isOpaque) {
         shouldForceOpaque = isOpaque;
+        isTranslucent = false;
         painter.opaque(isOpaque);
         Arrays.fill(mips, FaceMip.MEAN);
         Arrays.fill(overlayMips, null);
@@ -91,7 +93,7 @@ public final class FaceRasterizer {
         float[] slopes = new float[BakedModel.SLOPES_LENGTH];
 
         int flags = boxFaces(facings, 0, faces, tintMask, insets, slopes, texels);
-        return model(quads, faces, tintMask, insets, slopes, bounds(quads), tints, flags);
+        return model(quads, faces, tintMask, insets, slopes, bounds(reaching(facings)), tints, flags);
     }
 
     private BakedModel blades(List<ModelQuad> quads, List<Facing> facings, QuadTexels texels,
@@ -136,6 +138,7 @@ public final class FaceRasterizer {
 
             insets[blade] = CENTER;
             mips[blade] = painter.mip();
+            isTranslucent |= painter.isTranslucent();
             shades[blade] = painter.shade(FACES[blade]);
         }
     }
@@ -277,6 +280,7 @@ public final class FaceRasterizer {
         }
 
         mips[face] = painter.mip();
+        isTranslucent |= painter.isTranslucent();
         shades[face] = painter.shade(FACES[face]);
         if (painter.isLayered()) {
             overlayMips[face] = painter.overlayMip();
@@ -337,7 +341,8 @@ public final class FaceRasterizer {
         }
 
         int emission = emission(quads);
-        int flags = flags(quads, tintRow) | extraFlags | (shouldForceOpaque ? ModelMetadata.OPAQUE : 0);
+        int flags = (tintRow == BiomeColors.NO_ROW ? 0 : ModelMetadata.TINTED) | extraFlags
+                | (isTranslucent ? ModelMetadata.TRANSLUCENT : 0) | (shouldForceOpaque ? ModelMetadata.OPAQUE : 0);
         BakedModel overlay = splitOverlay(faces, tintMask, insets, slopes, bounds, emission, flags, tintRow);
         int metadata = ModelMetadata.pack(present, occluding, occludable, emission, flags);
         BakedModel model = new BakedModel(faces, tintMask, insets, slopes, bounds, metadata, tintRow, mips.clone(),
@@ -453,18 +458,6 @@ public final class FaceRasterizer {
         return ModelQuad.NO_TINT;
     }
 
-    private static int flags(List<ModelQuad> quads, int tintRow) {
-        int flags = tintRow == BiomeColors.NO_ROW ? 0 : ModelMetadata.TINTED;
-
-        for (ModelQuad quad : quads) {
-            if (quad.isTranslucent()) {
-                flags |= ModelMetadata.TRANSLUCENT;
-            }
-        }
-
-        return flags;
-    }
-
     private static int emission(List<ModelQuad> quads) {
         int emission = 0;
 
@@ -473,6 +466,40 @@ public final class FaceRasterizer {
         }
 
         return Math.min(emission, ModelMetadata.MAX_EMISSION);
+    }
+
+    private static List<ModelQuad> reaching(List<Facing> facings) {
+        List<ModelQuad> reaching = new ArrayList<>(facings.size());
+        for (Facing facing : facings) {
+            if (isReachingImage(facing)) {
+                reaching.add(facing.quad());
+            }
+        }
+
+        return reaching;
+    }
+
+    private static boolean isReachingImage(Facing facing) {
+        for (int face = 0; face < BakedModel.FACE_COUNT; face++) {
+            if (isFacing(facing, FACE_NORMALS[face]) && isInsideAlong(facing.quad(), U_AXES[face])
+                    && isInsideAlong(facing.quad(), V_AXES[face])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isInsideAlong(ModelQuad quad, Vector3fc axis) {
+        float from = Float.MAX_VALUE;
+        float to = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < ModelQuad.CORNER_COUNT; vertex++) {
+            float at = QuadPainter.along(quad.getCorner(vertex), axis);
+            from = Math.min(from, at);
+            to = Math.max(to, at);
+        }
+
+        return to > COPLANAR - CENTER && from < CENTER - COPLANAR;
     }
 
     static float[] bounds(List<ModelQuad> quads) {

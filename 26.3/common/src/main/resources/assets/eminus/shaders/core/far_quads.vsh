@@ -9,6 +9,7 @@ uniform usamplerBuffer EminusMeshRecords;
 uniform samplerBuffer EminusModelRecords;
 uniform sampler2D Lightmap;
 
+#include <eminus:far_overlap.glsl>
 #include <eminus:far_vertex.glsl>
 
 layout(location = 0) out vec2 faceUV;

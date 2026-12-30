@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "LOD のアニメーション",
   "gui.eminus.settings.lod_animations.hint.on": "Eminus 対応のシェーダーパックが、近くと同じように LOD の草・葉・水を揺らせます。",
   "gui.eminus.settings.lod_animations.hint.off": "LOD では何も揺れず、その分の GPU 時間を節約できます。",
+  "gui.eminus.settings.lod_shadows": "LOD の影",
+  "gui.eminus.settings.lod_shadows.hint.near": "LOD の影はシェーダーパック自身の影と同じ距離で終わり、その分の GPU 時間を節約できます。",
+  "gui.eminus.settings.lod_shadows.hint.far": "Eminus 対応のシェーダーパックが、LOD の最も細かい部分全体に影を描けます。",
+  "gui.eminus.settings.lod_shadows.near": "近くのみ",
+  "gui.eminus.settings.lod_shadows.far": "遠くまで",
   "chat.eminus.lod_version_changed": "LOD のバージョンが変わりました。再び訪れた場所から LOD が更新されます。"
 }

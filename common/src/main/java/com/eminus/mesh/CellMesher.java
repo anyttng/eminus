@@ -47,7 +47,9 @@ public final class CellMesher implements FacePasses.Sink, GreedyMerger.Emitter {
         BladePass bladePass = new BladePass(scratch, models, key, occlusion.getCorners(level), blades, light,
                 whenBaked);
 
-        if (!passes.tryRun() || !bladePass.tryRun()) {
+        boolean hasFaces = passes.tryRun();
+        boolean hasBlades = bladePass.tryRun();
+        if (!hasFaces || !hasBlades) {
             scratch.reset();
             return null;
         }

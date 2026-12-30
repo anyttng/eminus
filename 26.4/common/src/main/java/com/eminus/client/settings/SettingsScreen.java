@@ -16,6 +16,7 @@ import static com.eminus.client.settings.SettingsText.GENERAL_CATEGORY_KEY;
 import static com.eminus.client.settings.SettingsText.INGESTION_KEY;
 import static com.eminus.client.settings.SettingsText.LOD_ANIMATIONS_KEY;
 import static com.eminus.client.settings.SettingsText.LOD_QUALITY_KEY;
+import static com.eminus.client.settings.SettingsText.LOD_SHADOWS_KEY;
 import static com.eminus.client.settings.SettingsText.SHADER_PACKS_CATEGORY_KEY;
 import static com.eminus.client.settings.SettingsText.SHADER_PACK_LOD_KEY;
 import static com.eminus.client.settings.SettingsText.TITLE_KEY;
@@ -25,6 +26,7 @@ import static com.eminus.client.settings.SettingsText.tooltip;
 import com.eminus.compat.iris.IrisShaderPack;
 import com.eminus.settings.DetailDistance;
 import com.eminus.settings.LodChoice;
+import com.eminus.settings.LodShadows;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsDraft;
 import com.eminus.settings.SettingsService;
@@ -51,6 +53,7 @@ public final class SettingsScreen extends DraftOptionsScreen {
     private final OptionInstance<Boolean> fade;
     private final OptionInstance<ShaderPackLod> shaderPackLod;
     private final OptionInstance<Boolean> lodAnimations;
+    private final OptionInstance<LodShadows> lodShadows;
 
     public SettingsScreen(Screen lastScreen) {
         super(lastScreen, Component.translatable(TITLE_KEY), SettingsDraft.of(SettingsService.get()), IS_HOLDING_DRAFT,
@@ -98,6 +101,13 @@ public final class SettingsScreen extends DraftOptionsScreen {
                 tooltip(SettingsText.withCost(SettingsText.toggleHint(LOD_ANIMATIONS_KEY), OptionCost.LOD_ANIMATIONS)),
                 settings.areLodAnimationsOn(),
                 isOn -> this.editFromOptions());
+        this.lodShadows = new OptionInstance<>(LOD_SHADOWS_KEY,
+                tooltip(SettingsText.withCost(SettingsText.lodShadowsHint(), OptionCost.LOD_SHADOWS)),
+                (caption, isOn) -> SettingsText.lodShadows(isOn),
+                new OptionInstance.Enum<>(List.of(LodShadows.values()),
+                        Codec.STRING.xmap(key -> LodShadows.fromKey(key).orElse(Settings.DEFAULT_LOD_SHADOWS),
+                                LodShadows::getKey)),
+                settings.lodShadows(), isOn -> this.editFromOptions());
     }
 
     @Override
@@ -120,6 +130,7 @@ public final class SettingsScreen extends DraftOptionsScreen {
             this.addHeader(SHADER_PACKS_CATEGORY_KEY);
             this.optionsList().addBig(this.shaderPackLod);
             this.optionsList().addBig(this.lodAnimations);
+            this.optionsList().addBig(this.lodShadows);
         }
     }
 
@@ -144,7 +155,8 @@ public final class SettingsScreen extends DraftOptionsScreen {
                 this.fog.get(),
                 this.fade.get(),
                 this.shaderPackLod.get(),
-                this.lodAnimations.get()));
+                this.lodAnimations.get(),
+                this.lodShadows.get()));
     }
 
     private static <T> OptionInstance.SliderableValueSet<T> coarseToFine(int lastPosition, IntFunction<T> isOn,

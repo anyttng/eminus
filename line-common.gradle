@@ -116,6 +116,11 @@ test {
     useJUnitPlatform()
     filter {
         failOnNoMatchingTests = false
+        if (project.hasProperty('scans')) {
+            includeTestsMatching 'com.eminus.scan.*'
+        } else {
+            excludeTestsMatching 'com.eminus.scan.*'
+        }
     }
     workingDir = layout.buildDirectory.dir('test-run').get().asFile
     doFirst { workingDir.mkdirs() }

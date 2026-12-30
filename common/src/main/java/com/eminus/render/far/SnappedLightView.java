@@ -7,6 +7,7 @@ import org.joml.Matrix4fc;
 public final class SnappedLightView {
     private static final float ORTHOGRAPHIC_W = 1.0F;
     private static final float ORTHOGRAPHIC_PERSPECTIVE_TERM = 0.0F;
+    private static final float CAMERA_DEPTH = 0.0F;
     private static final double HALF_TEXEL = 0.5;
     private static final int HALVES_PER_WIDTH = 2;
 
@@ -20,12 +21,21 @@ public final class SnappedLightView {
             return false;
         }
 
-        texelBlocks = HALVES_PER_WIDTH / (packProjection.m00() * resolutionTexels);
+        snap(packView, HALVES_PER_WIDTH / (packProjection.m00() * resolutionTexels), cameraX, cameraY, cameraZ);
+        view.m32(packView.m32());
+        return true;
+    }
+
+    public void snapWide(Matrix4fc packView, float texelBlocks, double cameraX, double cameraY, double cameraZ) {
+        snap(packView, texelBlocks, cameraX, cameraY, cameraZ);
+        view.m32(CAMERA_DEPTH);
+    }
+
+    private void snap(Matrix4fc packView, float texelBlocks, double cameraX, double cameraY, double cameraZ) {
+        this.texelBlocks = texelBlocks;
         view.set3x3(packView.get3x3(rotation));
         view.m30(texelFraction(packView.m00() * cameraX + packView.m10() * cameraY + packView.m20() * cameraZ));
         view.m31(texelFraction(packView.m01() * cameraX + packView.m11() * cameraY + packView.m21() * cameraZ));
-        view.m32(packView.m32());
-        return true;
     }
 
     public Matrix4fc getView() {

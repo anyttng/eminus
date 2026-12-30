@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "Анімації LOD",
   "gui.eminus.settings.lod_animations.hint.on": "шейдер-пак, зроблений для Eminus, може гойдати траву, листя й воду в LOD, як поблизу.",
   "gui.eminus.settings.lod_animations.hint.off": "у LOD ніщо не рухається, і це заощаджує час GPU.",
+  "gui.eminus.settings.lod_shadows": "Тіні LOD",
+  "gui.eminus.settings.lod_shadows.hint.near": "тіні LOD закінчуються там, де й власні тіні шейдер-пака, і це заощаджує час GPU.",
+  "gui.eminus.settings.lod_shadows.hint.far": "шейдер-пак, зроблений для Eminus, може малювати тіні на всій найдетальнішій частині LOD.",
+  "gui.eminus.settings.lod_shadows.near": "Близькі",
+  "gui.eminus.settings.lod_shadows.far": "Далекі",
   "chat.eminus.lod_version_changed": "Версія LOD змінилася. LOD оновлюється в місцях, куди ви повертаєтеся."
 }

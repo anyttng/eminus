@@ -29,7 +29,8 @@ public final class FaceRectReading {
     public static final int MAX_Y = 4;
     public static final int MAX_Z = 5;
     public static final int EXACT = 6;
-    public static final int LENGTH = 7;
+    public static final int SOLID = 7;
+    public static final int LENGTH = 8;
 
     private static final int TIMEOUT_SECONDS = 60;
     private static final double YES = 1.0;
@@ -72,6 +73,7 @@ public final class FaceRectReading {
             row[MAX_X + axis.ordinal()] = blockTo(rect, axis);
         }
         row[EXACT] = rect.isExact() ? YES : NO;
+        row[SOLID] = rect.isSolid() ? YES : NO;
         return row;
     }
 

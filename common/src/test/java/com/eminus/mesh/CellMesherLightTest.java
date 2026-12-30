@@ -33,6 +33,7 @@ class CellMesherLightTest {
     private static final int RAISED_MODEL = 12;
     private static final int WATER_MODEL = 13;
     private static final int SUBMERGED_WATER_MODEL = 14;
+    private static final int GRASS_TOP_MODEL = 15;
     private static final int WATER_FLUID = 1;
     private static final float SOURCE_HEIGHT_VOXELS = 8.0F / 9.0F;
     private static final float VINE_OFFSET = 0.8F / 16.0F;
@@ -99,6 +100,35 @@ class CellMesherLightTest {
 
             assertEquals(ABOVE_LIGHT, lightAt(mesh, Direction.UP, RAISED_MODEL), "level " + level);
         }
+    }
+
+    @Test
+    void aFlushFaceOfAnOpaqueBlocksPieceTakesTheLightInFrontOfIt() {
+        defineBlocks();
+        models.describe(GRASS_TOP_MODEL, ModelMetadata.pack(FaceMask.UP, FaceMask.UP, FaceMask.UP, 0, 0));
+        models.pieces(STONE_MODEL, GRASS_TOP_MODEL);
+        Cell cell = blank(DetailLevel.MIN);
+        cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(STONE, BIOME, NO_LIGHT));
+        cell.trySet(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, ABOVE_LIGHT));
+
+        CellMesh mesh = mesh(cell, DetailLevel.MIN);
+
+        assertEquals(ABOVE_LIGHT, lightAt(mesh, Direction.UP, GRASS_TOP_MODEL));
+    }
+
+    @Test
+    void anInsetFaceOfAPartialBlocksPieceKeepsItsOwnLight() {
+        defineBlocks();
+        models.describe(GRASS_TOP_MODEL, ModelMetadata.pack(FaceMask.UP, FaceMask.NONE, FaceMask.NONE, 0, 0));
+        models.inset(GRASS_TOP_MODEL, Direction.UP, RAISED_INSET_VOXELS);
+        models.pieces(VINE_MODEL, GRASS_TOP_MODEL);
+        Cell cell = blank(DetailLevel.MIN);
+        cell.trySet(CENTER, CENTER, CENTER, VoxelEntry.pack(VINE, BIOME, OWN_LIGHT));
+        cell.trySet(CENTER, CENTER + 1, CENTER, VoxelEntry.pack(VoxelEntry.AIR_STATE_ID, BIOME, ABOVE_LIGHT));
+
+        CellMesh mesh = mesh(cell, DetailLevel.MIN);
+
+        assertEquals(OWN_LIGHT, lightAt(mesh, Direction.UP, GRASS_TOP_MODEL));
     }
 
     @Test

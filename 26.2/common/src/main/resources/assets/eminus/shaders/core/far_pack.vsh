@@ -6,6 +6,7 @@ uniform usamplerBuffer EminusQuads;
 uniform usamplerBuffer EminusMeshRecords;
 uniform samplerBuffer EminusModelRecords;
 
+#moj_import <eminus:far_overlap.glsl>
 #moj_import <eminus:far_vertex.glsl>
 
 out vec2 eminus_faceUV;
@@ -22,7 +23,9 @@ flat out ivec3 eminus_cellOrigin;
 flat out int eminus_face;
 flat out float eminus_emission;
 flat out int eminus_blockId;
-#ifndef DH_PROGRAM
+#ifdef DH_PROGRAM
+out vec2 eminus_placedUnit;
+#else
 out vec3 eminus_occlusionPoint;
 flat out vec2 eminus_occlusionSize;
 flat out uvec2 eminus_occlusion;

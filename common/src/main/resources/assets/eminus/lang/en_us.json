@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "LOD Animations",
   "gui.eminus.settings.lod_animations.hint.on": "a shader pack made for Eminus may sway grass, leaves and water in LOD, as it does nearby.",
   "gui.eminus.settings.lod_animations.hint.off": "nothing in LOD moves, which saves the GPU time it costs.",
+  "gui.eminus.settings.lod_shadows": "LOD Shadows",
+  "gui.eminus.settings.lod_shadows.hint.near": "LOD shadows end where the shader pack's own shadows do, which saves GPU time.",
+  "gui.eminus.settings.lod_shadows.hint.far": "a shader pack made for Eminus may draw shadows across the whole finest part of LOD.",
+  "gui.eminus.settings.lod_shadows.near": "Near",
+  "gui.eminus.settings.lod_shadows.far": "Far",
   "chat.eminus.lod_version_changed": "The LOD version has changed. LOD updates as you revisit places."
 }

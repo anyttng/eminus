@@ -2,6 +2,7 @@ package com.eminus.compat.iris.mixin;
 
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -9,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.PackContract;
 import com.eminus.compat.iris.PackLodShadowView;
+import com.eminus.render.far.WideShadowMaps;
 
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;
@@ -52,6 +54,25 @@ public class CommonUniformsMixin {
                 .uniformMatrix(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_PROJECTION,
                         () -> PackLodShadowView.packRangeProjection(directives))
                 .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_LOOKUP_DISTANCE,
-                        () -> PackLodShadowView.distanceBlocks(directives));
+                        () -> PackLodShadowView.distanceBlocks(directives))
+                .uniform1i(UniformUpdateFrequency.PER_FRAME, PackContract.LOD_SHADOW_REACH,
+                        () -> PackLodShadowView.reachBlocks(directives));
+        eminus$addWideLodShadows(uniforms, directives, PackContract.LOD_SHADOW_WIDE_COUNT,
+                PackContract.LOD_SHADOW_WIDE_MODEL_VIEW, PackContract.LOD_SHADOW_WIDE_PROJECTION);
+        eminus$addWideLodShadows(uniforms, directives, PackContract.LOD_SHADOW_LOOKUP_WIDE_COUNT,
+                PackContract.LOD_SHADOW_LOOKUP_WIDE_MODEL_VIEW, PackContract.LOD_SHADOW_LOOKUP_WIDE_PROJECTION);
+    }
+
+    @Unique
+    private static void eminus$addWideLodShadows(UniformHolder uniforms, PackDirectives directives, String count,
+            String modelView, String projection) {
+        uniforms.uniform1i(UniformUpdateFrequency.PER_FRAME, count, () -> PackLodShadowView.wideCount(directives));
+        for (int index = 0; index < WideShadowMaps.MAX_COUNT; index++) {
+            int map = index;
+            uniforms.uniformMatrix(UniformUpdateFrequency.PER_FRAME, modelView + map,
+                            () -> PackLodShadowView.wideView(directives, map))
+                    .uniformMatrix(UniformUpdateFrequency.PER_FRAME, projection + map,
+                            () -> PackLodShadowView.wideProjection(directives, map));
+        }
     }
 }

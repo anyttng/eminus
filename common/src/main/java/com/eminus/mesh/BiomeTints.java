@@ -1,5 +1,7 @@
 package com.eminus.mesh;
 
+import net.minecraft.core.BlockPos;
+
 public interface BiomeTints {
     int NO_COLOR = -1;
 
@@ -7,5 +9,5 @@ public interface BiomeTints {
 
     int getConstant(int row);
 
-    int color(int row, int biomeId, int blockX, int blockZ);
+    int color(int row, int biomeId, BlockPos position);
 }

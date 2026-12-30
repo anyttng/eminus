@@ -38,7 +38,7 @@ final class GamePass implements Pass {
         RenderPassLayout layout = GameLayouts.of(color.getFormat(), depth == null ? null : depth.getFormat());
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(spec::label, layout,
                 color.getView(), Optional.ofNullable(spec.clearColor()), depth == null ? null : depth.getView(),
-                spec.clearDepth(), new RenderPass.RenderArea(0, 0, color.getWidthTexels(), color.getHeightTexels())));
+                spec.clearDepth(), area(spec)));
     }
 
     private static GamePass openDepthOnly(PassSpec spec, GameTexture depth) {
@@ -50,7 +50,12 @@ final class GamePass implements Pass {
             descriptor.withAttachment(depth.getView());
         }
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                descriptor.build(new RenderPass.RenderArea(0, 0, depth.getWidthTexels(), depth.getHeightTexels()))));
+                descriptor.build(area(spec))));
+    }
+
+    private static RenderPass.RenderArea area(PassSpec spec) {
+        PassSpec.Area area = spec.getArea();
+        return new RenderPass.RenderArea(area.x(), area.y(), area.widthTexels(), area.heightTexels());
     }
 
     @Override

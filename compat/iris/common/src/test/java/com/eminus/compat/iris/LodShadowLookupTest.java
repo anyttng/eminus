@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
+import com.eminus.render.far.WideShadowMaps;
+
 import org.junit.jupiter.api.Test;
 
 class LodShadowLookupTest {
@@ -39,8 +41,8 @@ class LodShadowLookupTest {
 
         assertTrue(lookup > spliced.indexOf("#extension"), spliced);
         assertTrue(lookup < spliced.indexOf(PACK_CODE), spliced);
-        assertEquals(spliced.indexOf(PackContract.LOD_SHADOW + "(vec3 scenePos"),
-                spliced.lastIndexOf(PackContract.LOD_SHADOW + "(vec3 scenePos"), spliced);
+        assertEquals(spliced.indexOf(PackContract.LOD_SHADOW + "(vec3 scenePos)"),
+                spliced.lastIndexOf(PackContract.LOD_SHADOW + "(vec3 scenePos)"), spliced);
     }
 
     @Test
@@ -63,6 +65,25 @@ class LodShadowLookupTest {
     }
 
     @Test
+    void theWideMapsAreReadThroughTheFunctionOrTheirOwnNamesAlone() {
+        assertTrue(LodShadowLookup.isWideNamedIn(CALLING));
+        assertTrue(LodShadowLookup.isWideNamedIn("uniform int eminusLodShadowWideCount;"));
+        assertFalse(LodShadowLookup.isWideNamedIn(DECLARING_PUBLIC_NAMES));
+    }
+
+    @Test
+    void theLookupDeclaresAMatrixPairForEveryWideMap() {
+        for (int map = 0; map <= WideShadowMaps.MAX_COUNT; map++) {
+            boolean isMap = map < WideShadowMaps.MAX_COUNT;
+
+            assertEquals(isMap, LodShadowLookup.SOURCE.contains("uniform mat4 "
+                    + PackContract.LOD_SHADOW_LOOKUP_WIDE_MODEL_VIEW + map + ";"));
+            assertEquals(isMap, LodShadowLookup.SOURCE.contains("uniform mat4 "
+                    + PackContract.LOD_SHADOW_LOOKUP_WIDE_PROJECTION + map + ";"));
+        }
+    }
+
+    @Test
     void theLookupCarriesNoPreprocessorDirective() {
         LodShadowLookup.SOURCE.lines().forEach(line -> assertFalse(line.strip().startsWith(DIRECTIVE), line));
     }
@@ -70,7 +91,9 @@ class LodShadowLookupTest {
     @Test
     void theLookupReadsOnlyItsPrivateNames() {
         for (String packName : List.of(PackContract.LOD_SHADOW_SAMPLER, PackContract.LOD_SHADOW_MODEL_VIEW,
-                PackContract.LOD_SHADOW_PROJECTION, PackContract.LOD_SHADOW_DISTANCE)) {
+                PackContract.LOD_SHADOW_PROJECTION, PackContract.LOD_SHADOW_DISTANCE,
+                PackContract.LOD_SHADOW_WIDE_SAMPLER, PackContract.LOD_SHADOW_WIDE_COUNT,
+                PackContract.LOD_SHADOW_WIDE_MODEL_VIEW, PackContract.LOD_SHADOW_WIDE_PROJECTION)) {
             assertFalse(LodShadowLookup.SOURCE.contains(packName), packName);
         }
     }

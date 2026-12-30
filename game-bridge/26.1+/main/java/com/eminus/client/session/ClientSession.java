@@ -11,11 +11,13 @@ import com.eminus.box.BoxRegistry;
 import com.eminus.client.beam.BeamTriggers;
 import com.eminus.compat.iris.IrisShaderPack;
 import com.eminus.compat.iris.PackSlot;
+import com.eminus.handoff.FogOverride;
 import com.eminus.handoff.NearFieldOverride;
 import com.eminus.ingest.IngestService;
 import com.eminus.ingest.IngestTrigger;
 import com.eminus.client.frame.GameFrame;
 import com.eminus.client.frame.GameFrames;
+import com.eminus.client.frame.GameOwnFog;
 import com.eminus.client.gpu.Gpus;
 import com.eminus.client.model.ClientBakery;
 import com.eminus.client.render.far.AlphaCuts;
@@ -99,6 +101,7 @@ public final class ClientSession {
         stopRenderer();
         SaveImports.stop();
         level = null;
+        GameOwnFog.forget();
         runtime = null;
         instance.shutdown();
         instance = null;
@@ -148,6 +151,12 @@ public final class ClientSession {
     public static void captureLevelProjection(Matrix4fc levelProjection, Matrix4fc cameraProjection) {
         if (renderer != null) {
             renderer.captureLevelProjection(levelProjection, cameraProjection);
+        }
+    }
+
+    public static void captureLevelView(Matrix4fc levelView) {
+        if (renderer != null) {
+            renderer.captureLevelView(levelView);
         }
     }
 
@@ -203,18 +212,27 @@ public final class ClientSession {
             renderer.newFrame();
         }
         readShaderPack();
-        if (renderer == null || client.level == null || isOverShaderPack) {
+        if (renderer == null || client.level == null) {
             NearFieldOverride.skip();
             return;
         }
 
         GameFrame game = GameFrames.read(client);
         if (renderer.isCovering(game.fog(), game.renderDistanceChunks())) {
-            GameFrames.overrideNearField(client, game.isCameraInAir() && !SettingsService.get().getSettings().hasFog());
+            GameFrames.overrideNearField(client, fogOverride(game));
             NearFieldOverride.apply();
         } else {
             NearFieldOverride.skip();
         }
+    }
+
+    private static FogOverride fogOverride(GameFrame game) {
+        if (isOverShaderPack) {
+            return FogOverride.KEPT;
+        }
+
+        return game.isCameraInAir() && !SettingsService.get().getSettings().hasFog() ? FogOverride.ALL_CLEARED
+                : FogOverride.RENDER_DISTANCE_CLEARED;
     }
 
     public static float fogAdaptWeight(float environmentalEnd, double eyeY) {

@@ -16,6 +16,10 @@ public record FaceMip(MipStrategy strategy, boolean isMipped) {
         return new FaceMip(sprite.mipStrategy(), sprite.isMipped());
     }
 
+    FaceMip cutout() {
+        return strategy == MipStrategy.MEAN ? new FaceMip(MipStrategy.CUTOUT, isMipped) : this;
+    }
+
     public static FaceMip[] uniform(FaceMip mip) {
         FaceMip[] mips = new FaceMip[BakedModel.FACE_COUNT];
         Arrays.fill(mips, mip);

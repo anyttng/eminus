@@ -20,6 +20,7 @@ public final class IrisFarViews {
     private static @Nullable GpuTextureView mergedDepth;
     private static @Nullable GpuTextureView mergedOpaqueDepth;
     private static @Nullable GpuTextureView lodShadow;
+    private static @Nullable GpuTextureView wideLodShadow;
 
     private IrisFarViews() {
     }
@@ -34,8 +35,9 @@ public final class IrisFarViews {
         mergedOpaqueDepth = mergedOpaque;
     }
 
-    static void writeLodShadow(GpuTextureView lodShadowDepth) {
+    static void writeLodShadow(GpuTextureView lodShadowDepth, @Nullable GpuTextureView wideLodShadowDepth) {
         lodShadow = lodShadowDepth;
+        wideLodShadow = wideLodShadowDepth;
     }
 
     static void clear() {
@@ -44,6 +46,7 @@ public final class IrisFarViews {
         mergedDepth = null;
         mergedOpaqueDepth = null;
         lodShadow = null;
+        wideLodShadow = null;
     }
 
     public static SamplerHolder.TextureBinding binding(String key, Supplier<GpuTextureView> view) {
@@ -68,6 +71,10 @@ public final class IrisFarViews {
 
     public static GpuTextureView getLodShadow() {
         return orGameDepth(lodShadow);
+    }
+
+    public static GpuTextureView getWideLodShadow() {
+        return orGameDepth(wideLodShadow);
     }
 
     // Iris refuses to bind a missing or closed view, so a frame with no LOD hands it the game's depth.

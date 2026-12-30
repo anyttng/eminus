@@ -1,9 +1,24 @@
 package com.eminus.mesh;
 
 import com.eminus.cell.Dictionary;
+import com.eminus.cell.IdTable;
 import com.eminus.model.BiomeColors;
 
-public record BakeryTints(BiomeColors colors, Dictionary<String> biomes) implements BiomeTints {
+import net.minecraft.core.BlockPos;
+
+public final class BakeryTints implements BiomeTints {
+    private static final int INITIAL_CAPACITY = 256;
+    private static final int UNRESOLVED = -2;
+
+    private final BiomeColors colors;
+    private final Dictionary<String> biomes;
+    private final IdTable indexes = new IdTable(INITIAL_CAPACITY, UNRESOLVED);
+
+    public BakeryTints(BiomeColors colors, Dictionary<String> biomes) {
+        this.colors = colors;
+        this.biomes = biomes;
+    }
+
     @Override
     public boolean isPositional(int biomeId) {
         int index = index(biomeId);
@@ -16,17 +31,28 @@ public record BakeryTints(BiomeColors colors, Dictionary<String> biomes) impleme
     }
 
     @Override
-    public int color(int row, int biomeId, int blockX, int blockZ) {
+    public int color(int row, int biomeId, BlockPos position) {
         int index = index(biomeId);
         if (index == BiomeColors.NO_BIOME || row < 0 || row >= colors.getRowCount()) {
             return NO_COLOR;
         }
 
-        return colors.colorAt(row, index, blockX, blockZ);
+        return colors.colorAt(row, index, position);
     }
 
     private int index(int biomeId) {
+        int known = indexes.get(biomeId);
+        if (known != UNRESOLVED) {
+            return known;
+        }
+
         String name = biomes.value(biomeId);
-        return name == null ? BiomeColors.NO_BIOME : colors.biomeIndex(name);
+        if (name == null) {
+            return BiomeColors.NO_BIOME;
+        }
+
+        int index = colors.biomeIndex(name);
+        indexes.put(biomeId, index);
+        return index;
     }
 }

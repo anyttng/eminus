@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PackContract {
-    public static final int VERSION = 10;
+    public static final int VERSION = 11;
     public static final String OPAQUE_FILE = "eminus_opaque.glsl";
     public static final String TRANSLUCENT_FILE = "eminus_translucent.glsl";
     public static final String SHADOW_FILE = "eminus_shadow.glsl";
@@ -48,11 +48,21 @@ public final class PackContract {
     public static final String LOD_SHADOW_MODEL_VIEW = LOD_SHADOW_PREFIX + "ModelView";
     public static final String LOD_SHADOW_PROJECTION = LOD_SHADOW_PREFIX + "Projection";
     public static final String LOD_SHADOW_DISTANCE = LOD_SHADOW_PREFIX + "Distance";
+    public static final String LOD_SHADOW_REACH = LOD_SHADOW_PREFIX + "Reach";
+    public static final String LOD_SHADOW_WIDE_PREFIX = LOD_SHADOW_PREFIX + "Wide";
+    public static final String LOD_SHADOW_WIDE_SAMPLER = LOD_SHADOW_WIDE_PREFIX + "Tex";
+    public static final String LOD_SHADOW_WIDE_COUNT = LOD_SHADOW_WIDE_PREFIX + "Count";
+    public static final String LOD_SHADOW_WIDE_MODEL_VIEW = LOD_SHADOW_WIDE_PREFIX + "ModelView";
+    public static final String LOD_SHADOW_WIDE_PROJECTION = LOD_SHADOW_WIDE_PREFIX + "Projection";
     public static final String LOD_SHADOW = "eminus_lodShadow";
     public static final String LOD_SHADOW_LOOKUP_SAMPLER = "eminus_lodShadowTex";
     public static final String LOD_SHADOW_LOOKUP_MODEL_VIEW = "eminus_lodShadowModelView";
     public static final String LOD_SHADOW_LOOKUP_PROJECTION = "eminus_lodShadowProjection";
     public static final String LOD_SHADOW_LOOKUP_DISTANCE = "eminus_lodShadowDistance";
+    public static final String LOD_SHADOW_LOOKUP_WIDE_SAMPLER = "eminus_lodShadowWideTex";
+    public static final String LOD_SHADOW_LOOKUP_WIDE_COUNT = "eminus_lodShadowWideCount";
+    public static final String LOD_SHADOW_LOOKUP_WIDE_MODEL_VIEW = "eminus_lodShadowWideModelView";
+    public static final String LOD_SHADOW_LOOKUP_WIDE_PROJECTION = "eminus_lodShadowWideProjection";
     public static final String NEAR_DEPTH = "depthtex0";
     public static final String NEAR_OPAQUE_DEPTH = "depthtex1";
     public static final List<String> SAMPLERS = List.of(DEPTH_SAMPLER, OPAQUE_DEPTH_SAMPLER, VIEW_NEAR_DEPTH,

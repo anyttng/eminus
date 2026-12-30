@@ -18,6 +18,9 @@ public final class IrisFarState {
     private static int mergedDepthTextureId = NO_TEXTURE;
     private static int mergedOpaqueDepthTextureId = NO_TEXTURE;
     private static int lodShadowTextureId = NO_TEXTURE;
+    private static int wideLodShadowTextureId = NO_TEXTURE;
+    private static int maxWideLodShadowSideTexels;
+    private static int wideLodShadowReachBlocks;
     private static boolean hasLodShadowMap;
     private static int renderDistanceBlocks;
     private static float nearPlaneBlocks;
@@ -48,13 +51,18 @@ public final class IrisFarState {
         mergedProjection.invert(MERGED_PROJECTION_INVERSE);
     }
 
-    static void writeLodShadow(int textureId) {
+    static void writeLodShadow(int textureId, int wideTextureId, int maxWideSideTexels,
+            int wideReachBlocks) {
         lodShadowTextureId = textureId;
+        wideLodShadowTextureId = wideTextureId;
+        maxWideLodShadowSideTexels = maxWideSideTexels;
+        wideLodShadowReachBlocks = wideReachBlocks;
         hasLodShadowMap = true;
     }
 
     public static void forgetLodShadow() {
         lodShadowTextureId = NO_TEXTURE;
+        wideLodShadowTextureId = NO_TEXTURE;
     }
 
     static void clear() {
@@ -98,6 +106,18 @@ public final class IrisFarState {
 
     public static int getLodShadowTextureId() {
         return lodShadowTextureId;
+    }
+
+    public static int getWideLodShadowTextureId() {
+        return wideLodShadowTextureId;
+    }
+
+    static int getMaxWideLodShadowSideTexels() {
+        return maxWideLodShadowSideTexels;
+    }
+
+    static int getWideLodShadowReachBlocks() {
+        return wideLodShadowReachBlocks;
     }
 
     static boolean hasLodShadowMap() {

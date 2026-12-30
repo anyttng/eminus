@@ -16,6 +16,7 @@ import com.eminus.render.arena.MeshSlots;
 import com.eminus.render.far.CameraOrigin;
 import com.eminus.render.far.DrawCommands;
 import com.eminus.render.far.ShadowCasterVolume;
+import com.eminus.render.far.ShadowSquare;
 
 import it.unimi.dsi.fastutil.longs.Long2IntFunction;
 
@@ -57,7 +58,14 @@ public final class FarShadow implements AutoCloseable {
     boolean tryWrite(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,
             MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSectionTable near,
             Matrix4fc cameraViewProjection, Matrix4fc shadowView, Matrix4fc shadowProjection) {
-        project(cameraViewProjection, shadowView, shadowProjection);
+        return tryWrite(meshes, translucent, borderFaces, slots, cells, game, atlas, near, cameraViewProjection,
+                ShadowSquare.whole(shadowView, shadowProjection));
+    }
+
+    boolean tryWrite(List<MeshSummary> meshes, List<MeshSummary> translucent, Long2IntFunction borderFaces,
+            MeshSlots slots, CellFrame cells, GameFrame game, ModelAtlas atlas, NearSectionTable near,
+            Matrix4fc cameraViewProjection, ShadowSquare square) {
+        project(cameraViewProjection, square);
         commands.writeShadow(meshes, translucent, borderFaces, slots, cells, frustum, casters, hasPieces,
                 game.eyeX(), game.eyeY(), game.eyeZ());
         if (commands.getCount() == 0) {
@@ -72,12 +80,13 @@ public final class FarShadow implements AutoCloseable {
         return true;
     }
 
-    private void project(Matrix4fc cameraViewProjection, Matrix4fc shadowView, Matrix4fc shadowProjection) {
-        view.set(shadowView);
-        projection.set(shadowProjection);
+    private void project(Matrix4fc cameraViewProjection, ShadowSquare square) {
+        view.set(square.view());
+        projection.set(square.projection());
         projection.mul(view, viewProjection);
         frustum.set(viewProjection);
-        casters.set(cameraViewProjection, view.positiveZ(lightTravel).negate());
+        casters.set(cameraViewProjection, view.positiveZ(lightTravel).negate(), square);
+        square.placedProjection().mul(view, viewProjection);
     }
 
     private void writeIndirect() {

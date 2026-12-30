@@ -18,6 +18,9 @@ final class QuadPainter {
     private static final float MIN_AREA = 1.0E-6F;
     private static final float SAME_PLANE = 1.0E-4F;
     private static final int ALPHA_MASK = 0xFF00_0000;
+    private static final int ALPHA_SHIFT = 24;
+    private static final int FULL_ALPHA = 0xFF;
+    private static final float TRANSLUCENT_CUTOUT = 0.1F;
     private static final int FRAME_U_FROM = 0;
     private static final int FRAME_U_SPAN = 1;
     private static final int FRAME_V_FROM = 2;
@@ -37,6 +40,8 @@ final class QuadPainter {
     private final int[] under = new int[BakedModel.FACE_TEXELS];
     private @Nullable Sprite overlay;
     private boolean shouldForceOpaque;
+    private boolean isTranslucent;
+    private boolean hasCutTexels;
 
     void opaque(boolean isOpaque) {
         shouldForceOpaque = isOpaque;
@@ -48,6 +53,12 @@ final class QuadPainter {
         Arrays.fill(shades, null);
         Arrays.fill(under, 0);
         overlay = null;
+        isTranslucent = false;
+        hasCutTexels = false;
+    }
+
+    boolean isTranslucent() {
+        return isTranslucent;
     }
 
     boolean isLayered() {
@@ -75,7 +86,8 @@ final class QuadPainter {
     }
 
     FaceMip mip() {
-        return FaceMip.drawnBy(sprites);
+        FaceMip mip = FaceMip.drawnBy(sprites);
+        return hasCutTexels && !isTranslucent ? mip.cutout() : mip;
     }
 
     Direction shade(Direction own) {
@@ -158,6 +170,16 @@ final class QuadPainter {
                         weightA * textureV[a] + weightB * textureV[b] + weightC * textureV[c]);
                 if (!shouldForceOpaque && (argb & ALPHA_MASK) == 0) {
                     continue;
+                }
+
+                if (!shouldForceOpaque && quad.isTranslucent()) {
+                    int alpha = argb >>> ALPHA_SHIFT;
+                    if (alpha < TRANSLUCENT_CUTOUT * FULL_ALPHA) {
+                        hasCutTexels = true;
+                        continue;
+                    }
+
+                    isTranslucent |= alpha != FULL_ALPHA;
                 }
 
                 if (isOverlaying(quad, isTinted, texel, hit) && !BakedModel.isTinted(tintMask, offset + texel)) {

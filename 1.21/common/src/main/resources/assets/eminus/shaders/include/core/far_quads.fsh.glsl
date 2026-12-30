@@ -2,6 +2,12 @@
 #define EMINUS_CORE_FAR_QUADS_FSH_GLSL
 
 void main() {
+#ifdef EMINUS_OVERLAP_PASS
+    bool isPastEdge = (occlusionWord.y & EMINUS_OVERLAPS_FLAG) != 0u
+            && eminus_past_edge(occlusionPoint.xy, occlusionSize);
+    gl_FragDepth = FARTHER(gl_FragCoord.z,
+            eminus_overlap_push(isPastEdge, variantInfo.z, gl_FragCoord.z, FARTHEST, fwidth(gl_FragCoord.z)));
+#endif
 #ifdef DEPTH_ONLY
     fragColor = vec4(0.0);
     return;
@@ -52,8 +58,8 @@ void main() {
 #ifdef DEPTH_ALPHA
     fragColor = vec4(0.0);
 #else
-    color.rgb *= eminus_corner_occlusion(occlusionWord.x, occlusionPoint.xy, occlusionSize, occlusionWord.y != 0u,
-            occlusionFootprint, occlusionPoint.z);
+    color.rgb *= eminus_corner_occlusion(occlusionWord.x, occlusionPoint.xy, occlusionSize,
+            (occlusionWord.y & EMINUS_MAIN_DIAGONAL_FLAG) != 0u, occlusionFootprint, occlusionPoint.z);
 
 #ifdef FULL_COVERAGE
     fragColor = vec4(color.rgb, 1.0);

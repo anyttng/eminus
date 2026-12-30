@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "Animaciones del LOD",
   "gui.eminus.settings.lod_animations.hint.on": "un shader hecho para Eminus puede mover el pasto, las hojas y el agua en el LOD como lo hace de cerca.",
   "gui.eminus.settings.lod_animations.hint.off": "nada se mueve en el LOD, lo que ahorra tiempo de GPU.",
+  "gui.eminus.settings.lod_shadows": "Sombras del LOD",
+  "gui.eminus.settings.lod_shadows.hint.near": "las sombras del LOD terminan donde terminan las del propio shader, lo que ahorra tiempo de GPU.",
+  "gui.eminus.settings.lod_shadows.hint.far": "un shader hecho para Eminus puede dibujar sombras en toda la parte más detallada del LOD.",
+  "gui.eminus.settings.lod_shadows.near": "Cercanas",
+  "gui.eminus.settings.lod_shadows.far": "Lejanas",
   "chat.eminus.lod_version_changed": "La versión del LOD cambió. El LOD se actualiza en los lugares a los que vuelvas."
 }

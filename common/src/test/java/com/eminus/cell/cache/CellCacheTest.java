@@ -165,6 +165,31 @@ class CellCacheTest {
     }
 
     @Test
+    void anOpenDuringAWriteAnswersTheCellBeingWritten() {
+        CellHandle handle = harness.call(() -> cache.open(KEY));
+        handle.withCell(cell -> cell.trySet(KEPT_VOXEL, KEPT_VOXEL, KEPT_VOXEL, STONE));
+        handle.markDirty();
+        harness.run(() -> cache.release(handle));
+        store.holdWrites();
+        CountDownLatch saved = new CountDownLatch(1);
+        harness.getService().enqueue(scratch -> {
+            handle.save(store);
+            saved.countDown();
+        });
+        assertTrue(store.tryAwaitWriteStarted(READ_START_MILLIS));
+
+        try {
+            CellHandle reopened = harness.call(() -> cache.open(KEY));
+            long entry = reopened.withCell(cell -> cell.get(KEPT_VOXEL, KEPT_VOXEL, KEPT_VOXEL));
+            assertEquals(STONE, entry);
+        } finally {
+            store.releaseWrites();
+        }
+
+        WorkerHarness.await(saved);
+    }
+
+    @Test
     void aFlushReportsACellTheStoreRefused() {
         CellHandle handle = harness.call(() -> cache.open(KEY));
         handle.markDirty();

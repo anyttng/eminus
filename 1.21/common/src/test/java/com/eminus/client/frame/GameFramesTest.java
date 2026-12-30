@@ -13,6 +13,8 @@ class GameFramesTest {
     private static final boolean IS_RENDER_DISTANCE_FOG = true;
     private static final float FOG_START = 128.0F;
     private static final float FOG_END = 192.0F;
+    private static final float MOD_FOG_START = 15.0F;
+    private static final float MOD_FOG_END = 350.0F;
     private static final Vector4fc COLOR = new Vector4f(0.5F, 0.6F, 0.7F, 1.0F);
 
     @Test
@@ -27,6 +29,13 @@ class GameFramesTest {
         GameFog fog = GameFrames.fog(FOG_START, FOG_END, !IS_RENDER_DISTANCE_FOG, COLOR);
 
         assertEquals(new GameFog(FOG_START, FOG_END, GameFrames.NO_FOG, GameFrames.NO_FOG, COLOR), fog);
+    }
+
+    @Test
+    void aPairSetAfterTheGameIsNotTheGamePair() {
+        assertTrue(GameFrames.isGamePair(FOG_START, FOG_END, FOG_START, FOG_END));
+        assertFalse(GameFrames.isGamePair(MOD_FOG_START, FOG_END, FOG_START, FOG_END));
+        assertFalse(GameFrames.isGamePair(FOG_START, MOD_FOG_END, FOG_START, FOG_END));
     }
 
     @Test

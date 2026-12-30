@@ -35,7 +35,6 @@ public final class SqliteCellStore implements CellStore {
     private static final String READ_SQLITE_VERSION = "SELECT sqlite_version()";
     private static final String VACUUM = "VACUUM";
     private static final String CHECKPOINT = "PRAGMA wal_checkpoint(FULL)";
-    private static final String SELECT_CELL = "SELECT data FROM cells WHERE key = ?";
     private static final String UPSERT_CELL = "INSERT OR REPLACE INTO cells (key, occupancy, data) VALUES (?, ?, ?)";
     private static final String DELETE_CELL = "DELETE FROM cells WHERE key = ?";
     private static final String DELETE_BELOW_LEVEL = "DELETE FROM cells WHERE key < ?";
@@ -71,7 +70,7 @@ public final class SqliteCellStore implements CellStore {
     private final LongSupplier clock;
     private final long openedAt;
     private final Connection connection;
-    private PreparedStatement selectCell;
+    private final CellReaders readers;
     private PreparedStatement upsertCell;
     private PreparedStatement deleteCell;
     private PreparedStatement upsertDictionary;
@@ -90,12 +89,9 @@ public final class SqliteCellStore implements CellStore {
         SQLiteConfig config = new SQLiteConfig();
         config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
 
-        SQLiteDataSource source = new SQLiteDataSource(config);
-        source.setUrl(URL_PREFIX + file);
-
         Connection connection = null;
         try {
-            connection = source.getConnection();
+            connection = dataSource(file, config).getConnection();
             try (Statement statement = connection.createStatement()) {
                 statement.execute(SET_PAGE_SIZE);
                 statement.execute(USE_WAL);
@@ -136,12 +132,12 @@ public final class SqliteCellStore implements CellStore {
         this.clock = clock;
         this.openedAt = clock.getAsLong();
         this.connection = connection;
+        this.readers = new CellReaders(file);
         prepareStatements();
     }
 
     @Initializer
     private void prepareStatements() throws SQLException {
-        selectCell = connection.prepareStatement(SELECT_CELL);
         upsertCell = connection.prepareStatement(UPSERT_CELL);
         deleteCell = connection.prepareStatement(DELETE_CELL);
         upsertDictionary = connection.prepareStatement(UPSERT_DICTIONARY);
@@ -154,7 +150,6 @@ public final class SqliteCellStore implements CellStore {
     }
 
     private void closeStatements() throws SQLException {
-        selectCell.close();
         upsertCell.close();
         deleteCell.close();
         upsertDictionary.close();
@@ -332,6 +327,7 @@ public final class SqliteCellStore implements CellStore {
 
         isClosed = true;
         try {
+            readers.close();
             if (shouldKeepCellsBelow) {
                 addMeta(connection, PLAYED_MILLIS_KEY, clock.getAsLong() - openedAt);
             }
@@ -352,12 +348,9 @@ public final class SqliteCellStore implements CellStore {
         }
     }
 
-    private synchronized byte @Nullable [] selectRecord(long key) {
+    private byte @Nullable [] selectRecord(long key) {
         try {
-            selectCell.setLong(1, key);
-            try (ResultSet rows = selectCell.executeQuery()) {
-                return rows.next() ? rows.getBytes(1) : null;
-            }
+            return readers.readRecord(key);
         } catch (SQLException failure) {
             throw new StoreException("Could not read cell " + key + " from " + file, failure);
         }
@@ -369,6 +362,12 @@ public final class SqliteCellStore implements CellStore {
             throw new IllegalArgumentException("Cell level " + level + " is outside the stored range "
                     + heldLevel + ".." + DetailLevel.MAX);
         }
+    }
+
+    static SQLiteDataSource dataSource(Path file, SQLiteConfig config) {
+        SQLiteDataSource source = new SQLiteDataSource(config);
+        source.setUrl(URL_PREFIX + file);
+        return source;
     }
 
     private static int settleHeldLevel(Connection connection, int lowestStoredLevel, long dropGraceMillis, Path file)

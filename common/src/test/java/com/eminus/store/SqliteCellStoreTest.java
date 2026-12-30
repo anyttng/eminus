@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
 
 import com.eminus.cell.Cell;
@@ -65,6 +66,11 @@ class SqliteCellStoreTest {
     private static final long NO_GRACE_MILLIS = 0L;
     private static final long GRACE_MILLIS = 2L * 60L * 60L * 1000L;
     private static final long MINUTE_MILLIS = 60L * 1000L;
+    private static final int READER_COUNT = 4;
+    private static final int REWRITE_COUNT = 40;
+    private static final int LAST_VOXEL = DetailLevel.VOXELS_PER_SIDE - 1;
+    private static final long DIRT = VoxelEntry.pack(18, 4, VoxelEntry.light(0, 0));
+    private static final String WAL_SUFFIX = "-wal";
 
     @TempDir
     Path folder;
@@ -584,6 +590,73 @@ class SqliteCellStoreTest {
     }
 
     @Test
+    void readersBesideAWriterSeeOnlyWholeCells() throws Exception {
+        long key = cellAt(LOWEST_LEVEL);
+        Random random = new Random(20261227L);
+        byte[] stone = CellRecord.encode(markedCell(key, STONE, random));
+        byte[] dirt = CellRecord.encode(markedCell(key, DIRT, random));
+
+        try (SqliteCellStore store = open(LOWEST_LEVEL)) {
+            store.write(key, 0, stone);
+            CountDownLatch reading = new CountDownLatch(READER_COUNT);
+            CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> {
+                awaitQuietly(reading);
+                for (int write = 0; write < REWRITE_COUNT; write++) {
+                    store.write(key, 0, write % 2 == 0 ? dirt : stone);
+                }
+            });
+
+            onEveryReader(() -> {
+                assertWhole(store.read(key));
+                reading.countDown();
+                while (!writer.isDone()) {
+                    assertWhole(store.read(key));
+                }
+            });
+            writer.get();
+        }
+    }
+
+    @Test
+    void aReaderThatReadACellBeforeAWriteReadsTheNewOneAfterIt() {
+        long key = cellAt(LOWEST_LEVEL);
+        Random random = new Random(20261228L);
+
+        try (SqliteCellStore store = open(LOWEST_LEVEL)) {
+            CellWrites.write(store, markedCell(key, STONE, random));
+            assertEquals(STONE, store.read(key).get(0, 0, 0));
+
+            CellWrites.write(store, markedCell(key, DIRT, random));
+            assertEquals(DIRT, store.read(key).get(0, 0, 0));
+        }
+    }
+
+    @Test
+    void aCloseDuringReadsRefusesLaterOnesAndLeavesNoConnectionOpen() throws Exception {
+        long key = cellAt(LOWEST_LEVEL);
+        SqliteCellStore store = open(LOWEST_LEVEL);
+        CellWrites.write(store, Cell.blank(key));
+        CountDownLatch reading = new CountDownLatch(READER_COUNT);
+        CompletableFuture<Void> closer = CompletableFuture.runAsync(() -> {
+            awaitQuietly(reading);
+            store.close();
+        });
+
+        onEveryReader(() -> {
+            assertNotNull(store.read(key));
+            reading.countDown();
+            assertThrows(StoreException.class, () -> {
+                while (true) {
+                    assertNotNull(store.read(key));
+                }
+            });
+        });
+        closer.get();
+
+        assertFalse(Files.exists(folder.resolve(SqliteCellStore.FILE_NAME + WAL_SUFFIX)));
+    }
+
+    @Test
     void aStoreWithoutTheMetaTableGainsItAtTheNextOpen() throws SQLException {
         open(LOWEST_LEVEL).close();
         execute("DROP TABLE meta");
@@ -592,6 +665,39 @@ class SqliteCellStoreTest {
 
         assertEquals(1, readInt(COUNT_META_TABLE));
         assertEquals(StoreFormat.VERSION, readInt("PRAGMA user_version"));
+    }
+
+    private static void onEveryReader(Runnable body) throws Exception {
+        List<CompletableFuture<Void>> readers = new ArrayList<>();
+        for (int reader = 0; reader < READER_COUNT; reader++) {
+            readers.add(CompletableFuture.runAsync(body, task -> new Thread(task).start()));
+        }
+
+        for (CompletableFuture<Void> reader : readers) {
+            reader.get();
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static Cell markedCell(long key, long mark, Random random) {
+        Cell cell = noisyCell(key, random);
+        cell.trySet(0, 0, 0, mark);
+        cell.trySet(LAST_VOXEL, LAST_VOXEL, LAST_VOXEL, mark);
+        return cell;
+    }
+
+    private static void assertWhole(Cell read) {
+        assertNotNull(read);
+        long mark = read.get(0, 0, 0);
+        assertTrue(mark == STONE || mark == DIRT);
+        assertEquals(mark, read.get(LAST_VOXEL, LAST_VOXEL, LAST_VOXEL));
     }
 
     private void givenCellsAtLevelZeroAndUp() {

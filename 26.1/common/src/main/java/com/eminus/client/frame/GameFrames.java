@@ -3,6 +3,7 @@ package com.eminus.client.frame;
 import java.util.Objects;
 
 import com.eminus.compat.sodium.SodiumTerrainFilter;
+import com.eminus.handoff.FogOverride;
 import com.eminus.handoff.NearFieldOverride;
 import com.eminus.mixin.LevelRendererAccessor;
 import com.eminus.mixin.ViewAreaAccessor;
@@ -86,15 +87,17 @@ public final class GameFrames {
                 && section.getSectionMesh() == CompiledSectionMesh.EMPTY;
     }
 
-    public static void overrideNearField(Minecraft client, boolean shouldClearAtmosphericFog) {
+    public static void overrideNearField(Minecraft client, FogOverride fogOverride) {
         override(client.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.fogData,
-                shouldClearAtmosphericFog);
+                fogOverride);
     }
 
-    static void override(FogData fog, boolean shouldClearAtmosphericFog) {
-        fog.renderDistanceStart = NO_FOG;
-        fog.renderDistanceEnd = NO_FOG;
-        if (shouldClearAtmosphericFog) {
+    static void override(FogData fog, FogOverride fogOverride) {
+        if (fogOverride != FogOverride.KEPT) {
+            fog.renderDistanceStart = NO_FOG;
+            fog.renderDistanceEnd = NO_FOG;
+        }
+        if (fogOverride == FogOverride.ALL_CLEARED) {
             fog.environmentalStart = NO_FOG;
             fog.environmentalEnd = NO_FOG;
         }

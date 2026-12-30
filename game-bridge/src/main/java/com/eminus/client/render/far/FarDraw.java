@@ -140,8 +140,8 @@ public final class FarDraw {
 
     public PipelineSpec packOpaquePipeline(Location location, PackVertex vertex, boolean isAnimated, boolean hasSeparateAo,
             @Nullable AlphaCut cut, boolean hasPackCuts) {
-        PipelineSpec.Builder builder = coverage(pack(location, cut, null, true, depth.compare(), true, vertex,
-                isAnimated), hasPackCuts);
+        PipelineSpec.Builder builder = defineDepth(coverage(pack(location, cut, null, true, depth.compare(), true,
+                vertex, isAnimated), hasPackCuts));
         return hasSeparateAo ? builder.withDefine("SEPARATE_AO").build() : builder.build();
     }
 
@@ -157,10 +157,7 @@ public final class FarDraw {
             case FRONT -> pack(location, cut, Blend.TRANSLUCENT, true, DepthCompare.EQUAL, false, vertex, isAnimated);
             case DEPTH -> pack(location, cut, null, false, depth.compare(), true, vertex, isAnimated);
         };
-        builder.withDefine("TRANSLUCENT_PASS");
-        if (depth.isReversed()) {
-            builder.withDefine("EMINUS_DEPTH_REVERSED");
-        }
+        defineDepth(builder.withDefine("TRANSLUCENT_PASS"));
         return hasSeparateAo && step.isDrawingColor() ? builder.withDefine("SEPARATE_AO").build() : builder.build();
     }
 
@@ -208,6 +205,10 @@ public final class FarDraw {
         PipelineSpec.Builder builder = FarQuads.pipeline(location, PACK_SHADER,
                 cut == null ? NO_CUTOUT : cut.reference(), gpu.getCapabilities(), variantDraw);
         return cut == null ? builder : cut.define(builder);
+    }
+
+    private PipelineSpec.Builder defineDepth(PipelineSpec.Builder builder) {
+        return depth.isReversed() ? builder.withDefine("EMINUS_DEPTH_REVERSED") : builder;
     }
 
     private static PipelineSpec.Builder coverage(PipelineSpec.Builder builder, boolean hasPackCuts) {

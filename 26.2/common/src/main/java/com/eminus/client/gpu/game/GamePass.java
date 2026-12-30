@@ -34,8 +34,9 @@ final class GamePass implements Pass {
         if (spec.depth() != null) {
             descriptor.withDepthAttachment(((GameTexture) spec.depth()).getView(), spec.clearDepth());
         }
-        Texture target = spec.getTarget();
-        descriptor.withRenderArea(new RenderPass.RenderArea(0, 0, target.getWidthTexels(), target.getHeightTexels()));
+        PassSpec.Area area = spec.getArea();
+        descriptor.withRenderArea(new RenderPass.RenderArea(area.x(), area.y(), area.widthTexels(),
+                area.heightTexels()));
 
         return new GamePass(RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor));
     }

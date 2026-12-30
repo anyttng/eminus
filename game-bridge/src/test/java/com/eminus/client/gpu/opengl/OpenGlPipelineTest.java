@@ -1,6 +1,7 @@
 package com.eminus.client.gpu.opengl;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +49,17 @@ class OpenGlPipelineTest {
     void bindingsStartingPastTheFirstUnitCountTheUnitsBelowThem() {
         assertThrows(IllegalArgumentException.class, () -> OpenGlPipeline.requireTextureUnits(
                 spec(GameHandles.GAME_TRACKED_TEXTURE_UNIT_COUNT - SHIFTED_FIRST_UNIT + 1), SHIFTED_FIRST_UNIT));
+    }
+
+    @Test
+    void aTextWrittenForVulkanReachesOpenGlAtItsOwnVersion() {
+        assertEquals("#version 330\r\nvoid main() {}",
+                OpenGlPipeline.withOpenGlVersion("#version 420\r\nvoid main() {}"));
+    }
+
+    @Test
+    void aTextOfAnyOtherVersionReachesOpenGlUnchanged() {
+        assertEquals("#version 400\nvoid main() {}", OpenGlPipeline.withOpenGlVersion("#version 400\nvoid main() {}"));
     }
 
     @Test

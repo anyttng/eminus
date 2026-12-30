@@ -63,22 +63,24 @@ class SettingsTest {
 
     @Test
     void eachWitherChangesItsOwnFieldAlone() {
-        Settings base = new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true);
+        Settings base = new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR);
 
-        assertEquals(new Settings(false, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withIngestion(false));
-        assertEquals(new Settings(true, LodChoice.LOW, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withLodChoice(LodChoice.LOW));
+        assertEquals(new Settings(false, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withIngestion(false));
+        assertEquals(new Settings(true, LodChoice.LOW, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withLodChoice(LodChoice.LOW));
         assertEquals(new Settings(true, LodChoice.MEDIUM, CUSTOM_EDIT, 16, 4, DetailDistance.MEDIUM, true, true,
-                ShaderPackLod.DEFAULT, true), base.withCustomLod(CUSTOM_EDIT));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 40, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withFarRenderCells(40));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 9, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true), base.withWorkerThreadCount(9));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.LOW, true, true, ShaderPackLod.DEFAULT, true),
+                ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withCustomLod(CUSTOM_EDIT));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 40, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withFarRenderCells(40));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 9, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withWorkerThreadCount(9));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.LOW, true, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR),
                 base.withDetailDistance(DetailDistance.LOW));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, true, ShaderPackLod.DEFAULT, true), base.withFog(false));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, false, ShaderPackLod.DEFAULT, true), base.withFade(false));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, false, true, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withFog(false));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, false, ShaderPackLod.DEFAULT, true, LodShadows.NEAR), base.withFade(false));
         assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DISTANT_HORIZONS,
-                        true),
+                        true, LodShadows.NEAR),
                 base.withShaderPackLod(ShaderPackLod.DISTANT_HORIZONS));
-        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, false),
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, false, LodShadows.NEAR),
                 base.withLodAnimations(false));
+        assertEquals(new Settings(true, LodChoice.MEDIUM, Settings.DEFAULT_CUSTOM_LOD, 16, 4, DetailDistance.MEDIUM, true, true, ShaderPackLod.DEFAULT, true, LodShadows.FAR),
+                base.withLodShadows(LodShadows.FAR));
     }
 }

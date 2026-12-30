@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "LOD 애니메이션",
   "gui.eminus.settings.lod_animations.hint.on": "Eminus용으로 만든 셰이더 팩이 가까운 곳처럼 LOD의 풀, 잎, 물을 흔들 수 있습니다.",
   "gui.eminus.settings.lod_animations.hint.off": "LOD에서는 아무것도 흔들리지 않아 GPU 시간을 아낍니다.",
+  "gui.eminus.settings.lod_shadows": "LOD 그림자",
+  "gui.eminus.settings.lod_shadows.hint.near": "LOD 그림자가 셰이더 팩 자체의 그림자가 끝나는 곳에서 끝나 GPU 시간을 아낍니다.",
+  "gui.eminus.settings.lod_shadows.hint.far": "Eminus용으로 만든 셰이더 팩이 LOD에서 가장 세밀한 부분 전체에 그림자를 그릴 수 있습니다.",
+  "gui.eminus.settings.lod_shadows.near": "가까이",
+  "gui.eminus.settings.lod_shadows.far": "멀리",
   "chat.eminus.lod_version_changed": "LOD 버전이 바뀌었습니다. 다시 방문하는 곳부터 LOD가 업데이트됩니다."
 }

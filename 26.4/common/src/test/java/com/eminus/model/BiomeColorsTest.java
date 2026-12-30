@@ -11,6 +11,7 @@ import java.util.List;
 import com.eminus.VanillaBootstrap;
 import com.eminus.model.port.TintSource;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneWireBlock;
@@ -68,7 +69,7 @@ class BiomeColorsTest {
 
     @Test
     void aSourceTheSameInEveryBiomeResolvesToItsRowAndAnswersItsConstant() {
-        TintSource spruce = (state, biome, x, z) -> SPRUCE;
+        TintSource spruce = (state, biome, position) -> SPRUCE;
         colors.assign(List.of(colors.sample(spruce, stone)));
 
         assertEquals(Tint.row(0), colors.resolve(spruce, stone));
@@ -77,7 +78,7 @@ class BiomeColorsTest {
 
     @Test
     void aWhiteSourceDrawsUntintedEvenWithARow() {
-        TintSource blank = (state, biome, x, z) -> WHITE;
+        TintSource blank = (state, biome, position) -> WHITE;
         colors.assign(List.of(colors.sample(blank, stone)));
 
         Tint tint = colors.resolve(blank, stone);
@@ -88,7 +89,7 @@ class BiomeColorsTest {
 
     @Test
     void aStateDependentSourceResolvesPerState() {
-        TintSource power = (state, biome, x, z) -> state.getValue(RedstoneWireBlock.POWER);
+        TintSource power = (state, biome, position) -> state.getValue(RedstoneWireBlock.POWER);
         BlockState unpowered = Blocks.REDSTONE_WIRE.defaultBlockState().setValue(RedstoneWireBlock.POWER, UNPOWERED);
         BlockState powered = unpowered.setValue(RedstoneWireBlock.POWER, FULL_POWER);
         colors.assign(List.of(colors.sample(power, unpowered), colors.sample(power, powered)));
@@ -108,7 +109,7 @@ class BiomeColorsTest {
 
     @Test
     void aSourceThatThrowsResolvesUntinted() {
-        TintSource throwing = (state, biome, x, z) -> {
+        TintSource throwing = (state, biome, position) -> {
             throw new IllegalStateException();
         };
 
@@ -121,7 +122,8 @@ class BiomeColorsTest {
         TintSource source = throwingAwayFromTheSampleColumn();
         positional.assign(List.of(positional.sample(source, stone)));
 
-        assertEquals(WHITE & RGB_MASK, positional.colorAt(0, FIRST_BIOME, AWAY_X, SAMPLE_COLUMN));
+        assertEquals(WHITE & RGB_MASK,
+                positional.colorAt(0, FIRST_BIOME, new BlockPos(AWAY_X, TintSource.SAMPLE_Y, SAMPLE_COLUMN)));
     }
 
     @Test
@@ -132,15 +134,15 @@ class BiomeColorsTest {
         TintSource source = throwingAwayFromTheSampleColumn();
         positional.assign(List.of(positional.sample(source, stone)));
 
-        positional.colorAt(0, FIRST_BIOME, AWAY_X, SAMPLE_COLUMN);
-        positional.colorAt(0, FIRST_BIOME, AWAY_X, AWAY_X);
+        positional.colorAt(0, FIRST_BIOME, new BlockPos(AWAY_X, TintSource.SAMPLE_Y, SAMPLE_COLUMN));
+        positional.colorAt(0, FIRST_BIOME, new BlockPos(AWAY_X, TintSource.SAMPLE_Y, AWAY_X));
 
         assertEquals(List.of(Blocks.STONE), reported);
     }
 
     private static TintSource throwingAwayFromTheSampleColumn() {
-        return (state, biome, x, z) -> {
-            if (x != SAMPLE_COLUMN) {
+        return (state, biome, position) -> {
+            if (position.getX() != SAMPLE_COLUMN) {
                 throw new IllegalStateException();
             }
 
@@ -149,7 +151,7 @@ class BiomeColorsTest {
     }
 
     private static TintSource varying(int resolver) {
-        return (state, biome, x, z) -> color(((FakeBiome) biome).index(), resolver);
+        return (state, biome, position) -> color(((FakeBiome) biome).index(), resolver);
     }
 
     private static int color(int biome, int resolver) {

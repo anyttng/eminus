@@ -29,6 +29,8 @@ final class OpenGlPipeline implements Pipeline {
     private static final int FIRST_BLOCK = 0;
     private static final int LOG_LENGTH = 32768;
     private static final String INACTIVE = "inactive";
+    private static final String VULKAN_VERSION = "#version 420";
+    private static final String OPENGL_VERSION = "#version 330";
 
     record Slot(Binding.Kind kind, int index, @Nullable Format format) {
         void requireFormat(String name, Format viewFormat) {
@@ -134,11 +136,15 @@ final class OpenGlPipeline implements Pipeline {
         }
 
         try {
-            return finish.apply(read);
+            return finish.apply(new ShaderSources(withOpenGlVersion(read.vertex()), withOpenGlVersion(read.fragment())));
         } catch (RuntimeException refused) {
             ShaderText.logRefusal(spec, refused);
             return null;
         }
+    }
+
+    static String withOpenGlVersion(String text) {
+        return text.startsWith(VULKAN_VERSION) ? OPENGL_VERSION + text.substring(VULKAN_VERSION.length()) : text;
     }
 
     private static int compile(PipelineSpec spec, Location shader, String extension, int type, String source) {

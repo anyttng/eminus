@@ -8,6 +8,7 @@ public enum OptionCost {
     DETAIL_DISTANCE(Restart.RESIZE, null),
     SHADER_PACK_LOD(Restart.RELOAD_PACK, null),
     LOD_ANIMATIONS(Restart.RELOAD_PACK, SettingImpact.MEDIUM),
+    LOD_SHADOWS(null, SettingImpact.HIGH),
     VOXEL_SIZE(Restart.REREAD, SettingImpact.HIGH),
     TEXTURES(Restart.RETEXTURE, SettingImpact.LOW),
     BLOCK_SHAPES(Restart.REBUILD, SettingImpact.LOW),
@@ -34,15 +35,15 @@ public enum OptionCost {
         }
     }
 
-    private final Restart restart;
+    private final @Nullable Restart restart;
     private final @Nullable SettingImpact impact;
 
-    OptionCost(Restart restart, @Nullable SettingImpact impact) {
+    OptionCost(@Nullable Restart restart, @Nullable SettingImpact impact) {
         this.restart = restart;
         this.impact = impact;
     }
 
-    public Restart getRestart() {
+    public @Nullable Restart getRestart() {
         return restart;
     }
 

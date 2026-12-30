@@ -20,7 +20,7 @@ void main() {
     tintColor = vertex.tint;
     occlusionPoint = vec3(vertex.occlusionPoint, vertex.occlusionInner);
     occlusionSize = vertex.occlusionSize;
-    occlusionWord = uvec2(vertex.occlusion, vertex.mainDiagonal ? 1u : 0u);
+    occlusionWord = uvec2(vertex.occlusion, eminus_quad_flags(vertex.mainDiagonal, vertex.overlaps));
     uint unmippedFaces = uint(texelFetch(EminusModelRecords, vertex.modelId * MODEL_TEXELS + UNMIPPED_TEXEL).z);
     unmipped = eminus_field(unmippedFaces, vertex.faceSlot, 1);
 

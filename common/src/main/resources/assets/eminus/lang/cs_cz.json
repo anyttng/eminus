@@ -100,5 +100,10 @@
   "gui.eminus.settings.lod_animations": "Animace LOD",
   "gui.eminus.settings.lod_animations.hint.on": "balíček shaderů vytvořený pro Eminus může v LOD pohupovat trávou, listím a vodou, stejně jako nablízko.",
   "gui.eminus.settings.lod_animations.hint.off": "v LOD se nic nehýbe, což šetří čas GPU, který by to stálo.",
+  "gui.eminus.settings.lod_shadows": "Stíny LOD",
+  "gui.eminus.settings.lod_shadows.hint.near": "stíny LOD končí tam, kde vlastní stíny balíčku shaderů, což šetří čas GPU.",
+  "gui.eminus.settings.lod_shadows.hint.far": "balíček shaderů vytvořený pro Eminus může kreslit stíny v celé nejpodrobnější části LOD.",
+  "gui.eminus.settings.lod_shadows.near": "Blízké",
+  "gui.eminus.settings.lod_shadows.far": "Vzdálené",
   "chat.eminus.lod_version_changed": "Verze LOD se změnila. LOD se aktualizuje, jak budete místa znovu navštěvovat."
 }

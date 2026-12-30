@@ -14,6 +14,7 @@ import com.eminus.client.settings.SettingsText;
 import com.eminus.client.settings.SliderPositions;
 import com.eminus.compat.iris.IrisShaderPack;
 import com.eminus.compat.sodium.settings.mixin.VideoSettingsScreenAccessor;
+import com.eminus.settings.LodShadows;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsService;
 import com.eminus.settings.ShaderPackLod;
@@ -44,6 +45,7 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
     private static final String FADE_ID = "fade";
     private static final String SHADER_PACK_LOD_ID = "shader_pack_lod";
     private static final String LOD_ANIMATIONS_ID = "lod_animations";
+    private static final String LOD_SHADOWS_ID = "lod_shadows";
 
     private static final int STEP = 1;
 
@@ -173,7 +175,16 @@ public final class SodiumSettingsPage implements ConfigEntryPoint {
                         .setStorageHandler(this::save)
                         .setDefaultValue(defaults.areLodAnimationsOn())
                         .setBinding(value -> edit(settings -> settings.withLodAnimations(value)),
-                                () -> getCurrent().areLodAnimationsOn()));
+                                () -> getCurrent().areLodAnimationsOn()))
+                .addOption(builder.createEnumOption(id(LOD_SHADOWS_ID), LodShadows.class)
+                        .setName(Component.translatable(SettingsText.LOD_SHADOWS_KEY))
+                        .setTooltip(value -> SettingsText.lodShadowsHint())
+                        .setImpact(impact(OptionCost.LOD_SHADOWS))
+                        .setStorageHandler(this::save)
+                        .setElementNameProvider(SettingsText::lodShadows)
+                        .setDefaultValue(defaults.lodShadows())
+                        .setBinding(value -> edit(settings -> settings.withLodShadows(value)),
+                                () -> getCurrent().lodShadows()));
     }
 
     private void edit(UnaryOperator<Settings> edit) {

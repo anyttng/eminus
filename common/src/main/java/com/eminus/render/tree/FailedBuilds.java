@@ -9,10 +9,15 @@ import com.eminus.cell.CellKey;
 final class FailedBuilds {
     static final int ATTEMPT_COUNT = 3;
 
-    private static final long RETRY_NANOS = 1_000_000_000L;
+    static final long RETRY_NANOS = 1_000_000_000L;
 
     private final List<TreeNode> nodes = new ArrayList<>();
+    private final long retryNanos;
     private long retryAtNanos;
+
+    FailedBuilds(long retryNanos) {
+        this.retryNanos = retryNanos;
+    }
 
     boolean isEmpty() {
         return nodes.isEmpty();
@@ -28,7 +33,7 @@ final class FailedBuilds {
         }
 
         if (nodes.isEmpty()) {
-            retryAtNanos = nowNanos + RETRY_NANOS;
+            retryAtNanos = nowNanos + retryNanos;
         }
 
         nodes.add(node);

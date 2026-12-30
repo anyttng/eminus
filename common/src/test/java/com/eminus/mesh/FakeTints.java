@@ -5,6 +5,8 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import net.minecraft.core.BlockPos;
+
 final class FakeTints implements BiomeTints {
     private final Map<Long, Integer> colors = new HashMap<>();
     private final Set<Integer> positional = new HashSet<>();
@@ -33,13 +35,13 @@ final class FakeTints implements BiomeTints {
     }
 
     @Override
-    public int color(int row, int biomeId, int blockX, int blockZ) {
+    public int color(int row, int biomeId, BlockPos position) {
         Integer color = colors.get(key(row, biomeId));
         if (color == null) {
             return NO_COLOR;
         }
 
-        return positional.contains(biomeId) ? color ^ (blockX & 1) : color;
+        return positional.contains(biomeId) ? color ^ (position.getX() & 1) : color;
     }
 
     private static long key(int row, int biomeId) {

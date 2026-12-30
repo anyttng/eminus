@@ -146,6 +146,11 @@ test {
     filter {
         // A --tests pattern that names nothing in this module is a zero-test run, not a failed one.
         failOnNoMatchingTests = false
+        if (project.hasProperty('scans')) {
+            includeTestsMatching 'com.eminus.scan.*'
+        } else {
+            excludeTestsMatching 'com.eminus.scan.*'
+        }
     }
     // The vanilla log4j config writes logs/latest.log into the working directory — kept under build/, as FML does.
     workingDir = layout.buildDirectory.dir('test-run').get().asFile
