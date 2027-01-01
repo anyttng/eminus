@@ -23,6 +23,8 @@ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,11 +40,12 @@ public final class GameFrames {
     private static final boolean HAS_RGSS = true;
     private static final int NO_ANISOTROPY = 1;
     private static final float VANILLA_LEAF_CUTOUT = 0.5F;
+    private static final float NOT_CAPTURED = Float.NaN;
 
     private static float fov;
     private static boolean isRenderDistanceFog;
-    private static float gameFogStart;
-    private static float gameFogEnd;
+    private static float gameFogStart = NOT_CAPTURED;
+    private static float gameFogEnd = NOT_CAPTURED;
     private static boolean isDimensionFog;
     private static boolean isFogSetByMod;
     private static float dimensionFogStart;
@@ -75,6 +78,8 @@ public final class GameFrames {
         isRenderDistanceFog = false;
         isDimensionFog = false;
         isFogAdapted = false;
+        gameFogStart = NOT_CAPTURED;
+        gameFogEnd = NOT_CAPTURED;
     }
 
     public static void markRenderDistanceFog() {
@@ -86,10 +91,11 @@ public final class GameFrames {
         gameFogEnd = RenderSystem.getShaderFogEnd();
     }
 
-    public static void settleFogBranch() {
+    public static void settleFogBranch(Camera camera) {
         boolean isGamePair = isGamePair(RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), gameFogStart,
                 gameFogEnd);
-        isFogSetByMod = !isGamePair && (isRenderDistanceFog || isDimensionFog) && !isBossFog();
+        isFogSetByMod = !isGamePair && !isBossFog()
+                && isAtmosphericFog(gameFogEnd, isRenderDistanceFog || isDimensionFog, isInOpenAir(camera));
         isRenderDistanceFog = isRenderDistanceFog && isGamePair;
     }
 
@@ -108,6 +114,16 @@ public final class GameFrames {
 
     static boolean isGamePair(float start, float end, float gameStart, float gameEnd) {
         return start == gameStart && end == gameEnd;
+    }
+
+    static boolean isAtmosphericFog(float gameEnd, boolean isGameBranchAtmospheric, boolean isInOpenAir) {
+        boolean isSetupReplacedByMod = Float.isNaN(gameEnd);
+        return isSetupReplacedByMod ? isInOpenAir : isGameBranchAtmospheric;
+    }
+
+    private static boolean isInOpenAir(Camera camera) {
+        return camera.getFluidInCamera() == FogType.NONE && !(camera.getEntity() instanceof LivingEntity living
+                && (living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS)));
     }
 
     public static boolean isBossFog() {

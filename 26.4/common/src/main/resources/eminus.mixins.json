@@ -11,6 +11,7 @@
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "EnvironmentAttributeProbeAccessor",
+    "FogRendererMixin",
     "FrontendGpuDeviceAccessor",
     "GameRendererMixin",
     "GlDeviceAccessor",

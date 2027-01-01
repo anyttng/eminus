@@ -20,6 +20,7 @@ class CompositeFogTest {
     private static final float CORNER_12_CHUNKS = 294.0F;
     private static final float REACH_12_CHUNKS = 460.0F;
     private static final float START_PAST_THE_REACH = 500.0F;
+    private static final float START_PAST_THE_GAMES = 48.0F;
     private static final float HORIZONTAL_REACH_2_CHUNKS = 96.0F;
     private static final float HORIZONTAL_REACH_12_CHUNKS = 256.0F;
     private static final float HORIZONTAL_REACH_16_CHUNKS = 320.0F;
@@ -210,6 +211,22 @@ class CompositeFogTest {
             previousStart = start;
             previousEnd = adaptedEnd;
         }
+    }
+
+    @Test
+    void aDenserPairAModWritesAfterTheGameTakesTheSameStartAsTheGamePair() {
+        assertEquals(fullyAdaptedStart(FAR_CELLS),
+                CompositeFog.adaptedStart(NETHER_FOG_START, NETHER_FOG_START, 1.0F, FAR_CELLS), TOLERANCE);
+        assertEquals(fullyAdaptedStart(FAR_CELLS),
+                CompositeFog.adaptedStart(NETHER_FOG_START - 1.0F, NETHER_FOG_START, 1.0F, FAR_CELLS), TOLERANCE);
+    }
+
+    @Test
+    void aStartAModWritesPastTheGamesOrWithNoGamePairIsKept() {
+        assertEquals(START_PAST_THE_GAMES,
+                CompositeFog.adaptedStart(START_PAST_THE_GAMES, NETHER_FOG_START, 1.0F, FAR_CELLS));
+        assertEquals(START_PAST_THE_GAMES,
+                CompositeFog.adaptedStart(START_PAST_THE_GAMES, Float.NaN, 1.0F, FAR_CELLS));
     }
 
     @Test

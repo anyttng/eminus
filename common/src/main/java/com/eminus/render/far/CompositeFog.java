@@ -48,6 +48,11 @@ public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, flo
         return environmentalStart + (fullyAdaptedStart(farCells) - environmentalStart) * weight;
     }
 
+    public static float adaptedStart(float environmentalStart, float gameStart, float weight, int farCells) {
+        return environmentalStart <= gameStart ? adaptedStart(environmentalStart, weight, farCells)
+                : environmentalStart;
+    }
+
     public static float adaptedEnd(float environmentalEnd, float weight, int farCells) {
         return environmentalEnd + (farBlocks(farCells) - environmentalEnd) * weight;
     }

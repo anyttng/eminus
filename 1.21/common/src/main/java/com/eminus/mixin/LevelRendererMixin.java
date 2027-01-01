@@ -34,9 +34,10 @@ public class LevelRendererMixin {
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = SETUP_FOG))
     private void eminus$overrideNearField(Camera camera, FogRenderer.FogMode mode, float renderDistance,
             boolean foggy, float partialTick, Operation<Void> original) {
+        GameFrames.clearFogBranch();
         original.call(camera, mode, renderDistance, foggy, partialTick);
         if (mode == FogRenderer.FogMode.FOG_TERRAIN) {
-            GameFrames.settleFogBranch();
+            GameFrames.settleFogBranch(camera);
             GameFrames.stretchModFog(camera.getPosition().y);
             ClientSession.overrideNearField();
         }

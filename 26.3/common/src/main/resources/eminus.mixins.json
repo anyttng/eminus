@@ -12,6 +12,7 @@
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "EnvironmentAttributeProbeAccessor",
+    "FogRendererMixin",
     "GameRendererMixin",
     "LevelRendererMixin",
     "MinecraftMixin",

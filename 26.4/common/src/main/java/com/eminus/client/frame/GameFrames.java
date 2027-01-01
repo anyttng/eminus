@@ -4,8 +4,6 @@ import java.util.Objects;
 
 import com.eminus.compat.sodium.SodiumTerrainFilter;
 import com.eminus.handoff.FogOverride;
-import com.eminus.render.far.CompositeFog;
-import com.eminus.settings.SettingsService;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 
@@ -103,12 +101,6 @@ public final class GameFrames {
 
     public static boolean isBossFog() {
         return Minecraft.getInstance().gui.hud.getBossOverlay().shouldCreateWorldFog();
-    }
-
-    public static float adaptFog(FogData fog, float environmentalEnd, float weight) {
-        int farCells = SettingsService.get().getSettings().farRenderCells();
-        fog.environmentalStart = CompositeFog.adaptedStart(fog.environmentalStart, weight, farCells);
-        return CompositeFog.adaptedEnd(environmentalEnd, weight, farCells);
     }
 
     private static GameFog fog(GameRenderState state) {
