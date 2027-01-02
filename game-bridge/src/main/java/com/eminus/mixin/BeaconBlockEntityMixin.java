@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.beam.BeamWatch;
-import com.eminus.client.beam.BeaconScan;
-import com.eminus.client.session.ClientSession;
+import com.eminus.beam.client.BeaconScan;
+import com.eminus.session.client.ClientSession;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;

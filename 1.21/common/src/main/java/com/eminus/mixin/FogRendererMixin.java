@@ -5,8 +5,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.client.frame.GameFrames;
-import com.eminus.client.session.ClientSession;
+import com.eminus.frame.client.GameFrames;
+import com.eminus.session.client.ClientSession;
 
 import com.llamalad7.mixinextras.expression.Definition;
 import com.llamalad7.mixinextras.expression.Expression;

@@ -5,10 +5,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.client.session.ClientSession;
-import com.eminus.compat.iris.IrisFarState;
 import com.eminus.compat.iris.IrisShaderPack;
-import com.eminus.compat.iris.PackSlot;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.compat.iris.state.IrisFarState;
+import com.eminus.session.client.ClientSession;
 
 @Mixin(targets = "net.irisshaders.iris.pipeline.IrisRenderingPipeline")
 public class IrisRenderingPipelineMixin {

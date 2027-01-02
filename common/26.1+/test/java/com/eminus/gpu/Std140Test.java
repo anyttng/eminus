@@ -7,7 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 
-import com.eminus.client.render.far.FarFrame;
+import com.eminus.render.far.client.pass.FarFrame;
 
 import org.joml.Matrix4f;
 import org.joml.Vector4f;

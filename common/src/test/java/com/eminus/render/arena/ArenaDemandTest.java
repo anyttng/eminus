@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.eminus.cell.DetailLevel;
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
 import com.eminus.settings.Settings;
 
 import org.junit.jupiter.api.Test;

@@ -3,7 +3,7 @@ package com.eminus.client;
 import java.util.Collection;
 import java.util.List;
 
-import com.eminus.client.session.ClientSession;
+import com.eminus.session.client.ClientSession;
 import com.eminus.settings.SettingsService;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;

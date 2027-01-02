@@ -1,6 +1,6 @@
 package com.eminus.render.far;
 
-import com.eminus.render.tree.CameraFrame;
+import com.eminus.render.tree.view.CameraFrame;
 
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;

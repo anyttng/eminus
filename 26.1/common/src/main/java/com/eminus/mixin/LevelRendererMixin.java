@@ -7,8 +7,8 @@ import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.InjectionTargets;
-import com.eminus.client.frame.GameFrames;
-import com.eminus.client.session.ClientSession;
+import com.eminus.frame.client.GameFrames;
+import com.eminus.session.client.ClientSession;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;

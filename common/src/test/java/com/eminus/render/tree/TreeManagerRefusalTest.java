@@ -12,8 +12,15 @@ import java.util.concurrent.TimeUnit;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
-import com.eminus.mesh.CellMesh;
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
+import com.eminus.mesh.output.CellMesh;
+import com.eminus.render.tree.node.NodeRow;
+import com.eminus.render.tree.node.TreeExtent;
+import com.eminus.render.tree.rig.FakeBuilds;
+import com.eminus.render.tree.rig.FakeCameras;
+import com.eminus.render.tree.rig.TestMeshes;
+import com.eminus.render.tree.rig.TestTrees;
+import com.eminus.render.tree.view.CameraFrame;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

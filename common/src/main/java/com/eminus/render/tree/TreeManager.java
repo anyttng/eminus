@@ -15,11 +15,35 @@ import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.cell.cache.CellHandle;
 import com.eminus.handoff.NearField;
-import com.eminus.ingest.CellChangeListener;
-import com.eminus.mesh.CellMesh;
+import com.eminus.ingest.merge.CellChangeListener;
 import com.eminus.mesh.MeshListener;
-import com.eminus.mesh.MeshSummary;
 import com.eminus.mesh.MeshTask;
+import com.eminus.mesh.output.CellMesh;
+import com.eminus.mesh.output.MeshSummary;
+import com.eminus.render.tree.evict.TreeChurn;
+import com.eminus.render.tree.evict.TreeCleaner;
+import com.eminus.render.tree.node.NodeRow;
+import com.eminus.render.tree.node.NodeTable;
+import com.eminus.render.tree.node.TreeExtent;
+import com.eminus.render.tree.node.TreeNode;
+import com.eminus.render.tree.node.TreeRoots;
+import com.eminus.render.tree.output.FrontState;
+import com.eminus.render.tree.output.LevelState;
+import com.eminus.render.tree.output.RenderList;
+import com.eminus.render.tree.output.TreeBatch;
+import com.eminus.render.tree.output.TreeBatches;
+import com.eminus.render.tree.output.TreeState;
+import com.eminus.render.tree.request.FailedBuilds;
+import com.eminus.render.tree.request.ModelWaits;
+import com.eminus.render.tree.request.RefusedMeshes;
+import com.eminus.render.tree.request.TreeBuilds;
+import com.eminus.render.tree.request.TreeChanges;
+import com.eminus.render.tree.request.TreeDispatch;
+import com.eminus.render.tree.view.CameraFrame;
+import com.eminus.render.tree.view.NearFieldCells;
+import com.eminus.render.tree.view.ProjectedSize;
+import com.eminus.render.tree.view.TreeHorizon;
+import com.eminus.render.tree.walk.TreeTraversal;
 
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
@@ -102,7 +126,7 @@ public final class TreeManager implements CellChangeListener, MeshListener {
     }
 
     @SuppressWarnings("ThreadPriorityCheck")
-    static TreeManager start(TreeBuilds builds, TreeExtent extent, int capacity, long retryNanos) {
+    public static TreeManager start(TreeBuilds builds, TreeExtent extent, int capacity, long retryNanos) {
         TreeManager manager = new TreeManager(builds, extent, capacity, retryNanos);
         manager.thread.setDaemon(true);
         manager.thread.setPriority(THREAD_PRIORITY);

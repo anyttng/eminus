@@ -18,7 +18,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
+import com.eminus.render.tree.node.NodeRow;
+import com.eminus.render.tree.node.TreeExtent;
+import com.eminus.render.tree.output.TreeBatch;
+import com.eminus.render.tree.rig.FakeBuilds;
+import com.eminus.render.tree.rig.FakeCameras;
+import com.eminus.render.tree.rig.TestMeshes;
+import com.eminus.render.tree.rig.TestTrees;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

@@ -4,10 +4,11 @@ import java.io.IOException;
 import java.util.Arrays;
 
 import com.eminus.Eminus;
-import com.eminus.client.render.far.AlphaCuts;
-import com.eminus.client.render.far.FarRenderer;
-import com.eminus.client.session.ClientSession;
+import com.eminus.compat.iris.program.PackSlot;
 import com.eminus.model.PackBlocks;
+import com.eminus.render.far.client.FarRenderer;
+import com.eminus.render.far.client.pass.AlphaCuts;
+import com.eminus.session.client.ClientSession;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsService;
 import com.eminus.settings.ShaderPackLod;

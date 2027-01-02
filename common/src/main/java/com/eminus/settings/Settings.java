@@ -2,6 +2,9 @@ package com.eminus.settings;
 
 import java.util.function.UnaryOperator;
 
+import com.eminus.settings.lod.LodChoice;
+import com.eminus.settings.lod.LodQuality;
+
 public record Settings(
         boolean isIngestionOn,
         LodChoice lodChoice,

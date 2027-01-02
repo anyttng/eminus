@@ -7,7 +7,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import com.eminus.Eminus;
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
 
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.option.ShaderPackOptions;

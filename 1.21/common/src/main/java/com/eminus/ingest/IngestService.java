@@ -7,9 +7,14 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import com.eminus.Eminus;
 import com.eminus.cell.ColumnCoverage;
-import com.eminus.cell.Dictionary;
-import com.eminus.cell.StateTable;
-import com.eminus.mixin.BiomeManagerAccessor;
+import com.eminus.cell.state.Dictionary;
+import com.eminus.cell.state.StateTable;
+import com.eminus.ingest.merge.CellChangeListener;
+import com.eminus.ingest.merge.CellMerger;
+import com.eminus.ingest.merge.NeighborSections;
+import com.eminus.ingest.pyramid.PyramidDownsampler;
+import com.eminus.ingest.pyramid.SectionPyramid;
+import com.eminus.mixin.accessor.BiomeManagerAccessor;
 import com.eminus.work.WorkService;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -140,7 +145,7 @@ public final class IngestService {
         ingestSections(column, submitted, trigger);
     }
 
-    void ingestSections(IngestColumn column, boolean[] submitted, IngestTrigger trigger) {
+    public void ingestSections(IngestColumn column, boolean[] submitted, IngestTrigger trigger) {
         int chunkX = column.getChunkX();
         int chunkZ = column.getChunkZ();
         int count = 0;
@@ -187,11 +192,11 @@ public final class IngestService {
         return true;
     }
 
-    static boolean isAwaitingLightData(IngestColumn column, boolean hasLightData) {
+    public static boolean isAwaitingLightData(IngestColumn column, boolean hasLightData) {
         return !hasLightData && column.hasBlocks();
     }
 
-    static boolean[] pickSections(IngestColumn column) {
+    public static boolean[] pickSections(IngestColumn column) {
         boolean[] submitted = new boolean[column.getSectionCount()];
         for (int index = 0; index < submitted.length; index++) {
             submitted[index] = column.shouldSubmit(index);

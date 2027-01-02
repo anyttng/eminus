@@ -1,7 +1,7 @@
 package com.eminus.compat.iris.contract;
 
 import com.eminus.Eminus;
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
 
 import org.jspecify.annotations.Nullable;
 

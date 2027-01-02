@@ -15,8 +15,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.eminus.client.gpu.opengl.GlslSource;
 import com.eminus.gpu.Location;
+import com.eminus.gpu.client.opengl.GlslSource;
 
 import org.junit.jupiter.api.Test;
 

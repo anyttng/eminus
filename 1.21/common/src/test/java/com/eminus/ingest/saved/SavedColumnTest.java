@@ -10,7 +10,7 @@ import java.util.Arrays;
 
 import com.eminus.VanillaBootstrap;
 import com.eminus.ingest.SectionConverter;
-import com.eminus.ingest.SectionPyramid;
+import com.eminus.ingest.pyramid.SectionPyramid;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;

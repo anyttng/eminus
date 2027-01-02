@@ -1,8 +1,8 @@
 package com.eminus.model;
 
-import com.eminus.cell.IdTable;
-import com.eminus.cell.StateLayers;
-import com.eminus.cell.StateTable;
+import com.eminus.cell.state.IdTable;
+import com.eminus.cell.state.StateLayers;
+import com.eminus.cell.state.StateTable;
 
 import net.minecraft.world.level.block.state.BlockState;
 

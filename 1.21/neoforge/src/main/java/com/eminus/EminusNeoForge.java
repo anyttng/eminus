@@ -1,13 +1,13 @@
 package com.eminus;
 
 import com.eminus.client.NeoForgeSessionHooks;
-import com.eminus.client.model.game.GameModels;
-import com.eminus.client.model.game.NeoForgeModels;
 import com.eminus.compat.sable.SablePlots;
+import com.eminus.model.client.game.GameModels;
+import com.eminus.model.client.game.NeoForgeModels;
 import com.eminus.platform.NeoForgePlatform;
 import com.eminus.platform.Platforms;
 import com.eminus.settings.SettingsService;
-import com.eminus.client.settings.SettingsScreen;
+import com.eminus.settings.client.SettingsScreen;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;

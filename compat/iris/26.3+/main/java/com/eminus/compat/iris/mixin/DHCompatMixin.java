@@ -7,11 +7,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.compat.iris.IrisFarState;
-import com.eminus.compat.iris.IrisFarViews;
 import com.eminus.compat.iris.IrisShaderPack;
-import com.eminus.compat.iris.PackHeap;
 import com.eminus.compat.iris.dh.DistantHorizonsPack;
+import com.eminus.compat.iris.state.IrisFarState;
+import com.eminus.compat.iris.state.IrisFarViews;
+import com.eminus.compat.iris.state.PackHeap;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 

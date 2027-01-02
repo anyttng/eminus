@@ -3,7 +3,7 @@ package com.eminus.store;
 import com.eminus.beam.BeamStore;
 import com.eminus.cell.Cell;
 import com.eminus.cell.ColumnCoverage;
-import com.eminus.cell.Dictionary;
+import com.eminus.cell.state.Dictionary;
 
 import org.jspecify.annotations.Nullable;
 

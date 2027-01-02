@@ -1,7 +1,7 @@
 package com.eminus.render.arena;
 
 import com.eminus.cell.DetailLevel;
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
 
 public final class ArenaDemand {
     public static final int TERRAIN_BAND_BLOCKS = 224;

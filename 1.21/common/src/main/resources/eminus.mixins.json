@@ -5,24 +5,24 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BeaconBlockEntityMixin",
-    "BiomeManagerAccessor",
+    "accessor.BiomeManagerAccessor",
     "ChunkMapMixin",
-    "ChunkSerializerAccessor",
+    "accessor.ChunkSerializerAccessor",
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "FogRendererMixin",
     "GameRendererMixin",
-    "LevelRendererAccessor",
+    "accessor.LevelRendererAccessor",
     "LevelRendererMixin",
-    "LightTextureAccessor",
+    "accessor.LightTextureAccessor",
     "MinecraftMixin",
-    "MipmapGeneratorAccessor",
+    "accessor.MipmapGeneratorAccessor",
     "RenderTargetMixin",
-    "SpriteContentsAccessor",
-    "StairBlockAccessor",
-    "ViewAreaAccessor",
-    "WeightedVariantsAccessor"
+    "accessor.SpriteContentsAccessor",
+    "accessor.StairBlockAccessor",
+    "accessor.ViewAreaAccessor",
+    "accessor.WeightedVariantsAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

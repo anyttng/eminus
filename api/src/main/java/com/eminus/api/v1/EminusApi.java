@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import com.eminus.box.BoxRegistry;
-import com.eminus.client.render.far.FarRenderer;
-import com.eminus.client.session.ClientSession;
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
+import com.eminus.render.far.client.FarRenderer;
+import com.eminus.session.client.ClientSession;
 import com.eminus.settings.SettingsService;
 
 import org.jspecify.annotations.Nullable;

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.eminus.Eminus;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.ingest.IngestService;
-import com.eminus.ingest.SectionPyramid;
+import com.eminus.ingest.pyramid.SectionPyramid;
 import com.eminus.work.WorkService;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;

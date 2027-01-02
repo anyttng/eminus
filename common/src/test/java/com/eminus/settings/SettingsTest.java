@@ -3,6 +3,12 @@ package com.eminus.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.eminus.settings.lod.CornerOcclusion;
+import com.eminus.settings.lod.GrassAndFlowers;
+import com.eminus.settings.lod.LeafMode;
+import com.eminus.settings.lod.LodChoice;
+import com.eminus.settings.lod.LodQuality;
+
 import org.junit.jupiter.api.Test;
 
 class SettingsTest {

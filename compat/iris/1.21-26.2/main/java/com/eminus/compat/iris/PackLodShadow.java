@@ -1,9 +1,10 @@
 package com.eminus.compat.iris;
 
-import com.eminus.client.render.far.FarRenderer;
-import com.eminus.client.render.far.LodShadowMap;
+import com.eminus.compat.iris.state.IrisFarState;
 import com.eminus.gpu.Foreign;
 import com.eminus.gpu.texture.Texture;
+import com.eminus.render.far.client.FarRenderer;
+import com.eminus.render.far.client.shadow.LodShadowMap;
 
 import net.irisshaders.iris.shadows.ShadowRenderer;
 

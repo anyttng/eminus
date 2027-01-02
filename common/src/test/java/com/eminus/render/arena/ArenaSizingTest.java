@@ -6,10 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.OptionalLong;
 
 import com.eminus.cell.DetailLevel;
-import com.eminus.mesh.MeshOcclusion;
-import com.eminus.mesh.OcclusionWord;
+import com.eminus.cell.FarDistance;
+import com.eminus.mesh.occlusion.MeshOcclusion;
+import com.eminus.mesh.quad.OcclusionWord;
 import com.eminus.settings.DetailDistance;
-import com.eminus.settings.FarDistance;
 import com.eminus.settings.Settings;
 
 import org.junit.jupiter.api.Test;

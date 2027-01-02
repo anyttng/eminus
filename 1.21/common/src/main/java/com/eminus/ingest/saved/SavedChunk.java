@@ -2,7 +2,7 @@ package com.eminus.ingest.saved;
 
 import java.util.BitSet;
 
-import com.eminus.mixin.ChunkSerializerAccessor;
+import com.eminus.mixin.accessor.ChunkSerializerAccessor;
 import com.mojang.serialization.Codec;
 
 import net.minecraft.core.Holder;

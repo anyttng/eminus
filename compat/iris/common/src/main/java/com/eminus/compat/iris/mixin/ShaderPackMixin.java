@@ -16,12 +16,12 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.eminus.compat.iris.IrisShaderPack;
-import com.eminus.compat.iris.PackContract;
 import com.eminus.compat.iris.contract.ContractDeclarations;
 import com.eminus.compat.iris.contract.ContractFile;
 import com.eminus.compat.iris.contract.DeclaredContract;
 import com.eminus.compat.iris.dh.DhPackFiles;
 import com.eminus.compat.iris.dh.DistantHorizonsPack;
+import com.eminus.compat.iris.source.PackContract;
 
 import com.google.common.collect.ImmutableList;
 import com.llamalad7.mixinextras.sugar.Local;

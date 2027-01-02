@@ -2,9 +2,10 @@ package com.eminus.ingest;
 
 import com.eminus.Eminus;
 import com.eminus.cell.DetailLevel;
-import com.eminus.cell.Dictionary;
-import com.eminus.cell.StateTable;
 import com.eminus.cell.VoxelEntry;
+import com.eminus.cell.state.Dictionary;
+import com.eminus.cell.state.StateTable;
+import com.eminus.ingest.pyramid.SectionPyramid;
 
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 

@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.eminus.cell.Cell;
 import com.eminus.cell.ColumnCoverage;
-import com.eminus.cell.Dictionary;
+import com.eminus.cell.state.Dictionary;
 
 public final class FakeCellStore implements CellStore {
     private final Map<Long, byte[]> records = new ConcurrentHashMap<>();

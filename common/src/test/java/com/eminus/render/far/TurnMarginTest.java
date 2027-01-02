@@ -3,7 +3,7 @@ package com.eminus.render.far;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.eminus.handoff.NearField;
-import com.eminus.render.tree.CameraFrame;
+import com.eminus.render.tree.view.CameraFrame;
 
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;

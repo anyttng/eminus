@@ -10,14 +10,15 @@ import java.util.List;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.handoff.NearBox;
-import com.eminus.mesh.CellMesh;
-import com.eminus.mesh.MeshSummary;
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.output.CellMesh;
+import com.eminus.mesh.output.MeshSummary;
+import com.eminus.mesh.quad.QuadGroups;
 import com.eminus.render.arena.ArenaAllocator;
 import com.eminus.render.arena.MeshSlot;
 import com.eminus.render.arena.MeshSlots;
 import com.eminus.render.backend.DepthConvention;
-import com.eminus.render.tree.RenderList;
+import com.eminus.render.far.shadow.ShadowCasterVolume;
+import com.eminus.render.tree.output.RenderList;
 
 import it.unimi.dsi.fastutil.longs.Long2IntFunction;
 

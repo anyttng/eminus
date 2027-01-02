@@ -2,12 +2,12 @@ package com.eminus.compat.iris.dh;
 
 import java.util.Optional;
 
-import com.eminus.client.render.far.FarDraw;
-import com.eminus.compat.iris.PackPath;
-import com.eminus.compat.iris.PackProgram;
-import com.eminus.compat.iris.PackSlot;
-import com.eminus.compat.iris.PackSources;
+import com.eminus.compat.iris.program.PackPath;
+import com.eminus.compat.iris.program.PackProgram;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.compat.iris.source.PackSources;
 import com.eminus.model.PackBlocks;
+import com.eminus.render.far.client.FarDraw;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.ShaderPack;

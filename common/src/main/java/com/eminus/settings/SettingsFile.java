@@ -16,6 +16,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.eminus.Eminus;
+import com.eminus.settings.lod.CornerOcclusion;
+import com.eminus.settings.lod.GrassAndFlowers;
+import com.eminus.settings.lod.LeafMode;
+import com.eminus.settings.lod.LodChoice;
+import com.eminus.settings.lod.LodQuality;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

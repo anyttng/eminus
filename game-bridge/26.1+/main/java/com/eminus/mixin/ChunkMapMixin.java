@@ -1,6 +1,6 @@
 package com.eminus.mixin;
 
-import com.eminus.client.session.SaveImports;
+import com.eminus.session.client.SaveImports;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
 import net.minecraft.server.level.ChunkMap;

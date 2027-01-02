@@ -1,6 +1,6 @@
 package com.eminus.render.far.replay;
 
-import com.eminus.render.tree.RenderList;
+import com.eminus.render.tree.output.RenderList;
 
 public interface FrameCandidate {
     String getName();

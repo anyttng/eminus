@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.client.gpu.opengl.RenderTargetGeneration;
+import com.eminus.gpu.client.opengl.RenderTargetGeneration;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 

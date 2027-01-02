@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.util.zip.GZIPOutputStream;
 
 import com.eminus.cell.CellKey;
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.quad.QuadGroups;
 import com.eminus.render.arena.ArenaAllocator;
 
 import net.minecraft.core.Direction;

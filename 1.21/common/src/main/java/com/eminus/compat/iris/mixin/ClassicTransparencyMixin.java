@@ -4,8 +4,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.eminus.InjectionTargets;
-import com.eminus.client.session.ClientSession;
-import com.eminus.compat.iris.PackSlot;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.session.client.ClientSession;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

@@ -10,10 +10,11 @@ import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
 import com.eminus.gpu.pass.Pass;
 import com.eminus.handoff.NearBox;
-import com.eminus.mesh.MeshSummary;
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.output.MeshSummary;
+import com.eminus.mesh.quad.QuadGroups;
 import com.eminus.render.arena.MeshSlot;
 import com.eminus.render.arena.MeshSlots;
+import com.eminus.render.far.shadow.ShadowCasterVolume;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntFunction;

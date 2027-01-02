@@ -1,17 +1,27 @@
 package com.eminus.compat.iris;
 
-import com.eminus.client.render.far.AlphaCuts;
-import com.eminus.client.render.far.FarDraw;
-import com.eminus.client.render.far.FarRenderer;
-import com.eminus.client.render.far.FarShadow;
-import com.eminus.client.render.far.FarTarget;
-import com.eminus.client.render.far.MergedDepthPass;
+import com.eminus.cell.FarDistance;
 import com.eminus.compat.iris.contract.ContractPath;
 import com.eminus.compat.iris.dh.DhPath;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
+import com.eminus.compat.iris.program.PackAlphaTest;
+import com.eminus.compat.iris.program.PackFramebuffers;
+import com.eminus.compat.iris.program.PackPath;
+import com.eminus.compat.iris.program.PackProgram;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.compat.iris.source.LodShadowReaders;
+import com.eminus.compat.iris.state.IrisFarState;
+import com.eminus.compat.iris.state.IrisFarViews;
+import com.eminus.compat.iris.state.PackTextures;
+import com.eminus.compat.iris.state.ShadowProjection;
 import com.eminus.gpu.texture.Texture;
 import com.eminus.model.PackBlocks;
-import com.eminus.settings.FarDistance;
+import com.eminus.render.far.client.FarDraw;
+import com.eminus.render.far.client.FarRenderer;
+import com.eminus.render.far.client.pass.AlphaCuts;
+import com.eminus.render.far.client.pass.FarTarget;
+import com.eminus.render.far.client.pass.MergedDepthPass;
+import com.eminus.render.far.client.shadow.FarShadow;
 
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.pathways.HandRenderer;
@@ -371,7 +381,8 @@ final class PackLayer {
             return null;
         }
 
-        return PackProgram.buildScreenProbe(draw, pipeline, programSet, properties, source, framebuffers);
+        return PackProgram.buildScreenProbe(draw, pipeline, programSet, properties, source,
+                IrisShaderPack.areLodAnimationsChosen(), framebuffers);
     }
 
     private @Nullable PackProgram program(FarDraw draw, PackProgram.Kind kind,
@@ -382,7 +393,7 @@ final class PackLayer {
 
         PackPath.Source source = path.getSource(kind);
         return source == null ? null : PackProgram.build(draw, pipeline, programSet, properties, source, kind, step,
-                framebuffers);
+                IrisShaderPack.areLodAnimationsChosen(), framebuffers);
     }
 
     private void drawOpaque(FarRenderer renderer) {

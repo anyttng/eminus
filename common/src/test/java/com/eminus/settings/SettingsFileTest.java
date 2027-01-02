@@ -11,6 +11,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
+import com.eminus.settings.lod.CornerOcclusion;
+import com.eminus.settings.lod.GrassAndFlowers;
+import com.eminus.settings.lod.LeafMode;
+import com.eminus.settings.lod.LodChoice;
+import com.eminus.settings.lod.LodQuality;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

@@ -3,10 +3,10 @@ package com.eminus.render.arena;
 import com.eminus.cell.CellFrame;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.DetailLevel;
-import com.eminus.mesh.CellMesh;
-import com.eminus.mesh.OcclusionWord;
-import com.eminus.mesh.QuadGroups;
-import com.eminus.mesh.QuadPieces;
+import com.eminus.mesh.output.CellMesh;
+import com.eminus.mesh.output.QuadPieces;
+import com.eminus.mesh.quad.OcclusionWord;
+import com.eminus.mesh.quad.QuadGroups;
 
 @SuppressWarnings("ArrayRecordComponent")
 public record MeshSlot(long key, int segment, int quadCount, int occlusion, int colorCount, int[] groupStart,

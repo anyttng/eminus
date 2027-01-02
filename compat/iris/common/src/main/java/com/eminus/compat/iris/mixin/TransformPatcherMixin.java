@@ -4,8 +4,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import com.eminus.compat.iris.LodShadowLookup;
-import com.eminus.compat.iris.ViewPosition;
+import com.eminus.compat.iris.source.LodShadowLookup;
+import com.eminus.compat.iris.source.ViewPosition;
 
 import net.irisshaders.iris.pipeline.transform.TransformPatcher;
 

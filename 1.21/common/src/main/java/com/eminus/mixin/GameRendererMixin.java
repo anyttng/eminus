@@ -3,8 +3,8 @@ package com.eminus.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.eminus.client.frame.GameFrames;
-import com.eminus.client.session.ClientSession;
+import com.eminus.frame.client.GameFrames;
+import com.eminus.session.client.ClientSession;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

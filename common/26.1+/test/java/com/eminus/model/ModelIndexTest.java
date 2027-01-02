@@ -8,8 +8,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import com.eminus.VanillaBootstrap;
-import com.eminus.cell.Dictionary;
-import com.eminus.cell.StateTable;
+import com.eminus.cell.state.Dictionary;
+import com.eminus.cell.state.StateTable;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.BakedState;
 
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;

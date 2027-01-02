@@ -13,7 +13,7 @@ import com.eminus.cell.Cell;
 import com.eminus.cell.CellKey;
 import com.eminus.cell.ColumnCoverage;
 import com.eminus.cell.DetailLevel;
-import com.eminus.cell.Dictionary;
+import com.eminus.cell.state.Dictionary;
 
 import com.uber.nullaway.annotations.Initializer;
 

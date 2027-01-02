@@ -2,6 +2,9 @@ package com.eminus.model;
 
 import java.util.List;
 
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.BakedState;
+
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 

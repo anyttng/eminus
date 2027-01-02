@@ -3,13 +3,23 @@ package com.eminus.model;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.eminus.mixin.StairBlockAccessor;
+import com.eminus.mixin.accessor.StairBlockAccessor;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.BakedState;
+import com.eminus.model.baked.ModelMetadata;
+import com.eminus.model.baked.WeightedModel;
 import com.eminus.model.port.BlockModel;
 import com.eminus.model.port.BlockModels;
 import com.eminus.model.port.BlockTints;
 import com.eminus.model.port.ModelQuad;
 import com.eminus.model.port.Variant;
-import com.eminus.settings.GrassAndFlowers;
+import com.eminus.model.raster.BoxPieces;
+import com.eminus.model.raster.FaceRasterizer;
+import com.eminus.model.raster.GroundCoverPieces;
+import com.eminus.model.raster.SpriteTexels;
+import com.eminus.model.tint.BiomeColors;
+import com.eminus.model.tint.TintSweep;
+import com.eminus.settings.lod.GrassAndFlowers;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;

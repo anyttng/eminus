@@ -7,10 +7,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.compat.iris.IrisFarState;
-import com.eminus.compat.iris.PackContract;
-import com.eminus.compat.iris.PackLodShadowView;
-import com.eminus.render.far.WideShadowMaps;
+import com.eminus.compat.iris.source.PackContract;
+import com.eminus.compat.iris.state.IrisFarState;
+import com.eminus.compat.iris.state.PackLodShadowView;
+import com.eminus.render.far.shadow.WideShadowMaps;
 
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;

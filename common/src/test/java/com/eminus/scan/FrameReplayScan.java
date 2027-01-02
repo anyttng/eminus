@@ -12,12 +12,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import com.eminus.mesh.MeshSummary;
+import com.eminus.mesh.output.MeshSummary;
 import com.eminus.render.far.replay.CurrentCode;
 import com.eminus.render.far.replay.FrameCandidate;
 import com.eminus.render.far.replay.FrameScene;
 import com.eminus.render.far.replay.WrittenCommands;
-import com.eminus.render.tree.RenderList;
+import com.eminus.render.tree.output.RenderList;
 
 import org.junit.jupiter.api.Test;
 

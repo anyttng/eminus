@@ -11,8 +11,8 @@ import java.util.function.LongSupplier;
 
 import com.eminus.Eminus;
 import com.eminus.cell.CellFrame;
-import com.eminus.ingest.SectionPyramid;
-import com.eminus.mesh.MeshScratch;
+import com.eminus.ingest.pyramid.SectionPyramid;
+import com.eminus.mesh.pass.MeshScratch;
 import com.eminus.work.ShutdownMode;
 import com.eminus.work.WorkService;
 import com.eminus.work.WorkerPool;

@@ -12,9 +12,14 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.IntSupplier;
 
 import com.eminus.Eminus;
-import com.eminus.cell.Dictionary;
 import com.eminus.cell.FaceMask;
-import com.eminus.cell.IdTable;
+import com.eminus.cell.state.Dictionary;
+import com.eminus.cell.state.IdTable;
+import com.eminus.model.baked.AtlasFaces;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.BakedState;
+import com.eminus.model.baked.ModelMetadata;
+import com.eminus.model.baked.WeightedModel;
 import com.eminus.model.port.MipBlend;
 
 import net.minecraft.core.BlockPos;

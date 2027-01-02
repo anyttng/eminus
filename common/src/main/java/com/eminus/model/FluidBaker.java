@@ -1,10 +1,16 @@
 package com.eminus.model;
 
 import com.eminus.cell.FaceMask;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.FaceMip;
+import com.eminus.model.baked.ModelMetadata;
 import com.eminus.model.port.FluidModel;
 import com.eminus.model.port.FluidModels;
 import com.eminus.model.port.Sprite;
 import com.eminus.model.port.TintSource;
+import com.eminus.model.raster.SpriteTexels;
+import com.eminus.model.tint.BiomeColors;
+import com.eminus.model.tint.Tint;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.FluidState;

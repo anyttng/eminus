@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.compat.iris.IrisFarState;
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
+import com.eminus.compat.iris.state.IrisFarState;
 
 import com.google.common.collect.ImmutableSet;
 

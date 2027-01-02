@@ -8,16 +8,16 @@ import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 import com.eminus.Eminus;
-import com.eminus.client.settings.CustomLodScreen;
-import com.eminus.client.settings.OptionCost;
-import com.eminus.client.settings.SettingsText;
-import com.eminus.client.settings.SliderPositions;
 import com.eminus.compat.iris.IrisShaderPack;
 import com.eminus.compat.sodium.settings.mixin.VideoSettingsScreenAccessor;
 import com.eminus.settings.LodShadows;
 import com.eminus.settings.Settings;
 import com.eminus.settings.SettingsService;
 import com.eminus.settings.ShaderPackLod;
+import com.eminus.settings.client.CustomLodScreen;
+import com.eminus.settings.client.OptionCost;
+import com.eminus.settings.client.SettingsText;
+import com.eminus.settings.client.SliderPositions;
 
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;

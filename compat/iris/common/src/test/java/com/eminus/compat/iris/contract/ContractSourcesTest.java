@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import com.eminus.compat.iris.PackContract;
-import com.eminus.compat.iris.PackSources;
+import com.eminus.compat.iris.source.PackContract;
+import com.eminus.compat.iris.source.PackSources;
 
 import org.junit.jupiter.api.Test;
 

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.Arrays;
 
 import com.eminus.cell.FaceMask;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.ModelMetadata;
 
 import org.junit.jupiter.api.Test;
 

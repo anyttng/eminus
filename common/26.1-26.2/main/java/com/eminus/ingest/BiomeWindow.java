@@ -1,6 +1,6 @@
 package com.eminus.ingest;
 
-import com.eminus.mixin.BiomeManagerAccessor;
+import com.eminus.mixin.accessor.BiomeManagerAccessor;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;

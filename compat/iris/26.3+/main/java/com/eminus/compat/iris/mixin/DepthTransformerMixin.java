@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
 
 import net.irisshaders.iris.pipeline.transform.transformer.DepthTransformer;
 

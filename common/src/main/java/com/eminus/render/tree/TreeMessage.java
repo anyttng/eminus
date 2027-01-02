@@ -5,7 +5,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.eminus.cell.cache.CellHandle;
-import com.eminus.mesh.CellMesh;
+import com.eminus.mesh.output.CellMesh;
+import com.eminus.render.tree.output.TreeState;
 
 public sealed interface TreeMessage {
     record CellChanged(CellHandle handle, int faceMask, int edgeMask, int occupancy, long sequence)

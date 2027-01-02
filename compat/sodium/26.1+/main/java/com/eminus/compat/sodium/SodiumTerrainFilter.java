@@ -1,6 +1,6 @@
 package com.eminus.compat.sodium;
 
-import com.eminus.client.frame.TerrainFilter;
+import com.eminus.frame.client.TerrainFilter;
 
 public final class SodiumTerrainFilter {
     public static TerrainFilter read() {

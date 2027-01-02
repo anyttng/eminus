@@ -6,22 +6,22 @@
   "client": [
     "AtmosphericFogEnvironmentMixin",
     "BeaconBlockEntityMixin",
-    "BiomeManagerAccessor",
+    "accessor.BiomeManagerAccessor",
     "ChunkMapMixin",
     "ChunkSectionsToRenderMixin",
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
-    "EnvironmentAttributeProbeAccessor",
+    "accessor.EnvironmentAttributeProbeAccessor",
     "FogRendererMixin",
     "GameRendererMixin",
-    "LevelRendererAccessor",
+    "accessor.LevelRendererAccessor",
     "LevelRendererMixin",
     "MinecraftMixin",
-    "SpriteContentsAccessor",
-    "StairBlockAccessor",
-    "ViewAreaAccessor",
-    "WeightedVariantsAccessor"
+    "accessor.SpriteContentsAccessor",
+    "accessor.StairBlockAccessor",
+    "accessor.ViewAreaAccessor",
+    "accessor.WeightedVariantsAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

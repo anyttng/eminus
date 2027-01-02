@@ -1,6 +1,6 @@
 package com.eminus.render.far;
 
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
 
 public record CompositeFog(float gameFogStartBlocks, float gameFogEndBlocks, float reachBlocks, float fogStartBlocks, float fogEndBlocks,
         float fadeStartBlocks, float fadeEndBlocks, boolean shouldSkip) {

@@ -12,12 +12,12 @@ import java.util.zip.GZIPInputStream;
 
 import com.eminus.cell.CellFrame;
 import com.eminus.handoff.NearBox;
-import com.eminus.mesh.MeshSummary;
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.output.MeshSummary;
+import com.eminus.mesh.quad.QuadGroups;
 import com.eminus.render.arena.MeshSlot;
 import com.eminus.render.backend.DepthConvention;
 import com.eminus.render.far.OcclusionTest;
-import com.eminus.render.tree.RenderList;
+import com.eminus.render.tree.output.RenderList;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;

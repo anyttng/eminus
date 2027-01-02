@@ -7,14 +7,14 @@ import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
-import com.eminus.client.render.far.FarDraw;
-import com.eminus.compat.iris.PackContract;
-import com.eminus.compat.iris.PackPath;
-import com.eminus.compat.iris.PackProgram;
-import com.eminus.compat.iris.PackSlot;
 import com.eminus.compat.iris.mixin.IrisRenderingPipelineAccessor;
 import com.eminus.compat.iris.mixin.ShaderPackAccessor;
+import com.eminus.compat.iris.program.PackPath;
+import com.eminus.compat.iris.program.PackProgram;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.compat.iris.source.PackContract;
 import com.eminus.model.PackBlocks;
+import com.eminus.render.far.client.FarDraw;
 
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.shaderpack.ShaderPack;

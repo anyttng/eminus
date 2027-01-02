@@ -1,6 +1,6 @@
 package com.eminus.compat.sodium;
 
-import com.eminus.client.frame.TerrainFilter;
+import com.eminus.frame.client.TerrainFilter;
 import com.mojang.blaze3d.textures.FilterMode;
 
 import net.caffeinemc.mods.sodium.client.SodiumClientMod;

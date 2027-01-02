@@ -15,6 +15,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.eminus.VanillaBootstrap;
 import com.eminus.cell.FaceMask;
+import com.eminus.model.baked.BakedModel;
+import com.eminus.model.baked.BakedState;
+import com.eminus.model.baked.ModelMetadata;
+import com.eminus.model.baked.WeightedModel;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;

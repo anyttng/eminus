@@ -1,9 +1,9 @@
 package com.eminus.client;
 
 import com.eminus.Eminus;
-import com.eminus.client.model.game.FabricModels;
-import com.eminus.client.model.game.GameModels;
 import com.eminus.compat.sable.SablePlots;
+import com.eminus.model.client.game.FabricModels;
+import com.eminus.model.client.game.GameModels;
 import com.eminus.platform.FabricPlatform;
 import com.eminus.platform.Platforms;
 import com.eminus.settings.SettingsService;

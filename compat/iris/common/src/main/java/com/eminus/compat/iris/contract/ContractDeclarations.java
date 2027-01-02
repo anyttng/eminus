@@ -6,7 +6,7 @@ import java.io.UncheckedIOException;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
 

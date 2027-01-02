@@ -3,8 +3,8 @@ package com.eminus.render.arena;
 import java.util.OptionalLong;
 
 import com.eminus.cell.DetailLevel;
-import com.eminus.mesh.MeshOcclusion;
-import com.eminus.mesh.OcclusionWord;
+import com.eminus.mesh.occlusion.MeshOcclusion;
+import com.eminus.mesh.quad.OcclusionWord;
 import com.eminus.render.far.DrawCommands;
 
 public final class ArenaSizing {

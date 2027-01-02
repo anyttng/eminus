@@ -9,7 +9,7 @@ import java.util.List;
 
 import com.eminus.VanillaBootstrap;
 import com.eminus.ingest.BiomeWindow;
-import com.eminus.ingest.SectionPyramid;
+import com.eminus.ingest.pyramid.SectionPyramid;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;

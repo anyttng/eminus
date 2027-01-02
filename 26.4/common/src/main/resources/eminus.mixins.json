@@ -10,18 +10,18 @@
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
-    "EnvironmentAttributeProbeAccessor",
+    "accessor.EnvironmentAttributeProbeAccessor",
     "FogRendererMixin",
-    "FrontendGpuDeviceAccessor",
+    "accessor.FrontendGpuDeviceAccessor",
     "GameRendererMixin",
-    "GlDeviceAccessor",
+    "accessor.GlDeviceAccessor",
     "LevelRendererMixin",
     "MinecraftMixin",
-    "PipelineCacheAccessor",
-    "RenderSystemAccessor",
-    "SpriteContentsAccessor",
-    "StairBlockAccessor",
-    "WeightedVariantsAccessor"
+    "accessor.PipelineCacheAccessor",
+    "accessor.RenderSystemAccessor",
+    "accessor.SpriteContentsAccessor",
+    "accessor.StairBlockAccessor",
+    "accessor.WeightedVariantsAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

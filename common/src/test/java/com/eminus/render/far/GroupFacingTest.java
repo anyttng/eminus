@@ -3,7 +3,7 @@ package com.eminus.render.far;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.quad.QuadGroups;
 
 import net.minecraft.core.Direction;
 

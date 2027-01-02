@@ -9,7 +9,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.eminus.model.baked.BakedModel;
 import com.eminus.model.port.VariantDraw;
+import com.eminus.model.rig.VariantPick;
 
 import net.minecraft.util.Mth;
 import net.minecraft.util.random.Weighted;

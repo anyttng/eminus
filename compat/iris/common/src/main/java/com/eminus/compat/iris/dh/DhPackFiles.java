@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.eminus.Eminus;
-import com.eminus.compat.iris.PackContract;
+import com.eminus.compat.iris.source.PackContract;
 
 public final class DhPackFiles {
     public static final String MACRO = "DISTANT_HORIZONS";

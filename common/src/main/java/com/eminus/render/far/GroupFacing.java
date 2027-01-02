@@ -1,6 +1,6 @@
 package com.eminus.render.far;
 
-import com.eminus.mesh.QuadGroups;
+import com.eminus.mesh.quad.QuadGroups;
 import com.eminus.render.arena.MeshSlot;
 
 import net.minecraft.core.Direction;

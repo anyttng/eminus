@@ -5,8 +5,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.eminus.client.session.ClientSession;
-import com.eminus.compat.iris.PackSlot;
+import com.eminus.compat.iris.program.PackSlot;
+import com.eminus.session.client.ClientSession;
 
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;

@@ -1,6 +1,6 @@
 package com.eminus.handoff;
 
-import com.eminus.settings.FarDistance;
+import com.eminus.cell.FarDistance;
 
 public final class NearReach {
     public static float blocks(int keptChunks, double eyeY, int minBlockY, int endBlockY) {
