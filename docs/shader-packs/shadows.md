@@ -39,7 +39,7 @@ Eminus fills the inputs your vertex stage reads from each LOD vertex:
 | `mc_Entity` | The block's id from `block.properties` in `x`, the other components `0`. |
 | `mc_midTexCoord`, `at_midBlock`, `at_tangent` | `0`. |
 
-Where your fragment stage samples its texture (`gtexture`, `tex`, `texture` or `gcolor`), Eminus replaces the lookup with one into the LOD's own textures, tinted and repeated block by block, at the coordinates you pass. This holds for `texture`, `texture2D`, `textureLod`, `texture2DLod`, `textureGrad`, `texture2DGrad` and `texture2DGradARB`.
+Where your fragment stage samples its texture (`gtexture`, `tex`, `texture` or `gcolor`), Eminus replaces the lookup with one into the LOD's own textures, tinted and repeated block by block, at the coordinates you pass. This holds for `texture`, `texture2D`, `textureLod`, `texture2DLod`, `textureGrad`, `texture2DGrad` and `texture2DGradARB`. `texture` and `texture2D` pick the mip level from the coordinates Eminus gave your vertex stage, so scaling them does not change it.
 
 Eminus does not run a program, and the faces it would draw cast no shadow, when it:
 

@@ -56,13 +56,11 @@ vec4 eminus_sample(sampler2D source, vec2 uv, vec2 du, vec2 dv, vec2 texel, vec2
     return mix(nearest, rgss, blend);
 }
 
-vec4 eminus_surface(ivec2 atlasCell, vec2 faceUV, vec3 tint) {
+vec4 eminus_surface(ivec2 atlasCell, vec2 faceUV, vec2 gradX, vec2 gradY, vec3 tint) {
     vec2 cell = vec2(1.0) / float(EminusAtlasCells);
     vec2 texel = cell / float(EminusAtlasCellSide);
     vec2 cellLow = vec2(atlasCell) * cell;
 
-    vec2 gradX = dFdx(faceUV);
-    vec2 gradY = dFdy(faceUV);
     bool alongX = dot(gradX, gradX) >= dot(gradY, gradY);
     vec2 longAxis = alongX ? gradX : gradY;
     vec2 shortAxis = alongX ? gradY : gradX;

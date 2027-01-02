@@ -12,6 +12,8 @@ void main() {
     fragColor = vec4(0.0);
     return;
 #endif
+    vec2 faceGradX = dFdx(faceUV);
+    vec2 faceGradY = dFdy(faceUV);
 #ifndef DEPTH_ALPHA
     vec2 occlusionFootprint = fwidth(occlusionPoint.xy);
 #endif
@@ -41,7 +43,7 @@ void main() {
 
     bool levelZero = unmipped != 0u;
     vec4 color = (levelZero ? eminus_level_zero_surface(cell, faceUV, tintColor)
-            : eminus_surface(cell, faceUV, tintColor)) * vertexColor;
+            : eminus_surface(cell, faceUV, faceGradX, faceGradY, tintColor)) * vertexColor;
 #ifndef SOLID
 #ifdef TRANSLUCENT_PASS
     bool kept = eminus_alpha_kept(color.a, EminusTranslucentAlphaCompare, EminusTranslucentAlphaReference);

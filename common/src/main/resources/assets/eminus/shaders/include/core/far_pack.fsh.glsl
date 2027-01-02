@@ -19,6 +19,8 @@ struct EminusFragment {
 };
 
 ivec2 eminus_cell;
+vec2 eminus_faceGradX;
+vec2 eminus_faceGradY;
 
 EminusFragment eminus_fragment() {
 #ifdef EMINUS_OVERLAP_PASS
@@ -32,6 +34,8 @@ EminusFragment eminus_fragment() {
     eminus_store_depth(EMINUS_FARTHER(drawnDepth,
             eminus_overlap_push(isPastEdge, eminus_face, drawnDepth, EMINUS_FARTHEST, fwidth(drawnDepth))));
 #endif
+    eminus_faceGradX = dFdx(eminus_faceUV);
+    eminus_faceGradY = dFdy(eminus_faceUV);
 #ifndef DH_PROGRAM
     vec2 occlusionFootprint = fwidth(eminus_occlusionPoint.xy);
 #endif
@@ -60,7 +64,7 @@ EminusFragment eminus_fragment() {
     }
     eminus_cell = cell;
 
-    vec4 color = eminus_surface(cell, eminus_faceUV, eminus_tint);
+    vec4 color = eminus_surface(cell, eminus_faceUV, eminus_faceGradX, eminus_faceGradY, eminus_tint);
 #ifdef ALPHA_TEST
     if (!eminus_alpha_kept(color.a, ALPHA_TEST, ALPHA_CUTOUT)) {
         discard;
@@ -76,8 +80,8 @@ EminusFragment eminus_fragment() {
     fragment.color = color;
 #endif
     fragment.texcoord = (vec2(cell) + clamp(fract(eminus_faceUV), margin, 1.0 - margin)) * atlasCell;
-    fragment.texcoordDx = dFdx(eminus_faceUV) * atlasCell;
-    fragment.texcoordDy = dFdy(eminus_faceUV) * atlasCell;
+    fragment.texcoordDx = eminus_faceGradX * atlasCell;
+    fragment.texcoordDy = eminus_faceGradY * atlasCell;
     fragment.lmcoord = eminus_lmcoord;
 #ifdef DH_PROGRAM
     fragment.glcolor = vec4(eminus_tint, 1.0);
@@ -122,11 +126,11 @@ vec4 eminus_albedoTinted(vec4 color, float mask) {
 
 #ifdef PACK_SHADOW_PROGRAM
 vec4 eminus_albedo(sampler2D packTexture, vec2 faceUV) {
-    return eminus_surface(eminus_cell, faceUV, eminus_tint);
+    return eminus_surface(eminus_cell, faceUV, eminus_faceGradX, eminus_faceGradY, eminus_tint);
 }
 
 vec4 eminus_albedo(sampler2D packTexture, vec2 faceUV, float bias) {
-    return eminus_surface(eminus_cell, faceUV, eminus_tint);
+    return eminus_surface(eminus_cell, faceUV, eminus_faceGradX, eminus_faceGradY, eminus_tint);
 }
 #endif
 
